@@ -57,6 +57,11 @@ namespace Microsoft.CodeAnalysis.CSharp
             }
 
             Debug.Assert(node != null);
+            if (TryBindContractStatement(node, diagnostics) is { } contractStatement)
+            {
+                return contractStatement;
+            }
+
             BoundStatement result;
             switch (node.Kind())
             {

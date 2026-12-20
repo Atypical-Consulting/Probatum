@@ -124,6 +124,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             }
 
             var body = originalBinder.BindPossibleEmbeddedStatement(node.Statement, diagnostics);
+            body = originalBinder.AddLoopContract(node, node.ContractClauses, body, diagnostics);
 
             Debug.Assert(this.Locals == this.GetDeclaredLocalsForScope(node));
             return new BoundForStatement(node,

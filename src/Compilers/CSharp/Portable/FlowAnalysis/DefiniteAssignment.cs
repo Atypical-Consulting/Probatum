@@ -24,6 +24,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis.Collections;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.FormalVerification;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.PooledObjects;
 using Roslyn.Utilities;
@@ -2325,6 +2326,49 @@ namespace Microsoft.CodeAnalysis.CSharp
                     Diagnostics.Add(ErrorCode.WRN_UnreferencedLocalFunction, symbol.GetFirstLocationOrNone(), symbol.Name);
                 }
             }
+        }
+
+        public override BoundNode VisitContractStatement(BoundContractStatement node)
+        {
+            // A variable that only the contracts read is useful.
+            new LocalUseWalker(_usedVariables).Visit(node);
+
+            // The use of a ghost variable in compiled code is an error that is reported later.
+            switch ((node.Content as GhostStatementContent)?.Statement)
+            {
+                case BoundLocalDeclaration declaration:
+                    declareGhost(declaration.LocalSymbol);
+                    break;
+
+                case BoundMultipleLocalDeclarations declarations:
+                    foreach (var declaration in declarations.LocalDeclarations)
+                    {
+                        declareGhost(declaration.LocalSymbol);
+                    }
+
+                    break;
+            }
+
+            return base.VisitContractStatement(node);
+
+            void declareGhost(LocalSymbol local)
+            {
+                _usedVariables.Add(local);
+                SetSlotState(GetOrCreateSlot(local), assigned: true);
+            }
+        }
+
+        public override BoundNode VisitContractExpression(BoundContractExpression node)
+        {
+            if (node.Content is QuantifierContent quantifier)
+            {
+                foreach (var variable in quantifier.Variables)
+                {
+                    SetSlotState(GetOrCreateSlot(variable.Symbol), assigned: true);
+                }
+            }
+
+            return base.VisitContractExpression(node);
         }
 
         public override BoundNode VisitLocal(BoundLocal node)

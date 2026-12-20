@@ -49,7 +49,8 @@ namespace Microsoft.CodeAnalysis.CSharp
                     }
                 }
 
-                var locals = node.Locals;
+                // The ghost variables do not exist in the compiled code.
+                var locals = node.Locals.WhereAsArray(static (local, contracts) => !contracts.IsDeclaredGhost(local), _compilation.Contracts);
                 if (previousLocals is null)
                 {
                     locals = locals.AddRange(_additionalLocals!);

@@ -6126,9 +6126,14 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
                         }
                         break;
 
+                    case SyntaxKind.InvariantDeclaration:
+                        // It is a part of the contract of the type, not a member.
+                        break;
+
                     default:
                         Debug.Assert(
                             SyntaxFacts.IsTypeDeclaration(m.Kind()) ||
+                            m.Kind() is SyntaxKind.ContractsForDeclaration or SyntaxKind.SubsetTypeDeclaration ||
                             m.Kind() is SyntaxKind.NamespaceDeclaration or
                                         SyntaxKind.FileScopedNamespaceDeclaration or
                                         SyntaxKind.IncompleteMember);

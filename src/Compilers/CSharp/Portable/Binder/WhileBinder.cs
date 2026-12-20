@@ -31,6 +31,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
             var condition = originalBinder.BindBooleanExpression(node.Condition, diagnostics);
             var body = originalBinder.BindPossibleEmbeddedStatement(node.Statement, diagnostics);
+            body = originalBinder.AddLoopContract(node, node.ContractClauses, body, diagnostics);
             Debug.Assert(this.Locals == this.GetDeclaredLocalsForScope(node));
             return new BoundWhileStatement(node, this.Locals, condition, body, this.BreakLabel, this.ContinueLabel);
         }

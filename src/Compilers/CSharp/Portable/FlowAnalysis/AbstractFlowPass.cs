@@ -3422,6 +3422,25 @@ namespace Microsoft.CodeAnalysis.CSharp
             return null;
         }
 
+        public override BoundNode VisitContractStatement(BoundContractStatement node)
+        {
+            // It has no effect on the compiled code. The verifier gives an arbitrary value to the unassigned variables.
+            return null;
+        }
+
+        public override BoundNode VisitContractExpression(BoundContractExpression node)
+        {
+            // The body of a quantifier is evaluated any number of times, possibly none.
+            TLocalState before = this.State.Clone();
+            foreach (BoundNode child in node.Content.GetChildren())
+            {
+                VisitRvalue((BoundExpression)child);
+            }
+
+            Join(ref this.State, ref before);
+            return null;
+        }
+
         public override BoundNode VisitNamespaceExpression(BoundNamespaceExpression node)
         {
             return null;

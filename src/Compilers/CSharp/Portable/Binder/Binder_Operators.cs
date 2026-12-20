@@ -978,6 +978,12 @@ namespace Microsoft.CodeAnalysis.CSharp
                 return new BoundLiteral(node, isInUnsafeRegion: InUnsafeRegion, ConstantValue.Create(kind == BinaryOperatorKind.Equal), GetSpecialType(SpecialType.System_Boolean, diagnostics, node));
             }
 
+            if (isEquality && AllowsGhostExpressions && leftType is TypeParameterSymbol && leftType.Equals(rightType, TypeCompareKind.AllIgnoreOptions))
+            {
+                return new BoundContractExpression(
+                    node, InUnsafeRegion, new EqualityContent(left, right, isNegated: kind == BinaryOperatorKind.NotEqual), GetSpecialType(SpecialType.System_Boolean, diagnostics, node));
+            }
+
             if (IsTupleBinaryOperation(left, right) &&
                 (kind == BinaryOperatorKind.Equal || kind == BinaryOperatorKind.NotEqual))
             {

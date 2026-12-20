@@ -65,8 +65,23 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
         [InlineData("forall i in 0..n, j in 0..n => i < j ==> p", "[forall i in 0..n, j in 0..n => ((i < j) ==> p)]")]
         [InlineData("s == sum k in 0..n => a[k]", "(s == [sum k in 0..n => a[k]])")]
         [InlineData("exists integer x => x > 0", "[exists integer x => (x > 0)]")]
+        [InlineData("forall k in 0..n + 1 => p", "[forall k in 0..n + 1 => p]")]
         public void Precedence(string text, string shape)
             => Assert.Equal(shape, Shape(ParseAssertion(text)));
+
+        [Theory]
+        [InlineData("0..n + 1", "0", "n + 1")]
+        [InlineData("i - 1..2 * n - 1", "i - 1", "2 * n - 1")]
+        [InlineData("2 * i..n", "2 * i", "n")]
+        [InlineData("..n / 2", null, "n / 2")]
+        [InlineData("f(0..n)..n", "f(0..n)", "n")]
+        public void QuantifierRange(string text, string? start, string? end)
+        {
+            var quantifier = Assert.IsType<QuantifierExpressionSyntax>(ParseAssertion($"forall k in {text} => p"));
+            var range = Assert.IsType<RangeExpressionSyntax>(quantifier.Variables[0].Collection);
+            Assert.Equal(start, range.LeftOperand?.ToString());
+            Assert.Equal(end, range.RightOperand?.ToString());
+        }
 
         [Fact]
         public void MethodClauses()

@@ -158,6 +158,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             // directly traverse global namespace (no point to defer this to async)
             methodCompiler.CompileNamespace(compilation.SourceModule.GlobalNamespace);
             methodCompiler.WaitForWorkers();
+            compilation.Contracts.CheckDeclarations(diagnostics);
 
             // compile additional and anonymous types if any
             if (moduleBeingBuiltOpt != null)
@@ -486,6 +487,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             if ((object)sourceTypeSymbol != null)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
+                _compilation.Contracts.CheckType(sourceTypeSymbol, _diagnostics);
                 Binder.BindFieldInitializers(_compilation, scriptInitializer, sourceTypeSymbol.StaticInitializers, _diagnostics, ref processedStaticInitializers);
 
                 _cancellationToken.ThrowIfCancellationRequested();
@@ -949,7 +951,9 @@ namespace Microsoft.CodeAnalysis.CSharp
                 if ((object)sourceMethod != null)
                 {
                     bool diagsWritten;
-                    sourceMethod.SetDiagnostics(ImmutableArray<Diagnostic>.Empty, out diagsWritten);
+                    var contractDiagnostics = BindingDiagnosticBag.GetInstance(withDiagnostics: true, withDependencies: false);
+                    _compilation.Contracts.CheckMethod(methodSymbol, body: null, initializers: [], contractDiagnostics, _cancellationToken);
+                    _diagnostics.AddRange(sourceMethod.SetDiagnostics(contractDiagnostics.ToReadOnlyAndFree().Diagnostics, out diagsWritten));
                     if (diagsWritten && !methodSymbol.IsImplicitlyDeclared && _compilation.EventQueue != null)
                     {
                         _compilation.SymbolDeclaredEvent(methodSymbol);
@@ -1149,6 +1153,8 @@ namespace Microsoft.CodeAnalysis.CSharp
                 if (body != null)
                 {
                     flowAnalyzedBody = FlowAnalysisPass.Rewrite(methodSymbol, body, compilationState, diagsForCurrentMethod, hasTrailingExpression: hasTrailingExpression, originalBodyNested: originalBodyNested);
+                    _compilation.Contracts.CheckMethod(
+                        methodSymbol, flowAnalyzedBody, includeNonEmptyInitializersInBody ? processedInitializers.BoundInitializers : [], diagsForCurrentMethod, _cancellationToken);
                 }
 
                 bool hasErrors = _hasDeclarationErrors || diagsForCurrentMethod.HasAnyErrors() || processedInitializers.HasErrors;

@@ -24,6 +24,8 @@ internal sealed class AcceptanceSuite
         global using global::System.Net.Http;
         global using global::System.Threading;
         global using global::System.Threading.Tasks;
+        global using global::Probatum.Contracts;
+        global using static global::Probatum.Contracts.ContractFunctions;
         """;
 
     /// <summary>Milestone that must make each case pass (handoff, section 5).</summary>
@@ -68,7 +70,7 @@ internal sealed class AcceptanceSuite
                 .. FileNames.Select(name => SyntaxFactory.ParseSyntaxTree(ReadCase(name), parseOptions, name)),
                 SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs"),
             ],
-            Basic.Reference.Assemblies.Net110.References.All,
+            [.. Basic.Reference.Assemblies.Net110.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location)],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 

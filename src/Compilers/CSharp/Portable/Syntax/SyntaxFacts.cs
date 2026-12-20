@@ -90,6 +90,17 @@ namespace Microsoft.CodeAnalysis.CSharp
                     case Attribute:
                         return ((AttributeSyntax)parent).Name == node;
 
+                    case QuantifierVariable:
+                        return ((QuantifierVariableSyntax)parent).Type == node;
+
+                    case OtherwiseClause:
+                    case ThrowsClause:
+                    case ContractsForDeclaration:
+                        return true;
+
+                    case SubsetTypeDeclaration:
+                        return ((SubsetTypeDeclarationSyntax)parent).BaseType == node;
+
                     case ArrayType:
                         return ((ArrayTypeSyntax)parent).ElementType == node;
 

@@ -77,6 +77,18 @@ namespace Microsoft.CodeAnalysis.CSharp
             }
         }
 
+        internal override ContractContext ContractContext
+        {
+            get
+            {
+                // Looked up on demand: the modifiers of the method come from its syntax.
+                var modifiers = Compilation.Contracts.GetModifiers(_methodSymbol);
+                return (modifiers & (FormalVerification.ContractModifiers.Ghost | FormalVerification.ContractModifiers.Lemma)) != 0 ? ContractContext.Ghost | ContractContext.Old
+                    : (modifiers & FormalVerification.ContractModifiers.Pure) != 0 ? ContractContext.Pure
+                    : ContractContext.None;
+            }
+        }
+
         internal override bool IsInMethodBody
         {
             get

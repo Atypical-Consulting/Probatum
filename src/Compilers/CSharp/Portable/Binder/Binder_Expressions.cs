@@ -874,7 +874,27 @@ namespace Microsoft.CodeAnalysis.CSharp
                         return BindSuppressNullableWarningExpression((PostfixUnaryExpressionSyntax)node, diagnostics);
 
                     case SyntaxKind.WithExpression:
-                        return BindWithExpression((WithExpressionSyntax)node, diagnostics);
+                        return TryBindMapUpdate((WithExpressionSyntax)node, diagnostics) ?? BindWithExpression((WithExpressionSyntax)node, diagnostics);
+
+                    case SyntaxKind.ForAllExpression:
+                    case SyntaxKind.ExistsExpression:
+                    case SyntaxKind.SumExpression:
+                    case SyntaxKind.CountExpression:
+                    case SyntaxKind.MinExpression:
+                    case SyntaxKind.MaxExpression:
+                        return BindQuantifier((QuantifierExpressionSyntax)node, diagnostics);
+
+                    case SyntaxKind.OldExpression:
+                        return BindOld((OldExpressionSyntax)node, diagnostics);
+
+                    case SyntaxKind.ImplicationExpression:
+                        return BindImplication((BinaryExpressionSyntax)node, diagnostics);
+
+                    case SyntaxKind.EquivalenceExpression:
+                        return BindEquivalence((BinaryExpressionSyntax)node, diagnostics);
+
+                    case SyntaxKind.MembershipExpression:
+                        return BindMembership((BinaryExpressionSyntax)node, diagnostics);
 
                     default:
                         // NOTE: We could probably throw an exception here, but it's conceivable
@@ -10319,6 +10339,11 @@ namespace Microsoft.CodeAnalysis.CSharp
         private BoundExpression BindElementAccess(ElementAccessExpressionSyntax node, BindingDiagnosticBag diagnostics)
         {
             BoundExpression receiver = BindExpression(node.Expression, diagnostics: diagnostics, invoked: false, indexed: true);
+            if (TryBindSlice(node, receiver, diagnostics) is { } slice)
+            {
+                return slice;
+            }
+
             var result = BindElementAccess(node, receiver, node.ArgumentList, allowInlineArrayElementAccess: true, diagnostics);
 
             if (!result.HasErrors && receiver.Type?.IsPointerOrFunctionPointer() == true)

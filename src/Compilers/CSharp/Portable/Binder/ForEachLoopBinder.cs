@@ -427,6 +427,10 @@ namespace Microsoft.CodeAnalysis.CSharp
             }
 
             BoundStatement body = originalBinder.BindPossibleEmbeddedStatement(_syntax.Statement, diagnostics);
+            if (_syntax is ForEachStatementSyntax forEach)
+            {
+                body = originalBinder.AddLoopContract(forEach, forEach.ContractClauses, body, diagnostics);
+            }
 
             // NOTE: in error cases, binder may collect all kind of variables, not just formally declared iteration variables.
             //       As a matter of error recovery, we will treat such variables the same as the iteration variables.

@@ -1412,7 +1412,8 @@ symIsHidden:;
             }
             else
             {
-                return nsOrType.GetMembers(name);
+                var members = nsOrType.GetMembers(name);
+                return members.IsEmpty ? originalBinder.Compilation.Contracts.GetGhostMembers(nsOrType, name) : members;
             }
         }
 

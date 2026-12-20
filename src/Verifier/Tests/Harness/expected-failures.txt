@@ -1,5 +1,4 @@
 # Cases that do not pass yet. A listed case that passes fails the run: remove it from this file.
-00-compatibilite.cs
 01-requires-ensures.cs
 02-old-labels.cs
 03-assert-assume.cs
@@ -20,6 +19,5 @@
 18-datatypes.cs
 19-heritage.cs
 20-contrats-hors-bande.cs
-21-visibilite.cs
 22-perimetre.cs
 23-foreach.cs

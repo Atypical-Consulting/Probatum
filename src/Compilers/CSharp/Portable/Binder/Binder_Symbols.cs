@@ -919,6 +919,11 @@ namespace Microsoft.CodeAnalysis.CSharp
                         bindingResult = BindNativeIntegerSymbolIfAny(node, diagnostics);
                     }
                 }
+
+                if (bindingResult is null && result.Kind == LookupResultKind.Empty && Compilation.Contracts.IsEnabled)
+                {
+                    bindingResult = Compilation.Contracts.LookupType(node, this).Type;
+                }
             }
 
             if (bindingResult is null)

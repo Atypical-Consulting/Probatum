@@ -241,6 +241,8 @@ forall integer x => Twice(x) - x == x                    // non borné, typé
 ```
 
 - Les plages `a..b` sont **semi-ouvertes**, comme les ranges C# : `0..n` couvre 0 à n − 1.
+- Dans la plage d’un quantificateur, `..` a la priorité la plus basse : `0..n + 1` signifie `0..(n + 1)`. En C#, la même écriture signifie `(0..n) + 1`, qui n’a pas de sens ; partout ailleurs (par exemple `a[..n]`), la priorité de C# s’applique.
+- Entre deux valeurs d’un même paramètre de type `T`, `==` et `!=` sont permis en contexte ghost : c’est l’égalité mathématique.
 - Le corps après `=>` s’étend aussi loin que possible.
 - Un quantificateur **borné** est compilable (traduit en boucle) et peut figurer dans le corps d’une fonction `pure`. Un quantificateur non borné est ghost uniquement (`QuantifierNotCompilable`).
 
@@ -334,7 +336,7 @@ Tests : `09-ghost.cs`.
 
 ### ghost
 
-`ghost` s’applique aux variables locales, aux champs et aux méthodes. Le code ghost sert à la preuve et disparaît à la compilation. Une valeur ghost ne peut jamais influencer une valeur compilée (`GhostInCompiledCode`).
+`ghost` s’applique aux variables locales, aux champs et aux méthodes. Le code ghost sert à la preuve et disparaît à la compilation. Une valeur ghost ne peut jamais influencer une valeur compilée (`GhostInCompiledCode`). Une fonction `pure` dont le corps lit de l’état ghost est elle-même ghost, sans avoir à le déclarer.
 
 ```csharp
 int i = 0;
@@ -723,6 +725,9 @@ contracts for System.Collections.Generic.List<T>
 - Les contrats sont **supposés** : ils ne sont pas prouvés contre le code de la bibliothèque. Un contrat faux est donc une source d’incohérence, au même titre qu’un `assume`.
 - Un bloc peut ajouter des membres ghost (`Model`) qui n’existent pas dans le type réel.
 - Les contrats d’accesseurs se placent après `get` ou `set`.
+- Un accesseur `get` est implicitement `pure`, sauf s’il déclare un `modifies`. Les méthodes doivent écrire `pure` pour être utilisables dans un contrat.
+- Les arguments de type du bloc (`List<T>`) sont les noms que le bloc donne aux paramètres de type de la cible. Les paramètres des méthodes peuvent aussi être renommés.
+- Un membre ne peut avoir qu’un seul contrat hors bande : deux contrats supposés ensemble pourraient se contredire (`ContractSyntaxError`).
 - Ces blocs sont prévus pour être distribués en packages de contrats (par exemple un package de contrats pour la BCL).
 
 ## Compatibilité et désambiguïsation syntaxique
@@ -780,59 +785,61 @@ Une preuve qui passe doit passer à chaque compilation. Le vérificateur fixe la
 
 ## Catalogue des diagnostics
 
-La suite de tests attend ces diagnostics par leur nom. Les avertissements n’empêchent pas la preuve. Toute construction hors périmètre de la v1 produit en plus `NotSupportedInVerifiedCode` (voir Décisions de conception).
+La suite de tests attend ces diagnostics par leur nom. Le nom et l’identifiant sont stables. Les avertissements n’empêchent pas la preuve. Toute construction hors périmètre de la v1 produit en plus `NotSupportedInVerifiedCode` (voir Décisions de conception).
 
-| Diagnostic | Niveau | Catégorie | Sens |
-| --- | --- | --- | --- |
-| `PreconditionMightNotHold` | erreur | contrats | précondition non prouvée au site d’appel |
-| `PostconditionMightNotHold` | erreur | contrats | postcondition non prouvée |
-| `ExceptionalPostconditionMightNotHold` | erreur | exceptions | postcondition `throws … ensures` non prouvée |
-| `InheritedPostconditionMightNotHold` | erreur | héritage | contrat de la base ou de l’interface violé |
-| `OverridePreconditionTooStrong` | erreur | héritage | `requires` renforcée dans un override |
-| `AssertionMightNotHold` | erreur | preuve | `assert` non prouvé |
-| `CalcStepMightNotHold` | erreur | preuve | étape de `calc` non prouvée |
-| `InvariantMightNotHoldOnEntry` | erreur | boucles | invariant faux avant la boucle |
-| `InvariantMightNotBeMaintained` | erreur | boucles | invariant non préservé par une itération |
-| `CollectionModifiedDuringIteration` | erreur | boucles | collection modifiée dans son `foreach` |
-| `InvariantMightNotHoldOnExit` | erreur | classes | invariant de classe rompu à la sortie |
-| `InvariantMightNotHoldAtCall` | erreur | classes | appel public pendant que l’invariant est rompu |
-| `OwnedObjectEscapes` | erreur | classes | objet `owned` exposé à l’extérieur |
-| `TerminationMightFail` | erreur | terminaison | mesure non décroissante ou introuvable |
-| `DecreasesStarNotAllowed` | erreur | terminaison | `decreases *` hors d’une méthode `decreases *` |
-| `ModifiesViolation` | erreur | tas | écriture hors du cadre `modifies` |
-| `ReadsViolation` | erreur | tas | lecture hors du cadre `reads` |
-| `ImpureCallInContract` | erreur | pureté | appel non pur dans un contrat |
-| `WriteInPureMethod` | erreur | pureté | écriture dans une méthode `pure` |
-| `LambdaNotPure` | erreur | pureté | lambda passée à un `pure Func` qui n’est pas pure et totale |
-| `WriteInGhostContext` | erreur | ghost | écriture du tas depuis un lemme ou du code ghost |
-| `GhostInCompiledCode` | erreur | ghost | valeur ghost qui influence le code compilé |
-| `QuantifierNotCompilable` | erreur | ghost | quantificateur non borné dans du code compilé |
-| `IndexOutOfRange` | erreur | bonne formation | index hors bornes (code ou contrat) |
-| `KeyNotInMap` | erreur | bonne formation | clé absente d’une `map` |
-| `EmptyRangeInMinMax` | erreur | bonne formation | `min` ou `max` sur une plage peut-être vide |
-| `DivisionByZero` | erreur | arithmétique | diviseur peut-être nul |
-| `OverflowPossible` | erreur | arithmétique | débordement ou conversion qui tronque |
-| `NullDereference` | erreur | nullabilité | déréférencement peut-être null |
-| `NullForgivingUnproven` | erreur | nullabilité | `!` sans preuve que la valeur est non nulle |
-| `NonNullFieldNotInitialized` | erreur | nullabilité | champ non-nullable non initialisé |
-| `NonNullArrayNotInitialized` | erreur | nullabilité | tableau non-nullable créé avec des éléments null |
-| `SubsetConstraintViolation` | erreur | sous-types | contrainte du sous-type non prouvée |
-| `SubsetTypeMayBeEmpty` | erreur | sous-types | aucun témoin pour le sous-type |
-| `MatchNotExhaustive` | erreur | datatypes | `switch` qui ne couvre pas tous les cas |
-| `ClosedTypeExtended` | erreur | datatypes | sous-classe d’un type `closed` hors du type |
-| `UndeclaredException` | erreur | exceptions | exception levée ou propagée sans déclaration |
-| `MissingContract` | erreur | périmètre | appel à un membre sans contrat depuis du code vérifié |
-| `ContractVisibilityViolation` | erreur | périmètre | contrat qui mentionne un membre moins visible que la méthode |
-| `ContractTargetNotFound` | erreur | hors bande | membre absent du type cible |
-| `VerificationResourceExceeded` | erreur | solveur | limite de ressources atteinte, preuve non conclue |
-| `OldNotAllowedHere` | erreur | syntaxe | `old` hors contexte à deux états |
-| `UnknownLabel` | erreur | syntaxe | label inconnu dans `old@label` |
-| `ResultInVoidMethod` | erreur | syntaxe | `result` dans une méthode `void` |
-| `ResultIsAmbiguous` | erreur | syntaxe | un paramètre ou une variable s’appelle `result` |
-| `ContractSyntaxError` | erreur | syntaxe | clause mal formée |
-| `AssumeStatement` | avertissement | preuve | fait admis sans preuve |
-| `NoTriggerFound` | avertissement | preuve | quantificateur sans trigger, preuve instable |
-| `ContractKeywordShadowed` | avertissement | syntaxe | un membre existant masque un mot-clé de contrat |
+| Identifiant | Diagnostic | Niveau | Catégorie | Sens |
+| --- | --- | --- | --- | --- |
+| `FV0001` | `PreconditionMightNotHold` | erreur | contrats | précondition non prouvée au site d’appel |
+| `FV0002` | `PostconditionMightNotHold` | erreur | contrats | postcondition non prouvée |
+| `FV0003` | `ExceptionalPostconditionMightNotHold` | erreur | exceptions | postcondition `throws … ensures` non prouvée |
+| `FV0004` | `InheritedPostconditionMightNotHold` | erreur | héritage | contrat de la base ou de l’interface violé |
+| `FV0005` | `OverridePreconditionTooStrong` | erreur | héritage | `requires` renforcée dans un override |
+| `FV0006` | `AssertionMightNotHold` | erreur | preuve | `assert` non prouvé |
+| `FV0007` | `CalcStepMightNotHold` | erreur | preuve | étape de `calc` non prouvée |
+| `FV0008` | `InvariantMightNotHoldOnEntry` | erreur | boucles | invariant faux avant la boucle |
+| `FV0009` | `InvariantMightNotBeMaintained` | erreur | boucles | invariant non préservé par une itération |
+| `FV0010` | `CollectionModifiedDuringIteration` | erreur | boucles | collection modifiée dans son `foreach` |
+| `FV0011` | `InvariantMightNotHoldOnExit` | erreur | classes | invariant de classe rompu à la sortie |
+| `FV0012` | `InvariantMightNotHoldAtCall` | erreur | classes | appel public pendant que l’invariant est rompu |
+| `FV0013` | `OwnedObjectEscapes` | erreur | classes | objet `owned` exposé à l’extérieur |
+| `FV0014` | `TerminationMightFail` | erreur | terminaison | mesure non décroissante ou introuvable |
+| `FV0015` | `DecreasesStarNotAllowed` | erreur | terminaison | `decreases *` hors d’une méthode `decreases *` |
+| `FV0016` | `ModifiesViolation` | erreur | tas | écriture hors du cadre `modifies` |
+| `FV0017` | `ReadsViolation` | erreur | tas | lecture hors du cadre `reads` |
+| `FV0018` | `ImpureCallInContract` | erreur | pureté | appel non pur dans un contrat |
+| `FV0019` | `WriteInPureMethod` | erreur | pureté | écriture dans une méthode `pure` |
+| `FV0020` | `LambdaNotPure` | erreur | pureté | lambda passée à un `pure Func` qui n’est pas pure et totale |
+| `FV0021` | `WriteInGhostContext` | erreur | ghost | écriture du tas depuis un lemme ou du code ghost |
+| `FV0022` | `GhostInCompiledCode` | erreur | ghost | valeur ghost qui influence le code compilé |
+| `FV0023` | `QuantifierNotCompilable` | erreur | ghost | quantificateur non borné dans du code compilé |
+| `FV0024` | `IndexOutOfRange` | erreur | bonne formation | index hors bornes (code ou contrat) |
+| `FV0025` | `KeyNotInMap` | erreur | bonne formation | clé absente d’une `map` |
+| `FV0026` | `EmptyRangeInMinMax` | erreur | bonne formation | `min` ou `max` sur une plage peut-être vide |
+| `FV0027` | `DivisionByZero` | erreur | arithmétique | diviseur peut-être nul |
+| `FV0028` | `OverflowPossible` | erreur | arithmétique | débordement ou conversion qui tronque |
+| `FV0029` | `NullDereference` | erreur | nullabilité | déréférencement peut-être null |
+| `FV0030` | `NullForgivingUnproven` | erreur | nullabilité | `!` sans preuve que la valeur est non nulle |
+| `FV0031` | `NonNullFieldNotInitialized` | erreur | nullabilité | champ non-nullable non initialisé |
+| `FV0032` | `NonNullArrayNotInitialized` | erreur | nullabilité | tableau non-nullable créé avec des éléments null |
+| `FV0033` | `SubsetConstraintViolation` | erreur | sous-types | contrainte du sous-type non prouvée |
+| `FV0034` | `SubsetTypeMayBeEmpty` | erreur | sous-types | aucun témoin pour le sous-type |
+| `FV0035` | `MatchNotExhaustive` | erreur | datatypes | `switch` qui ne couvre pas tous les cas |
+| `FV0036` | `ClosedTypeExtended` | erreur | datatypes | sous-classe d’un type `closed` hors du type |
+| `FV0037` | `UndeclaredException` | erreur | exceptions | exception levée ou propagée sans déclaration |
+| `FV0038` | `MissingContract` | erreur | périmètre | appel à un membre sans contrat depuis du code vérifié |
+| `FV0039` | `ContractVisibilityViolation` | erreur | périmètre | contrat qui mentionne un membre moins visible que la méthode |
+| `FV0040` | `ContractTargetNotFound` | erreur | hors bande | membre absent du type cible |
+| `FV0041` | `VerificationResourceExceeded` | erreur | solveur | limite de ressources atteinte, preuve non conclue |
+| `FV0042` | `OldNotAllowedHere` | erreur | syntaxe | `old` hors contexte à deux états |
+| `FV0043` | `UnknownLabel` | erreur | syntaxe | label inconnu dans `old@label` |
+| `FV0044` | `ResultInVoidMethod` | erreur | syntaxe | `result` dans une méthode `void` |
+| `FV0045` | `ResultIsAmbiguous` | erreur | syntaxe | un paramètre ou une variable s’appelle `result` |
+| `CS9900` | `ContractSyntaxError` | erreur | syntaxe | clause mal formée |
+| `FV0046` | `AssumeStatement` | avertissement | preuve | fait admis sans preuve |
+| `FV0047` | `NoTriggerFound` | avertissement | preuve | quantificateur sans trigger, preuve instable |
+| `FV0048` | `ContractKeywordShadowed` | avertissement | syntaxe | un membre existant masque un mot-clé de contrat |
+| `FV0049` | `NotSupportedInVerifiedCode` | erreur | périmètre | construction hors du périmètre de la v1 |
+| `FV0050` | `SolverNotAvailable` | erreur | solveur | solveur introuvable ou d’une autre version que celle attendue |
 
 ## Décisions de conception
 

@@ -411,7 +411,35 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
 
                 // The precedence keeps the arrow of `k in s => P` from turning 's' into a lambda parameter.
                 var collection = inKeyword != null ? this.ParseSubExpression(Precedence.Conditional) : null;
+                if (collection is BinaryExpressionSyntax && SplitRange(collection) is var (start, dots, end))
+                    collection = _syntaxFactory.RangeExpression(start, dots, end);
+
                 return _syntaxFactory.QuantifierVariable(type, identifier, inKeyword, collection);
+            }
+        }
+
+        /// <summary>
+        /// In C#, <c>0..n + 1</c> means <c>(0..n) + 1</c>, which is never useful. In the range of a quantifier, <c>..</c> has the
+        /// lowest precedence. The tree is rebuilt around the first range that no parenthesis protects.
+        /// </summary>
+        private (ExpressionSyntax? Start, SyntaxToken Dots, ExpressionSyntax? End)? SplitRange(ExpressionSyntax? expression)
+        {
+            switch (expression)
+            {
+                case RangeExpressionSyntax range:
+                    return (range.LeftOperand, range.OperatorToken, range.RightOperand);
+
+                case BinaryExpressionSyntax { Kind: SyntaxKind.AddExpression or SyntaxKind.SubtractExpression or SyntaxKind.MultiplyExpression or SyntaxKind.DivideExpression or SyntaxKind.ModuloExpression } binary:
+                    if (SplitRange(binary.Left) is var (start, dots, end) && end != null)
+                        return (start, dots, _syntaxFactory.BinaryExpression(binary.Kind, end, binary.OperatorToken, binary.Right));
+
+                    if (SplitRange(binary.Right) is var (rightStart, rightDots, rightEnd) && rightStart != null)
+                        return (_syntaxFactory.BinaryExpression(binary.Kind, binary.Left, binary.OperatorToken, rightStart), rightDots, rightEnd);
+
+                    return null;
+
+                default:
+                    return null;
             }
         }
 

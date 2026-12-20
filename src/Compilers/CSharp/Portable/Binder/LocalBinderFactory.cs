@@ -29,7 +29,7 @@ namespace Microsoft.CodeAnalysis.CSharp
     /// and that type's lifetime is that of the compilation. Therefore we do not store
     /// binders local to method bodies in that type's cache.
     /// </summary>
-    internal sealed class LocalBinderFactory : CSharpSyntaxWalker
+    internal sealed partial class LocalBinderFactory : CSharpSyntaxWalker
     {
         private readonly SmallDictionary<SyntaxNode, Binder> _map;
         private Symbol _containingMemberOrLambda;
@@ -663,7 +663,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 Visit(forEachVariable.Variable, binder);
             }
 
-            VisitPossibleEmbeddedStatement(node.Statement, binder);
+            VisitPossibleEmbeddedStatement(node.Statement, AddGhostIndex(node, binder));
         }
 
         public override void VisitForEachStatement(ForEachStatementSyntax node)
@@ -950,6 +950,11 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         public override void VisitLocalDeclarationStatement(LocalDeclarationStatementSyntax node)
         {
+            if (TryVisitGhostDeclaration(node))
+            {
+                return;
+            }
+
             VisitRankSpecifiers(node.Declaration.Type, _enclosing);
 
             foreach (VariableDeclaratorSyntax decl in node.Declaration.Variables)

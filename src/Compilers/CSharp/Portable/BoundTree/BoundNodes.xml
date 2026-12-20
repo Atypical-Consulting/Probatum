@@ -2719,4 +2719,16 @@
     <Field Name="InitializerExpression" Type="BoundObjectInitializerExpressionBase" />
   </Node>
 
+  <!-- Contracts. The content is not visited by the walkers and the rewriters: the passes of the compiler only see the
+       code that survives the erasure of the specifications. -->
+  <Node Name="BoundContractStatement" Base="BoundStatement">
+    <Field Name="Content" Type="ContractContent"/>
+  </Node>
+
+  <Node Name="BoundContractExpression" Base="BoundExpression">
+    <!-- Non-null type is required for this node kind -->
+    <Field Name="Type" Type="TypeSymbol" Override="true" Null="disallow"/>
+    <Field Name="Content" Type="ContractContent"/>
+  </Node>
+
 </Tree>

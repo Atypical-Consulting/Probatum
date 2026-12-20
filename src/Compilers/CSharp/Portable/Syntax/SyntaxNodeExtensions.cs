@@ -101,6 +101,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 case SyntaxKind.CheckedExpression:
                 case SyntaxKind.UncheckedExpression:
                 case SyntaxKind.UnsafeExpression:
+                case SyntaxKind.GhostIndexClause:
                     return true;
 
                 case SyntaxKind.RecordStructDeclaration:

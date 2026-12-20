@@ -257,6 +257,8 @@ namespace Microsoft.CodeAnalysis.CSharp
         ExpressionWithNullability,
         ValueForNullableAnalysis,
         WithExpression,
+        ContractStatement,
+        ContractExpression,
     }
 
     internal abstract partial class BoundInitializer : BoundNode
@@ -9068,6 +9070,83 @@ namespace Microsoft.CodeAnalysis.CSharp
         }
     }
 
+    internal sealed partial class BoundContractStatement : BoundStatement
+    {
+        public BoundContractStatement(SyntaxNode syntax, ContractContent content, bool hasErrors)
+            : base(BoundKind.ContractStatement, syntax, hasErrors)
+        {
+
+            RoslynDebug.Assert(content is object, "Field 'content' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+
+            this.Content = content;
+        }
+
+        public BoundContractStatement(SyntaxNode syntax, ContractContent content)
+            : base(BoundKind.ContractStatement, syntax)
+        {
+
+            RoslynDebug.Assert(content is object, "Field 'content' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+
+            this.Content = content;
+        }
+
+        public ContractContent Content { get; }
+
+        [DebuggerStepThrough]
+        public override BoundNode? Accept(BoundTreeVisitor visitor) => visitor.VisitContractStatement(this);
+
+        public BoundContractStatement Update(ContractContent content)
+        {
+            if (content != this.Content)
+            {
+                var result = new BoundContractStatement(this.Syntax, content, this.HasErrors);
+                result.CopyAttributes(this);
+                return result;
+            }
+            return this;
+        }
+    }
+
+    internal sealed partial class BoundContractExpression : BoundExpression
+    {
+        public BoundContractExpression(SyntaxNode syntax, bool isInUnsafeRegion, ContractContent content, TypeSymbol type, bool hasErrors)
+            : base(BoundKind.ContractExpression, syntax, isInUnsafeRegion, type, hasErrors)
+        {
+
+            RoslynDebug.Assert(content is object, "Field 'content' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+            RoslynDebug.Assert(type is object, "Field 'type' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+
+            this.Content = content;
+        }
+
+        public BoundContractExpression(SyntaxNode syntax, bool isInUnsafeRegion, ContractContent content, TypeSymbol type)
+            : base(BoundKind.ContractExpression, syntax, isInUnsafeRegion, type)
+        {
+
+            RoslynDebug.Assert(content is object, "Field 'content' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+            RoslynDebug.Assert(type is object, "Field 'type' cannot be null (make the type nullable in BoundNodes.xml to remove this check)");
+
+            this.Content = content;
+        }
+
+        public new TypeSymbol Type => base.Type!;
+        public ContractContent Content { get; }
+
+        [DebuggerStepThrough]
+        public override BoundNode? Accept(BoundTreeVisitor visitor) => visitor.VisitContractExpression(this);
+
+        public BoundContractExpression Update(ContractContent content, TypeSymbol type)
+        {
+            if (content != this.Content || !TypeSymbol.Equals(type, this.Type, TypeCompareKind.ConsiderEverything))
+            {
+                var result = new BoundContractExpression(this.Syntax, this.IsInUnsafeRegion, content, type, this.HasErrors);
+                result.CopyAttributes(this);
+                return result;
+            }
+            return this;
+        }
+    }
+
     internal abstract partial class BoundTreeVisitor<A, R>
     {
 
@@ -9550,6 +9629,10 @@ namespace Microsoft.CodeAnalysis.CSharp
                     return VisitValueForNullableAnalysis((BoundValueForNullableAnalysis)node, arg);
                 case BoundKind.WithExpression:
                     return VisitWithExpression((BoundWithExpression)node, arg);
+                case BoundKind.ContractStatement:
+                    return VisitContractStatement((BoundContractStatement)node, arg);
+                case BoundKind.ContractExpression:
+                    return VisitContractExpression((BoundContractExpression)node, arg);
             }
 
             return default(R)!;
@@ -9795,6 +9878,8 @@ namespace Microsoft.CodeAnalysis.CSharp
         public virtual R VisitExpressionWithNullability(BoundExpressionWithNullability node, A arg) => this.DefaultVisit(node, arg);
         public virtual R VisitValueForNullableAnalysis(BoundValueForNullableAnalysis node, A arg) => this.DefaultVisit(node, arg);
         public virtual R VisitWithExpression(BoundWithExpression node, A arg) => this.DefaultVisit(node, arg);
+        public virtual R VisitContractStatement(BoundContractStatement node, A arg) => this.DefaultVisit(node, arg);
+        public virtual R VisitContractExpression(BoundContractExpression node, A arg) => this.DefaultVisit(node, arg);
     }
 
     internal abstract partial class BoundTreeVisitor
@@ -10036,6 +10121,8 @@ namespace Microsoft.CodeAnalysis.CSharp
         public virtual BoundNode? VisitExpressionWithNullability(BoundExpressionWithNullability node) => this.DefaultVisit(node);
         public virtual BoundNode? VisitValueForNullableAnalysis(BoundValueForNullableAnalysis node) => this.DefaultVisit(node);
         public virtual BoundNode? VisitWithExpression(BoundWithExpression node) => this.DefaultVisit(node);
+        public virtual BoundNode? VisitContractStatement(BoundContractStatement node) => this.DefaultVisit(node);
+        public virtual BoundNode? VisitContractExpression(BoundContractExpression node) => this.DefaultVisit(node);
     }
 
     internal abstract partial class BoundTreeWalker : BoundTreeVisitor
@@ -11097,6 +11184,8 @@ namespace Microsoft.CodeAnalysis.CSharp
             this.Visit(node.InitializerExpression);
             return null;
         }
+        public override BoundNode? VisitContractStatement(BoundContractStatement node) => null;
+        public override BoundNode? VisitContractExpression(BoundContractExpression node) => null;
     }
 
     internal abstract partial class BoundTreeRewriter : BoundTreeVisitor
@@ -12699,6 +12788,12 @@ namespace Microsoft.CodeAnalysis.CSharp
             BoundObjectInitializerExpressionBase initializerExpression = (BoundObjectInitializerExpressionBase)this.Visit(node.InitializerExpression);
             TypeSymbol? type = this.VisitType(node.Type);
             return node.Update(receiver, cloneMethod, initializerExpression, type);
+        }
+        public override BoundNode? VisitContractStatement(BoundContractStatement node) => node;
+        public override BoundNode? VisitContractExpression(BoundContractExpression node)
+        {
+            TypeSymbol? type = this.VisitType(node.Type);
+            return node.Update(node.Content, type);
         }
     }
 
@@ -15469,6 +15564,18 @@ namespace Microsoft.CodeAnalysis.CSharp
             }
             return updatedNode;
         }
+
+        public override BoundNode? VisitContractExpression(BoundContractExpression node)
+        {
+            if (!_updatedNullabilities.TryGetValue(node, out (NullabilityInfo Info, TypeSymbol? Type) infoAndType))
+            {
+                return node;
+            }
+
+            BoundContractExpression updatedNode = node.Update(node.Content, infoAndType.Type!);
+            updatedNode.TopLevelNullability = infoAndType.Info;
+            return updatedNode;
+        }
     }
 
     internal sealed class BoundTreeDumperNodeProducer : BoundTreeVisitor<object?, TreeDumperNode>
@@ -17688,6 +17795,20 @@ namespace Microsoft.CodeAnalysis.CSharp
             new TreeDumperNode("receiver", null, new TreeDumperNode[] { Visit(node.Receiver, null) }),
             new TreeDumperNode("cloneMethod", node.CloneMethod, null),
             new TreeDumperNode("initializerExpression", null, new TreeDumperNode[] { Visit(node.InitializerExpression, null) }),
+            new TreeDumperNode("type", node.Type, null),
+            new TreeDumperNode("isSuppressed", node.IsSuppressed, null),
+            new TreeDumperNode("hasErrors", node.HasErrors, null)
+        }
+        );
+        public override TreeDumperNode VisitContractStatement(BoundContractStatement node, object? arg) => new TreeDumperNode("contractStatement", null, new TreeDumperNode[]
+        {
+            new TreeDumperNode("content", node.Content, null),
+            new TreeDumperNode("hasErrors", node.HasErrors, null)
+        }
+        );
+        public override TreeDumperNode VisitContractExpression(BoundContractExpression node, object? arg) => new TreeDumperNode("contractExpression", null, new TreeDumperNode[]
+        {
+            new TreeDumperNode("content", node.Content, null),
             new TreeDumperNode("type", node.Type, null),
             new TreeDumperNode("isSuppressed", node.IsSuppressed, null),
             new TreeDumperNode("hasErrors", node.HasErrors, null)

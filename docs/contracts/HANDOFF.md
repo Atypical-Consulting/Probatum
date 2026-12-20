@@ -74,9 +74,12 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `CSharpExtensions.cs`, `Syntax/InternalSyntax/SyntaxToken.cs` | plage des jetons de contrat, placée sous celle des autres jetons |
 | `Parser/LanguageParser_Patterns.cs`, `Parser/SyntaxParser.cs` | fin de motif avant une clause ; accès à la position du jeton courant |
 | `Errors/MessageID.cs`, `Errors/ErrorFacts.cs` | déclaration de la fonctionnalité et de `ContractSyntaxError` |
+| `Syntax/SyntaxFacts.cs`, `Syntax/SyntaxNodeExtensions.cs` | positions de type et porteurs de scope dans les nouveaux nœuds |
+| `Symbols/Source/ModifierUtils.cs`, `ParameterHelpers.cs`, `SourceMemberContainerSymbol.cs` | modificateurs et membres des contrats, que les symboles ignorent |
+| `FlowAnalysis/AbstractFlowPass.cs`, `DefiniteAssignment.cs`, `NullableWalker.cs` | les nœuds des contrats n'ont pas d'effet sur le code compilé |
 | `PublicAPI.Unshipped.txt`, `GlobalSuppressions.cs` | API publique des nouveaux nœuds |
 
-Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus).
+Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus), `Binder/Binder_Contracts.cs`, `Binder/ContractBinder.cs`, `Binder/LocalBinderFactory_Contracts.cs`, `BoundTree/ContractContent.cs`, `Symbols/Synthesized/ContractSymbols.cs`, `Lowering/LocalRewriter/LocalRewriter_Contracts.cs` et le dossier `Verification/`.
 
 Les diagnostics de **preuve** ne passent pas par `ErrorCode` : ils ont leurs propres `DiagnosticDescriptor` (préfixe `FV`), définis dans le code du vérificateur.
 
@@ -164,8 +167,8 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | Jalon | État | Notes |
 |---|---|---|
 | M0 | à faire | |
-| M1 | à faire | |
-| M2 | à faire | |
+| M1 | terminé | `00` passe ; les 24 fichiers parsent et se restituent à l'identique ; 69 tests de parsing |
+| M2 | en cours | tous les diagnostics sans solveur sauf `MissingContract` et `NotSupportedInVerifiedCode`, que produit le traducteur (M3) |
 | M3 | à faire | |
 | M4 | à faire | |
 | M5 | à faire | |

@@ -12923,6 +12923,13 @@ namespace Microsoft.CodeAnalysis.CSharp
             return ResultType;
         }
 
+        public override BoundNode? VisitContractExpression(BoundContractExpression node)
+        {
+            // The verifier proves the nullability of the content, which this analysis only approximates.
+            SetNotNullResult(node);
+            return null;
+        }
+
         public override BoundNode? VisitTypeExpression(BoundTypeExpression node)
         {
             var result = base.VisitTypeExpression(node);

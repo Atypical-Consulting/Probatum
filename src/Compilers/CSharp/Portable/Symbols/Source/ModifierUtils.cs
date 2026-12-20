@@ -414,6 +414,13 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
                     return DeclarationModifiers.File;
                 case SyntaxKind.ClosedKeyword:
                     return DeclarationModifiers.Closed;
+                case SyntaxKind.PureKeyword:
+                case SyntaxKind.GhostKeyword:
+                case SyntaxKind.LemmaKeyword:
+                case SyntaxKind.OpaqueKeyword:
+                case SyntaxKind.OwnedKeyword:
+                    // The symbols do not know the modifiers of the contracts. See ContractManager.GetModifiers.
+                    return DeclarationModifiers.None;
                 default:
                     throw ExceptionUtilities.UnexpectedValue(kind);
             }
