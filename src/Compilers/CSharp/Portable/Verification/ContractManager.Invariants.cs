@@ -40,8 +40,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var conditions = ImmutableArray.CreateBuilder<BoundExpression>();
             foreach (var declaration in declarations)
             {
-                // The member gives a meaning to "this".
-                var binder = new InMethodBinder(type.InstanceConstructors[0], GetScope(declaration));
+                // The member gives a meaning to "this". A static class and an interface have no object to describe.
+                if (type.InstanceConstructors is not [var constructor, ..])
+                {
+                    diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, declaration.Location, "an invariant belongs to a type that has instances");
+                    continue;
+                }
+
+                var binder = new InMethodBinder(constructor, GetScope(declaration));
                 var condition = new ContractBinder(binder, ContractContext.Ghost).BindSpecification(declaration.Condition, diagnostics);
                 SpecificationChecker.Check(this, condition, owner: null, checkVisibility: false, diagnostics);
                 conditions.Add(condition);

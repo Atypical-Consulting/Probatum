@@ -13,6 +13,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
 using Microsoft.CodeAnalysis.CSharp.Symbols.Retargeting;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 using Roslyn.Utilities;
 
 namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
@@ -243,7 +244,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         if (isWritten && ContractWriter.HasMark(property, ContractWriter.Stored))
                             return addStoredProperty(property);
 
-                        if (GetModifiers(property.Modifiers).HasFlag(ContractModifiers.Ghost))
+                        if ((GetModifiers(property.Modifiers) & ContractModifiers.Ghost) != 0)
                         {
                             // The project that another one reads from its sources still has its ghost members.
                             var name = property.Identifier.ValueText;
@@ -292,7 +293,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         return false;
 
                     // The text of a ghost property never has a setter.
-                    bool isGhost = GetModifiers(property.Modifiers).HasFlag(ContractModifiers.Ghost);
+                    bool isGhost = (GetModifiers(property.Modifiers) & ContractModifiers.Ghost) != 0;
                     StoredProperties[symbol] = new ContractBackingFieldSymbol(symbol, isReadOnly: !isGhost && !property.AccessorList!.Accessors.Any(SyntaxKind.SetAccessorDeclaration));
                     setType(symbol, property.Type);
                     Modifiers[symbol] = GetModifiers(property.Modifiers);
@@ -374,7 +375,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     {
                         Target = method,
                         Modifiers = modifiers,
-                        PureParameters = parameters.Select((p, i) => (p, i)).Where(p => GetModifiers(p.p.Modifiers).HasFlag(ContractModifiers.Pure)).Select(p => p.i).ToImmutableHashSet(),
+                        PureParameters = parameters.Select((p, i) => (p, i)).Where(p => (GetModifiers(p.p.Modifiers) & ContractModifiers.Pure) != 0).Select(p => p.i).ToImmutableHashSet(),
                         Clauses = clauses.Select(c => (c, memberScope)).ToImmutableArray(),
                         CallsOverridable = isWritten && ContractWriter.HasMark(syntax, ContractWriter.CallsOverridable),
                     }))
@@ -425,7 +426,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if ((assembly is RetargetingAssemblySymbol retargeting ? retargeting.UnderlyingAssembly : assembly as SourceAssemblySymbol) is { } source)
                 {
                     foreach (var text in source.DeclaringCompilation.Contracts.GetExportedContracts())
-                        yield return CSharpSyntaxTree.ParseText(text, options, path: assembly.Name + ".contracts.cs");
+                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: assembly.Name + ".contracts.cs");
 
                     continue;
                 }
@@ -437,7 +438,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var attribute in assembly.GetAttributes())
                 {
                     if (IsPreludeType(attribute.AttributeClass, "ContractSourceAttribute") && attribute.CommonConstructorArguments is [{ ValueInternal: string text }])
-                        yield return CSharpSyntaxTree.ParseText(text, options, path: assembly.Name + ".contracts.cs");
+                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: assembly.Name + ".contracts.cs");
                 }
             }
         }

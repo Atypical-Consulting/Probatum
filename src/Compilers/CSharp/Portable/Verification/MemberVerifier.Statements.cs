@@ -249,10 +249,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         #region Jumps
 
+        /// <remarks>The name of a generated label contains the number of labels that the process has created: it is not reproducible.</remarks>
         private Block GetLabel(LabelSymbol label)
         {
             if (!_labels.TryGetValue(label, out var target))
-                _labels.Add(label, target = (CreateBlock(label.Name), null));
+                _labels.Add(label, target = (CreateBlock(label is SourceLabelSymbol ? label.Name : "label"), null));
 
             return target.Block;
         }

@@ -115,6 +115,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (symbol is FieldSymbol { AssociatedSymbol: PropertySymbol automatic })
                 symbol = automatic;
 
+            // No name designates it, and the search for the declarations of 'contracts for' can need to know what its statements are.
+            if ((symbol as MethodSymbol ?? symbol.ContainingSymbol) is SynthesizedSimpleProgramEntryPointSymbol or LocalFunctionSymbol or LambdaSymbol && symbol is not LocalSymbol)
+                return ContractModifiers.None;
+
             switch (symbol)
             {
                 case ContractLocalSymbol or ContractGhostFieldSymbol:

@@ -92,7 +92,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundFieldAccess { FieldSymbol.IsStatic: false, ReceiverOpt: { } receiver } field:
                     CheckNotNull(receiver, scope, context);
                     if (!field.FieldSymbol.ContainingType.IsTupleType)
-                        CheckRead(node, _logic.Translate(receiver, scope), scope, context);
+                        CheckRead(node, _logic.Translate(receiver, scope), context);
 
                     break;
 
@@ -105,7 +105,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                         if (_contracts.GetStoredField(property) is not null && _logic.GetSort(scope.Substitute(receiver.Type)) == Logic.Ref)
                         {
-                            CheckRead(node, _logic.Translate(receiver, scope), scope, context);
+                            CheckRead(node, _logic.Translate(receiver, scope), context);
                             return;
                         }
                     }
@@ -128,7 +128,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     var reference = _logic.Translate(array.Expression, scope);
                     var index = _logic.Translate(position, scope);
                     CheckIndex(node, index, Logic.ArrayLength(reference), context);
-                    CheckRead(node, reference, scope, context);
+                    CheckRead(node, reference, context);
                     break;
 
                 case BoundArrayLength length:
@@ -432,7 +432,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     CheckNotNull(slice.Receiver, scope, context);
                     var sequence = _logic.ToSequence(slice.Receiver, _logic.Translate(slice.Receiver, scope), scope);
                     if (slice.Receiver.Type is ArrayTypeSymbol)
-                        CheckRead(slice.Receiver, _logic.Translate(slice.Receiver, scope), scope, context);
+                        CheckRead(slice.Receiver, _logic.Translate(slice.Receiver, scope), context);
 
                     var start = Expr.Int(0);
                     if (slice.Start is not null)
@@ -476,7 +476,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (variable.Collection is { Type: ArrayTypeSymbol } array)
             {
                 CheckNotNull(array, scope, context);
-                CheckRead(array, _logic.Translate(array, scope), scope, context);
+                CheckRead(array, _logic.Translate(array, scope), context);
             }
 
             var (inner, variables, guards) = _logic.BindVariables([variable], scope);
@@ -505,7 +505,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>A pure member only reads the objects of its frame.</summary>
-        private void CheckRead(BoundExpression node, Expr reference, Scope scope, Context context)
+        private void CheckRead(BoundExpression node, Expr reference, Context context)
         {
             if (_isPure && !_isPostcondition && !context.IsLambda && reference.Sort == Logic.Ref)
                 Check(Logic.IsIn(reference, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);

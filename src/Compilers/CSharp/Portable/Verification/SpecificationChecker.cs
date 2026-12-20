@@ -46,9 +46,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
     /// <summary>Collects the local variables that the contracts mention.</summary>
     internal sealed class LocalUseWalker(HashSet<LocalSymbol> locals) : ContractTreeWalker
     {
+        private readonly HashSet<LocalSymbol> _locals = locals;
+
         public override BoundNode? VisitLocal(BoundLocal node)
         {
-            locals.Add(node.LocalSymbol);
+            _locals.Add(node.LocalSymbol);
             return null;
         }
     }

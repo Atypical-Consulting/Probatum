@@ -279,11 +279,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private string GetModifiers(Symbol symbol)
         {
             var modifiers = _contracts.GetModifiers(symbol);
-            return (modifiers.HasFlag(ContractModifiers.Pure) ? "pure " : "")
-                + (modifiers.HasFlag(ContractModifiers.Ghost) ? "ghost " : "")
-                + (modifiers.HasFlag(ContractModifiers.Lemma) ? "lemma " : "")
-                + (modifiers.HasFlag(ContractModifiers.Opaque) ? "opaque " : "")
-                + (modifiers.HasFlag(ContractModifiers.Owned) ? "owned " : "");
+            return ((modifiers & ContractModifiers.Pure) != 0 ? "pure " : "")
+                + ((modifiers & ContractModifiers.Ghost) != 0 ? "ghost " : "")
+                + ((modifiers & ContractModifiers.Lemma) != 0 ? "lemma " : "")
+                + ((modifiers & ContractModifiers.Opaque) != 0 ? "opaque " : "")
+                + ((modifiers & ContractModifiers.Owned) != 0 ? "owned " : "");
         }
 
         private static string GetParameters(SeparatedSyntaxList<ParameterSyntax> parameters)

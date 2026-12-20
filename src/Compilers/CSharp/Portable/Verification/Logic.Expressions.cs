@@ -542,7 +542,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>The part of the value that the last match has given to a variable.</summary>
-        internal Expr? TakePatternVariable(LocalSymbol local) => _patternVariables.Remove(local, out var value) ? value : null;
+        internal Expr? TakePatternVariable(LocalSymbol local)
+            => _patternVariables.TryGetValue(local, out var value) && _patternVariables.Remove(local) ? value : null;
 
         private Expr TranslateConversion(BoundConversion node, Scope scope)
         {

@@ -178,7 +178,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 _ => null,
             };
 
-            if (method is null || !Compilation.Contracts.GetModifiers(method).HasFlag(ContractModifiers.Opaque))
+            if (method is null || (Compilation.Contracts.GetModifiers(method) & ContractModifiers.Opaque) == 0)
             {
                 if (!bound.HasAnyErrors)
                     diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, function.Location, "the name of an 'opaque' function is expected after 'reveal'");
