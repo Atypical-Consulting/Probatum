@@ -1,0 +1,449 @@
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Verifier.Ivl;
+
+namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
+{
+    // The contracts of the callees, the frames and the termination.
+    internal sealed partial class MemberVerifier
+    {
+        #region Preconditions
+
+        /// <summary>Nothing is known of a member without contract.</summary>
+        private bool RequireContract(BoundExpression node, MethodSymbol method)
+        {
+            if (method.MethodKind != MethodKind.DelegateInvoke && _contracts.GetEffectiveContract(method).IsSpecified)
+                return true;
+
+            Reject(VerificationDiagnostic.MissingContract, node.Syntax.Location, method.AssociatedSymbol ?? method);
+            return false;
+        }
+
+        private void CheckPureCall(BoundExpression node, MethodSymbol method, BoundExpression? receiver, ImmutableArray<BoundExpression> arguments, Scope scope, Context context)
+        {
+            method = scope.Substitute(method);
+            if (!RequireContract(node, method))
+                return;
+
+            var instance = receiver is null ? null : _logic.Translate(receiver, scope);
+            var values = arguments.SelectAsArray(a => _logic.Translate(a, scope));
+            var contract = _contracts.GetEffectiveContract(method);
+            CheckCall(node, contract, instance, values, arguments, scope, context);
+
+            if (_isPure && !_isPostcondition && !context.IsLambda)
+            {
+                foreach (var item in _logic.GetReads(contract, scope.Heap, instance, values))
+                    CheckFrameItem(item, r => Logic.IsIn(r, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);
+            }
+
+            if (_group.Contains(method.OriginalDefinition) && _contracts.IsPure(method) && !IsCallToItself(method, instance, values))
+            {
+                var canCall = _logic.CanCall(method, node.Syntax, scope.Heap, instance, values);
+                Assume(context.Close(canCall, hasTrigger: true));
+            }
+        }
+
+        /// <summary>What every caller must prove: the types, the preconditions and the termination.</summary>
+        private void CheckCall(
+            BoundExpression node, EffectiveContract contract, Expr? instance, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes, Scope scope, Context context)
+        {
+            var method = contract.Method;
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                if (method.Parameters[i].RefKind != RefKind.Out)
+                    CheckArgument(nodes[i], arguments[i], method.Parameters[i], method, context);
+            }
+
+            // The invariant gives their meaning to the other preconditions.
+            foreach (var invariant in _logic.GetRequiredInvariants(method, scope.Heap, instance, arguments))
+                Check(invariant, VerificationDiagnostic.InvariantMightNotHoldAtCall, node, context, method.ContainingType);
+
+            foreach (var clause in contract.Requires)
+            {
+                var condition = _logic.Translate(clause.Content.Condition, _logic.CreateScope(clause.Origin, scope.Heap, scope.Heap, instance, arguments) with { Revealed = scope.Revealed });
+                Check(condition, VerificationDiagnostic.PreconditionMightNotHold, node.Syntax.Location, context, clause.Content.Condition.Syntax.Location, method.AssociatedSymbol ?? method);
+            }
+
+            CheckTermination(node, contract, scope.Heap, instance, arguments, context);
+        }
+
+        /// <summary>The types of the parameters are preconditions too.</summary>
+        private void CheckArgument(BoundExpression node, Expr value, ParameterSymbol parameter, MethodSymbol method, Context context)
+            => CheckValue(
+                node, value, parameter.TypeWithAnnotations, _contracts.GetSubsetType(parameter), _scope, context,
+                VerificationDiagnostic.PreconditionMightNotHold, method.AssociatedSymbol ?? method);
+
+        #endregion
+
+        #region Termination
+
+        private ImmutableArray<Expr> _measure = [];
+
+        private void SetMeasure() => _measure = GetMeasure(_contract, s_oldHeap, _scope.This, EntryArguments);
+
+        /// <summary>The numbers that decrease at each recursive call, in lexicographic order.</summary>
+        private ImmutableArray<Expr> GetMeasure(EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments)
+            => contract.Decreases.IsEmpty
+                ? arguments.Select(GetSize).OfType<Expr>().ToImmutableArray()
+                : contract.Decreases.SelectAsArray(c => GetSize(_logic.Translate(c.Content, _logic.CreateScope(c.Origin, heap, heap, instance, arguments))) ?? throw Logic.Unsupported(c.Content, "this type of measure"));
+
+        /// <summary>A natural number that measures a value, or null for a value without size. An integer measures itself.</summary>
+        private Expr? GetSize(Expr value) => value.Sort.Name switch
+        {
+            "Int" => value,
+            "Bool" => Expr.If(value, Expr.Int(1), Expr.Int(0)),
+            "Str" => Logic.StringLength(value),
+            "Seq" => Logic.SequenceLength(value),
+            "Set" => Expr.Apply($"set.count<{value.Sort.Arguments[0]}>", Sort.Int, value),
+            "Multiset" => Expr.Apply($"multiset.count<{value.Sort.Arguments[0]}>", Sort.Int, value),
+            "Map" => Expr.Apply($"set.count<{value.Sort.Arguments[0]}>", Sort.Int, Logic.MapKeys(value)),
+            _ => _logic.GetRank(value),
+        };
+
+        /// <summary>
+        /// The new measure is smaller in lexicographic order. A measure that is a prefix of another one is the greatest of the two:
+        /// the order has no infinite descent, because the lengths are bounded.
+        /// </summary>
+        private static Expr Decreases(ImmutableArray<Expr> next, ImmutableArray<Expr> current)
+        {
+            var result = next.Length > current.Length ? Expr.True : Expr.False;
+            for (int i = Math.Min(next.Length, current.Length) - 1; i >= 0; i--)
+                result = Expr.Or(Expr.And(next[i] < current[i], Expr.Int(0) <= current[i]), Expr.And(Expr.Equal(next[i], current[i]), result));
+
+            return result;
+        }
+
+        private void CheckTermination(BoundExpression node, EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments, Context context)
+        {
+            if (_contract.HasDecreasesStar)
+                return;
+
+            if (contract.HasDecreasesStar)
+                Check(Expr.False, VerificationDiagnostic.TerminationMightFail, node, context, $"'{contract.Method}' is declared 'decreases *'");
+            else if (_group.Contains(contract.Method.OriginalDefinition) && !IsCallToItself(contract.Method, instance, arguments))
+                Check(Decreases(GetMeasure(contract, heap, instance, arguments), _measure), VerificationDiagnostic.TerminationMightFail, node, context, "the measure might not decrease at this recursive call");
+        }
+
+        /// <summary>In the postcondition of a function, the same call is another name of the result.</summary>
+        private bool IsCallToItself(MethodSymbol method, Expr? instance, ImmutableArray<Expr> arguments)
+            => _isPostcondition && method.OriginalDefinition == (object)_method && Equals(instance, _scope.This) && arguments.SequenceEqual(EntryArguments);
+
+        #endregion
+
+        #region Frames
+
+        /// <summary>What can be written since a point of the execution.</summary>
+        /// <param name="Heap">The state at this point: the objects that are allocated later can be written freely.</param>
+        private sealed record Frame(Expr Heap, ImmutableArray<Expr> Items);
+
+        private ImmutableList<Frame> _frames = [];
+
+        /// <summary>The collections that a <c>foreach</c> is reading.</summary>
+        private ImmutableList<Expr> _iterated = [];
+
+        /// <summary>The objects that the member can write, as objects and as sets of objects.</summary>
+        private ImmutableArray<Expr> GetFrame()
+            => _method.MethodKind == MethodKind.StaticConstructor
+                ? [_logic.GetStaticObject(_method.ContainingType)]
+                : GetModifies(_contract, s_oldHeap, _scope.This, EntryArguments);
+
+        private ImmutableArray<Expr> GetModifies(EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments)
+            => contract.Modifies.SelectAsArray(c => _logic.GetFrameItem(heap, _logic.Translate(c.Content, _logic.CreateScope(c.Origin, heap, heap, instance, arguments)), c.Content.Type));
+
+        private void CheckWrite(BoundNode node, Expr reference)
+            => CheckFrameItem(reference, VerificationDiagnostic.ModifiesViolation, node);
+
+        private void CheckFrameItem(Expr item, VerificationDiagnostic diagnostic, BoundNode node)
+        {
+            foreach (var collection in _iterated)
+                CheckFrameItem(item, r => Expr.Not(Expr.Equal(r, collection)), VerificationDiagnostic.CollectionModifiedDuringIteration, node, CurrentContext);
+
+            foreach (var frame in _frames)
+                CheckFrameItem(item, r => Expr.Or(Expr.Not(Logic.IsAllocated(frame.Heap, r)), Logic.IsIn(r, frame.Items)), diagnostic, node, CurrentContext);
+        }
+
+        /// <param name="item">An object, or a set of objects.</param>
+        private void CheckFrameItem(Expr item, Func<Expr, Expr> condition, VerificationDiagnostic diagnostic, BoundNode node, Context context)
+        {
+            if (item.Sort == Logic.Ref)
+            {
+                // Nothing can be written or read through null.
+                Check(Expr.Or(Expr.Equal(item, Logic.Null), condition(item)), diagnostic, node, context);
+                return;
+            }
+
+            var reference = _logic.CreateBoundVariable("r", Logic.Ref);
+            Check(condition(reference), diagnostic, node, context.Bind([reference], Expr.And(Expr.Not(Expr.Equal(reference, Logic.Null)), Logic.IsIn(reference, item))));
+        }
+
+        /// <summary>Forgets what a piece of code can have changed since <paramref name="before"/>.</summary>
+        /// <param name="constructed">The object whose constructor has run: its read-only fields can have changed too.</param>
+        private void ChangeHeap(Expr before, ImmutableArray<Expr> items, Expr? constructed)
+        {
+            Emit(new Havoc(s_heap));
+            Assume(Logic.IsGood(s_heap));
+            Assume(Unchanged(before, constructed is null ? items : items.Add(constructed), constructed));
+            Assume(StillAllocated(before));
+        }
+
+        /// <summary>The objects that were allocated and that are not in the frame have kept their state.</summary>
+        private Expr Unchanged(Expr before, ImmutableArray<Expr> items, Expr? constructed = null)
+        {
+            var reference = _logic.CreateBoundVariable("r", Logic.Ref);
+            var field = _logic.CreateBoundVariable("f", Logic.Field);
+            var current = Logic.ReadBox(s_heap, reference, field);
+            var isReadOnly = Expr.Apply("field.id", Sort.Int, field) < Expr.Int(0);
+            if (constructed is not null)
+                isReadOnly = Expr.And(isReadOnly, Expr.Not(Expr.Equal(reference, constructed)));
+
+            var isWritable = items.IsEmpty ? Expr.False : Expr.And(Logic.IsIn(reference, items), Expr.Not(isReadOnly));
+            return Expr.ForAll(
+                [reference, field],
+                Expr.Implies(Expr.And(Logic.IsAllocated(before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
+                [current]);
+        }
+
+        private Expr StillAllocated(Expr before)
+        {
+            var reference = _logic.CreateBoundVariable("r", Logic.Ref);
+            var isAllocated = Logic.IsAllocated(s_heap, reference);
+            var wasAllocated = Logic.IsAllocated(before, reference);
+            return Expr.ForAll([reference], Expr.Implies(wasAllocated, isAllocated), [isAllocated], [wasAllocated]);
+        }
+
+        #endregion
+
+        #region Calls with effects
+
+        /// <summary>Replaces a call by its contract: what it requires is checked, and what it ensures is the only thing that is known of it.</summary>
+        /// <param name="beforeAllocation">The state before the allocation of the object, for a constructor called by <c>new</c>.</param>
+        /// <param name="targets">The variables given by reference, at the position of their parameter.</param>
+        private Expr? EmitCall(
+            BoundExpression node, MethodSymbol method, Expr? instance, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes, ImmutableArray<Target?> targets, Expr? beforeAllocation = null)
+        {
+            bool isConstructor = method.MethodKind == MethodKind.Constructor;
+            var resultSort = isConstructor || method.ReturnsVoid ? null : _logic.GetSort(method.ReturnType, node.Syntax);
+            if (!RequireContract(node, method))
+                return resultSort is null ? null : CreateTemporary("unknown", resultSort);
+
+            var contract = _contracts.GetEffectiveContract(method);
+            CheckCall(node, contract, instance, arguments, nodes, _scope, CurrentContext);
+            if (_isConstructor && !(isConstructor && Equals(instance, _scope.This)) && (Equals(instance, _scope.This) || arguments.Contains(_scope.This!)))
+                CheckInitialized(node.Syntax.Location);
+
+            // The contract speaks of the values at the time of the call.
+            instance = instance is null ? null : Snapshot(instance, "receiver");
+            arguments = arguments.SelectAsArray(a => Snapshot(a, "argument"));
+            var items = GetModifies(contract, s_heap, instance, arguments).SelectAsArray(i => Snapshot(i, "frame"));
+            foreach (var item in items)
+                CheckFrameItem(item, VerificationDiagnostic.ModifiesViolation, node);
+
+            // A call that writes nothing and returns no object leaves nothing that the caller could observe.
+            Expr before = s_heap;
+            if (!items.IsEmpty || isConstructor || resultSort is not null && ContainsReference(method.ReturnType) || !contract.Throws.IsEmpty || targets.Any(t => t is not null))
+            {
+                before = Snapshot(s_heap, "heap");
+                ChangeHeap(before, items, isConstructor ? instance : null);
+                KeepInitialized(before);
+            }
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (targets[i] is { } target)
+                {
+                    var parameter = method.Parameters[i];
+                    var value = CreateTemporary(parameter.Name, arguments[i].Sort);
+                    Emit(new Havoc(value));
+                    Assume(_logic.GetFacts(value, parameter.TypeWithAnnotations, s_heap, _isGhost));
+                    Write(target, value, node);
+                    arguments = arguments.SetItem(i, value);
+                }
+            }
+
+            var old = beforeAllocation ?? before;
+            foreach (var clause in contract.Throws)
+            {
+                var origin = _block;
+                MoveTo(CreateBlock("throws"));
+                var exception = CreateTemporary("exception", Logic.Ref);
+                Emit(new Havoc(exception));
+                Assume(Expr.And(_logic.IsInstance(exception, clause.Content.Exception), Logic.IsAllocated(s_heap, exception)));
+                if (!isConstructor)
+                {
+                    foreach (var invariant in _logic.GetEnsuredInvariants(method, s_heap, old, instance, arguments, result: null))
+                        Assume(invariant);
+                }
+
+                if (clause.Content.Condition is { } condition)
+                    Assume(_logic.Translate(condition, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments)));
+
+                Throw(exception, clause.Content.Exception, node);
+                _block = origin;
+            }
+
+            if (!contract.Throws.IsEmpty)
+                MoveTo(CreateBlock("returns"));
+
+            Variable? result = null;
+            if (resultSort is not null)
+            {
+                result = CreateTemporary("result", resultSort);
+                Emit(new Havoc(result));
+                Assume(_logic.GetFacts(result, method.ReturnTypeWithAnnotations, s_heap));
+                if (_contracts.GetSubsetType(method) is { } subset)
+                    Assume(_logic.GetSubsetCondition(subset, result));
+            }
+
+            foreach (var invariant in _logic.GetEnsuredInvariants(method, s_heap, old, instance, arguments, result))
+                Assume(invariant);
+
+            foreach (var clause in contract.Ensures)
+                Assume(_logic.Translate(clause.Content, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result) with { Revealed = _scope.Revealed }));
+
+            if (isConstructor)
+                AssumeConstructed(method, instance!);
+
+            return result;
+        }
+
+        private static bool ContainsReference(TypeSymbol type)
+            => Logic.IsReference(type) && !DatatypeInfo.IsDatatype(type)
+                || type is NamedTypeSymbol named && named.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.Any(t => ContainsReference(t.Type))
+                || type.IsTupleType && ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.Any(t => ContainsReference(t.Type));
+
+        #endregion
+
+        #region Constructors
+
+        /// <summary>The state of the object at the beginning of its constructor: it is new, and its fields have their default value.</summary>
+        private void AssumeNewObject(Expr instance)
+        {
+            Assume(Expr.And(Expr.Not(Expr.Equal(instance, Logic.Null)), Expr.Not(Logic.IsAllocated(s_heap, instance)), _logic.IsInstance(instance, _method.ContainingType)));
+            Assume(Expr.Equal(instance, _logic.Constructing));
+            foreach (var field in GetFields(_method.ContainingType))
+                Assume(Expr.Equal(_logic.ReadField(s_heap, instance, field, field.Type), _logic.GetDefaultValue(field.Type)));
+
+            Assign(s_heap, Expr.Apply("heap.allocate", Logic.Heap, s_heap, instance));
+            Assume(Logic.IsGood(s_heap));
+        }
+
+        private static IEnumerable<FieldSymbol> GetFields(NamedTypeSymbol type)
+            => type.GetMembers().OfType<FieldSymbol>().Where(f => !f.IsStatic);
+
+        /// <summary>The fields that a constructor must initialize, with the condition that their value must satisfy.</summary>
+        private IEnumerable<(FieldSymbol Field, VerificationDiagnostic Diagnostic, Expr Condition)> GetInitializedFields(Expr heap, NamedTypeSymbol type, Expr instance)
+        {
+            foreach (var field in GetFields(type))
+            {
+                if (_contracts.IsDeclaredGhost(field))
+                    continue;
+
+                var value = _logic.ReadField(heap, instance, field, field.Type);
+                if (Logic.IsNonNullable(field.TypeWithAnnotations) && _logic.GetNull(field.Type) is { } none)
+                    yield return (field, VerificationDiagnostic.NonNullFieldNotInitialized, Expr.Not(Expr.Equal(value, none)));
+
+                if (_logic.GetSubsetType(field) is { } subset)
+                    yield return (field, VerificationDiagnostic.SubsetConstraintViolation, _logic.GetSubsetCondition(subset, value));
+            }
+        }
+
+        private void CheckInitialized(Location location)
+        {
+            foreach (var (field, diagnostic, condition) in GetInitializedFields(s_heap, _method.ContainingType, _scope.This!))
+                Check(condition, diagnostic, location, CurrentContext, related: field.GetFirstLocationOrNone(), field.AssociatedSymbol ?? field);
+        }
+
+        /// <summary>No code can put a field back in its initial state.</summary>
+        private void KeepInitialized(Expr before)
+        {
+            if (!_isConstructor)
+                return;
+
+            for (var type = _method.ContainingType; type is not null && type.DeclaringCompilation is not null; type = type.BaseTypeNoUseSiteDiagnostics)
+            {
+                foreach (var (was, isNow) in GetInitializedFields(before, type, _scope.This!).Zip(GetInitializedFields(s_heap, type, _scope.This!), (b, a) => (b, a)))
+                    Assume(Expr.Implies(was.Condition, isNow.Condition));
+            }
+        }
+
+        /// <summary>What every constructor guarantees.</summary>
+        private void AssumeConstructed(MethodSymbol constructor, Expr instance)
+        {
+            if (constructor.ContainingType.DeclaringCompilation is null)
+                return;
+
+            if (_isConstructor && _contracts.IsVerified(constructor))
+            {
+                for (var type = constructor.ContainingType; type is not null && type.DeclaringCompilation is not null; type = type.BaseTypeNoUseSiteDiagnostics)
+                {
+                    foreach (var (_, _, condition) in GetInitializedFields(s_heap, type, instance))
+                        Assume(condition);
+                }
+            }
+
+            // The constructor that the compiler writes only runs the initializers.
+            if (constructor.IsImplicitlyDeclared && constructor.ParameterCount == 0)
+            {
+                foreach (var field in GetFields(constructor.ContainingType))
+                {
+                    if ((field.AssociatedSymbol ?? field).DeclaringSyntaxReferences.All(r => r.GetSyntax() is VariableDeclaratorSyntax { Initializer: null } or PropertyDeclarationSyntax { Initializer: null }))
+                        Assume(Expr.Equal(_logic.ReadField(s_heap, instance, field, field.Type), _logic.GetDefaultValue(field.Type)));
+                }
+            }
+        }
+
+        #endregion
+
+        #region Inheritance
+
+        /// <summary>An override can replace the member that it overrides: it accepts at least the same calls, and it writes nothing more.</summary>
+        private void TranslateOverride()
+        {
+            if (_contract.BaseMethods.IsEmpty)
+                return;
+
+            var own = _contract.Own;
+            foreach (var parent in _contract.BaseMethods)
+            {
+                var contract = _contracts.GetEffectiveContract(parent);
+                foreach (var clause in own.Throws)
+                {
+                    var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+                    if (!contract.Throws.Any(t => clause.Exception.IsEqualToOrDerivedFrom(t.Content.Exception, TypeCompareKind.AllIgnoreOptions, ref discarded)))
+                        Reject(VerificationDiagnostic.UndeclaredException, clause.Syntax.Location, clause.Exception);
+                }
+
+                StartProcedure($"override of {parent}");
+                AssumeEntry(_logic.GetRequiredInvariants(parent, s_heap, _scope.This, _method.Parameters.SelectAsArray(p => (Expr)_logic.GetParameter(p))));
+                foreach (var invariant in _logic.GetRequiredInvariants(_method, s_heap, _scope.This, EntryArguments))
+                    Check(invariant, VerificationDiagnostic.OverridePreconditionTooStrong, MemberLocation, CurrentContext, related: null, parent);
+
+                foreach (var clause in contract.Requires)
+                    Assume(_logic.Translate(clause.Content.Condition, CreateEntryScope(clause.Origin)));
+
+                foreach (var clause in own.Requires)
+                    Check(_logic.Translate(clause.Condition, CreateEntryScope(_method)), VerificationDiagnostic.OverridePreconditionTooStrong, clause.Condition, CurrentContext, parent);
+
+                var modifies = GetModifies(contract, s_oldHeap, _scope.This, EntryArguments);
+                foreach (var clause in own.Modifies)
+                    CheckFrameItem(_logic.Translate(clause, CreateEntryScope(_method)), r => Logic.IsIn(r, modifies), VerificationDiagnostic.ModifiesViolation, clause, CurrentContext);
+
+                var reads = _logic.GetReads(contract, s_oldHeap, _scope.This, EntryArguments);
+                foreach (var clause in own.Reads)
+                    CheckFrameItem(_logic.Translate(clause, CreateEntryScope(_method)), r => Logic.IsIn(r, reads), VerificationDiagnostic.ReadsViolation, clause, CurrentContext);
+            }
+        }
+
+        #endregion
+    }
+}

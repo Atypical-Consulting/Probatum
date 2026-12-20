@@ -1,0 +1,935 @@
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Roslyn.Utilities;
+using Verifier.Ivl;
+
+namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
+{
+    internal sealed partial class MemberVerifier
+    {
+        /// <summary>The <c>try</c> statements that contain the current statement.</summary>
+        private ImmutableStack<Handler> _handlers = [];
+
+        private sealed record Handler(ImmutableArray<BoundCatchBlock> Catches, BoundBlock? Finally, Block End);
+
+        /// <summary>The target of a jump, with the <c>try</c> statements around it.</summary>
+        private readonly Dictionary<LabelSymbol, (Block Block, ImmutableStack<Handler>? Handlers)> _labels = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<LabelSymbol> _placedLabels = new(ReferenceEqualityComparer.Instance);
+
+        private void TranslateBody(BoundBlock body, ImmutableArray<BoundInitializer> initializers)
+        {
+            StartProcedure(Program.Name);
+            AssumeEntry();
+            SetMeasure();
+            foreach (var clause in _contract.Requires)
+                Assume(_logic.Translate(clause.Content.Condition, CreateEntryScope(clause.Origin)));
+
+            _frames = [new Frame(s_oldHeap, GetFrame())];
+            _isGhost = _contracts.IsGhost(_method);
+            foreach (var initializer in initializers)
+            {
+                if (initializer is not BoundFieldEqualsValue { Field: var field, Value: var value })
+                    throw Logic.Unsupported(initializer, "this initializer");
+
+                // The initializer of a property gives its value to the hidden field.
+                Write(
+                    new Target(value)
+                    {
+                        Reference = field.IsStatic ? _logic.GetStaticObject(field.ContainingType) : _scope.This,
+                        Field = field,
+                        Type = field.TypeWithAnnotations,
+                        Subset = _logic.GetSubsetType(field),
+                    },
+                    Evaluate(value), value);
+            }
+
+            Visit(body);
+            Return(null, body);
+        }
+
+        private void VisitAll(ImmutableArray<BoundStatement> statements)
+        {
+            foreach (var statement in statements)
+                Visit(statement);
+        }
+
+        private void Visit(BoundStatement? node)
+        {
+            switch (node)
+            {
+                case null or BoundNoOpStatement:
+                    break;
+
+                case BoundBlock block:
+                    if (!block.LocalFunctions.IsEmpty)
+                        throw new UnsupportedConstructException(block.LocalFunctions[0].GetNonNullSyntaxNode(), "a local function");
+
+                    var revealed = _scope.Revealed;
+                    var locals = _locals;
+                    VisitAll(block.Statements);
+                    _locals = locals;
+                    _scope = _scope with { Revealed = revealed };
+                    break;
+
+                case BoundStatementList list:
+                    VisitAll(list.Statements);
+                    break;
+
+                case BoundSequencePoint point:
+                    Visit(point.StatementOpt);
+                    break;
+
+                case BoundSequencePointWithSpan point:
+                    Visit(point.StatementOpt);
+                    break;
+
+                case BoundExpressionStatement statement:
+                    Evaluate(statement.Expression, isUsed: false);
+                    break;
+
+                case BoundLocalDeclaration declaration:
+                    VisitLocalDeclaration(declaration);
+                    break;
+
+                case BoundMultipleLocalDeclarations declarations:
+                    foreach (var declaration in declarations.LocalDeclarations)
+                        VisitLocalDeclaration(declaration);
+
+                    break;
+
+                case BoundIfStatement conditional:
+                    VisitIf(conditional);
+                    break;
+
+                case BoundWhileStatement loop:
+                    VisitLoop(loop, loop.Condition, loop.Body, increment: null, loop.Syntax.Location);
+                    break;
+
+                case BoundForStatement loop:
+                    var outerLocals = _locals;
+                    Visit(loop.Initializer);
+                    VisitLoop(loop, loop.Condition, loop.Body, loop.Increment, loop.Syntax.Location);
+                    _locals = outerLocals;
+                    break;
+
+                case BoundForEachStatement loop:
+                    VisitForEach(loop);
+                    break;
+
+                case BoundReturnStatement { RefKind: RefKind.None } statement:
+                    Return(statement.ExpressionOpt, statement);
+                    break;
+
+                case BoundLabeledStatement labeled:
+                    PlaceLabel(labeled.Label);
+                    Visit(labeled.Body);
+                    break;
+
+                case BoundLabelStatement label:
+                    PlaceLabel(label.Label);
+                    break;
+
+                case BoundGotoStatement jump:
+                    if (_placedLabels.Contains(jump.Label))
+                        throw Logic.Unsupported(jump, "a 'goto' that goes back");
+
+                    Jump(jump.Label, jump);
+                    break;
+
+                case BoundSwitchStatement statement:
+                    VisitSwitch(statement);
+                    break;
+
+                case BoundThrowStatement { ExpressionOpt: { } expression } statement:
+                    EvaluateThrow(expression, statement);
+                    break;
+
+                case BoundThrowStatement statement:
+                    var (exception, exceptionType) = _caught.Peek();
+                    Throw(exception, exceptionType, statement);
+                    break;
+
+                case BoundTryStatement statement:
+                    VisitTry(statement);
+                    break;
+
+                case BoundContractStatement { Content: var content }:
+                    VisitContent(content);
+                    break;
+
+                default:
+                    throw Logic.Unsupported(node, getDescription(node));
+            }
+
+            static string getDescription(BoundStatement node) => node.Syntax switch
+            {
+                LockStatementSyntax => "a 'lock' statement",
+                DoStatementSyntax => "a 'do' statement",
+                UsingStatementSyntax => "a 'using' statement",
+                LocalDeclarationStatementSyntax => "a 'using' declaration",
+                YieldStatementSyntax => "an iterator",
+                UnsafeStatementSyntax or FixedStatementSyntax => "unsafe code",
+                _ => $"the construct '{node.Kind}'",
+            };
+        }
+
+        private void VisitLocalDeclaration(BoundLocalDeclaration node)
+        {
+            var local = node.LocalSymbol;
+            if (local.RefKind != RefKind.None)
+                throw Logic.Unsupported(node, "a local variable that is a reference");
+
+            // A constant is replaced by its value.
+            if (local.IsConst)
+                return;
+
+            var variable = _logic.GetLocal(local, _scope);
+            if (node.InitializerOpt is { } initializer)
+            {
+                var value = Evaluate(initializer);
+                Write(new Target(new BoundLocal(node.Syntax, isInUnsafeRegion: false, local, constantValueOpt: null, type: local.Type)) { Variable = variable, Type = local.TypeWithAnnotations, Subset = _contracts.GetSubsetType(local) }, value, initializer);
+            }
+            else
+            {
+                // In a loop, the previous iteration has left a value. A contract can read the variable before its first assignment.
+                Emit(new Havoc(variable));
+                Assume(GetLocalFacts(local, variable));
+            }
+
+            AddLocal(local);
+        }
+
+        /// <summary>What every assignment of the variable has checked.</summary>
+        private Expr GetLocalFacts(LocalSymbol local, Expr value)
+        {
+            bool isGhost = _isGhost || _contracts.IsDeclaredGhost(local);
+            return Expr.And(
+                _logic.GetFacts(value, local.TypeWithAnnotations, s_heap, isGhost, isNullChecked: Logic.IsNonNullable(local.TypeWithAnnotations)),
+                _contracts.GetSubsetType(local) is { } subset ? _logic.GetSubsetCondition(subset, value) : Expr.True);
+        }
+
+        private void VisitIf(BoundIfStatement node)
+        {
+            var condition = Snapshot(Evaluate(node.Condition), "condition");
+            var origin = _block;
+            var end = CreateBlock("endif");
+            MoveTo(CreateBlock("then"));
+            Assume(condition);
+            Visit(node.Consequence);
+            _block.Successors.Add(end);
+
+            _block = origin;
+            MoveTo(CreateBlock("else"));
+            Assume(Expr.Not(condition));
+            Visit(node.AlternativeOpt);
+            MoveTo(end);
+        }
+
+        #region Jumps
+
+        private Block GetLabel(LabelSymbol label)
+        {
+            if (!_labels.TryGetValue(label, out var target))
+                _labels.Add(label, target = (CreateBlock(label.Name), null));
+
+            return target.Block;
+        }
+
+        private void DeclareLabel(LabelSymbol label) => _labels[label] = (GetLabel(label), _handlers);
+
+        private void PlaceLabel(LabelSymbol label)
+        {
+            _placedLabels.Add(label);
+            MoveTo(GetLabel(label));
+
+            // The state that "old@label" refers to.
+            if (label is SourceLabelSymbol)
+            {
+                var variables = _scope.Variables;
+                foreach (var symbol in _locals.Cast<Symbol>().Concat(_method.Parameters))
+                {
+                    var current = symbol is LocalSymbol local ? _logic.GetLocal(local, _scope) : _scope.Variables[symbol];
+                    variables = variables.SetItem(symbol, Keep($".{label.Name}.{symbol.Name}", current));
+                }
+
+                _scope = _scope with { Labels = _scope.Labels.SetItem(label, (Keep($".{label.Name}.heap", s_heap), variables)) };
+            }
+
+            Variable Keep(string name, Expr value)
+            {
+                var variable = new Variable(name, value.Sort);
+                Emit(new Assign(variable, value));
+                return variable;
+            }
+        }
+
+        private void Jump(LabelSymbol label, BoundNode node)
+        {
+            var target = GetLabel(label);
+            if (_labels[label].Handlers is { } handlers)
+                RunFinally(handlers);
+            else if (_handlers.Any(h => h.Finally is not null))
+                throw Logic.Unsupported(node, "a 'goto' that leaves a 'try' statement");
+
+            _block.Successors.Add(target);
+            EndPath();
+        }
+
+        /// <summary>Runs the <c>finally</c> blocks that a jump leaves, from the inner one to the outer one.</summary>
+        private void RunFinally(ImmutableStack<Handler> target)
+        {
+            var origin = _handlers;
+            while (_handlers != target && !_handlers.IsEmpty)
+            {
+                _handlers = _handlers.Pop(out var handler);
+                Visit(handler.Finally);
+            }
+
+            _handlers = origin;
+        }
+
+        private void Return(BoundExpression? value, BoundNode node)
+        {
+            var result = GetResult();
+            if (value is not null && result is not null)
+            {
+                var returned = Evaluate(value);
+                CheckValue(value, returned, _method.ReturnTypeWithAnnotations, _contracts.GetSubsetType(_method), _scope, CurrentContext);
+                CheckOwned(value, returned, container: null);
+                Assign(result, returned);
+            }
+
+            RunFinally([]);
+            CheckPostconditions(result, value ?? node);
+            EndPath();
+        }
+
+        private void CheckPostconditions(Variable? result, BoundNode node)
+        {
+            if (_isConstructor && !CallsOtherConstructor)
+                CheckInitialized(MemberLocation);
+
+            if (result is not null)
+                AssumeValueOfPureMember(result);
+
+            CheckInvariants(result, node);
+            foreach (var clause in _contract.Ensures)
+            {
+                bool isOwn = clause.Origin == (object)_method;
+                Check(
+                    _logic.Translate(clause.Content, CreateExitScope(clause.Origin, result) with { Revealed = _scope.Revealed }),
+                    isOwn ? VerificationDiagnostic.PostconditionMightNotHold : VerificationDiagnostic.InheritedPostconditionMightNotHold,
+                    isOwn ? clause.Content.Syntax.Location : MemberLocation,
+                    CurrentContext,
+                    related: isOwn ? node.Syntax.Location : clause.Content.Syntax.Location,
+                    isOwn ? MemberName : clause.Origin.AssociatedSymbol ?? clause.Origin);
+            }
+        }
+
+        private void CheckInvariants(Expr? result, BoundNode node)
+        {
+            foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, _scope.This, ExitArguments, result))
+                Check(invariant, VerificationDiagnostic.InvariantMightNotHoldOnExit, MemberLocation, CurrentContext, related: node.Syntax.Location, _method.ContainingType);
+        }
+
+        private bool CallsOtherConstructor
+            => _method.GetNonNullSyntaxNode() is ConstructorDeclarationSyntax { Initializer.RawKind: (int)SyntaxKind.ThisConstructorInitializer };
+
+        #endregion
+
+        #region Exceptions
+
+        private readonly Stack<(Expr Exception, TypeSymbol Type)> _caught = new();
+
+        private void EvaluateThrow(BoundExpression node, BoundNode statement)
+        {
+            var exception = Snapshot(Evaluate(node), "exception");
+            CheckNotNull(node, WithValue(node, exception), CurrentContext);
+            Throw(exception, node.Type!, statement);
+        }
+
+        /// <summary>Follows an exception to the block that catches it, or to the caller.</summary>
+        /// <param name="type">What is known of the type of the exception.</param>
+        private void Throw(Expr exception, TypeSymbol type, BoundNode node)
+        {
+            var origin = _handlers;
+            while (!_handlers.IsEmpty)
+            {
+                _handlers = _handlers.Pop(out var handler);
+                var outer = _handlers;
+                foreach (var clause in handler.Catches)
+                {
+                    bool isCertain = clause.ExceptionTypeOpt is null || IsDerivedFrom(type, clause.ExceptionTypeOpt);
+                    if (!isCertain && !IsDerivedFrom(clause.ExceptionTypeOpt!, type))
+                        continue;
+
+                    var rest = CreateBlock("uncaught");
+                    _block.Successors.Add(rest);
+                    MoveTo(CreateBlock("catch"));
+                    if (!isCertain)
+                        Assume(_logic.IsInstance(exception, clause.ExceptionTypeOpt!));
+
+                    // An exception in the block goes through the "finally" block of the same statement.
+                    if (handler.Finally is not null)
+                        _handlers = outer.Push(handler with { Catches = [] });
+
+                    _caught.Push((exception, isCertain ? type : clause.ExceptionTypeOpt!));
+                    var locals = _locals;
+                    if (clause.Locals is [var local, ..])
+                        Assign(_logic.GetLocal(local, _scope), exception);
+
+                    if (clause.ExceptionFilterOpt is { } filter)
+                    {
+                        isCertain = false;
+                        var condition = Evaluate(filter);
+                        var filtered = _block;
+                        MoveTo(CreateBlock("refused"));
+                        Assume(Expr.Not(condition));
+                        _block.Successors.Add(rest);
+                        _block = filtered;
+                        MoveTo(CreateBlock("accepted"));
+                        Assume(condition);
+                    }
+
+                    Visit(clause.Body);
+                    _locals = locals;
+                    _caught.Pop();
+                    _handlers = outer;
+                    Visit(handler.Finally);
+                    _block.Successors.Add(handler.End);
+
+                    StartBlock(rest);
+                    if (isCertain)
+                    {
+                        Assume(Expr.False);
+                        EndPath();
+                        _handlers = origin;
+                        return;
+                    }
+
+                    if (clause.ExceptionFilterOpt is null)
+                        Assume(Expr.Not(_logic.IsInstance(exception, clause.ExceptionTypeOpt!)));
+                }
+
+                Visit(handler.Finally);
+            }
+
+            _handlers = origin;
+
+            // The caller only knows the exceptions that are declared.
+            bool isDeclared = false;
+            foreach (var clause in _contract.Throws)
+            {
+                bool isCertain = IsDerivedFrom(type, clause.Content.Exception);
+                if (!isCertain && !IsDerivedFrom(clause.Content.Exception, type))
+                    continue;
+
+                var isInstance = isCertain ? Expr.True : _logic.IsInstance(exception, clause.Content.Exception);
+                if (clause.Content.Condition is { } condition)
+                {
+                    bool isOwn = clause.Origin == (object)_method;
+                    Check(
+                        _logic.Translate(condition, CreateExitScope(clause.Origin, result: null) with { Revealed = _scope.Revealed }),
+                        isOwn ? VerificationDiagnostic.ExceptionalPostconditionMightNotHold : VerificationDiagnostic.InheritedPostconditionMightNotHold,
+                        isOwn ? clause.Content.Syntax.Location : MemberLocation,
+                        CurrentContext.Assume(isInstance),
+                        related: node.Syntax.Location,
+                        isOwn ? MemberName : clause.Origin.AssociatedSymbol ?? clause.Origin);
+                }
+
+                if (!_isConstructor)
+                    CheckInvariants(result: null, node);
+
+                isDeclared |= isCertain;
+                Assume(Expr.Not(isInstance));
+            }
+
+            if (!isDeclared)
+                Check(Expr.False, VerificationDiagnostic.UndeclaredException, node.Syntax.Location, CurrentContext, related: null, type);
+
+            EndPath();
+        }
+
+        private static bool IsDerivedFrom(TypeSymbol type, TypeSymbol parent)
+        {
+            var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            return type.IsEqualToOrDerivedFrom(parent, TypeCompareKind.AllIgnoreOptions, ref discarded);
+        }
+
+        private void VisitTry(BoundTryStatement node)
+        {
+            var end = CreateBlock("endtry");
+            var outer = _handlers;
+            _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end));
+            Visit(node.TryBlock);
+            _handlers = outer;
+            Visit(node.FinallyBlockOpt);
+            MoveTo(end);
+        }
+
+        #endregion
+
+        private void VisitSwitch(BoundSwitchStatement node)
+        {
+            var value = Snapshot(Evaluate(node.Expression));
+            DeclareLabel(node.BreakLabel);
+            var locals = _locals;
+
+            // The order of the labels decides, and "default" is the last one, wherever it is written.
+            var sections = node.SwitchSections.SelectAsArray(s => (Section: s, Block: CreateBlock("section")));
+            foreach (var (section, block) in sections)
+            {
+                foreach (var label in section.SwitchLabels)
+                {
+                    if (label.Label != (object?)node.DefaultLabel?.Label)
+                    {
+                        var next = CreateBlock("case");
+                        EnterCase(value, node.Expression.Type!, label.Pattern, label.WhenClause, next);
+                        _block.Successors.Add(GetLabel(label.Label));
+                        StartBlock(next);
+                    }
+                }
+            }
+
+            if (node.DefaultLabel is { } defaultLabel)
+            {
+                _block.Successors.Add(GetLabel(defaultLabel.Label));
+            }
+            else
+            {
+                // A datatype is made to be analyzed case by case.
+                if (DatatypeInfo.IsDatatype(node.Expression.Type))
+                    Check(Expr.False, VerificationDiagnostic.MatchNotExhaustive, node.Expression, CurrentContext);
+
+                _block.Successors.Add(GetLabel(node.BreakLabel));
+            }
+
+            foreach (var (section, block) in sections)
+            {
+                EndPath();
+                foreach (var label in section.SwitchLabels)
+                    StartLabel(label.Label, block);
+
+                StartBlock(block);
+                VisitAll(section.Statements);
+            }
+
+            EndPath();
+            _locals = locals;
+            MoveTo(GetLabel(node.BreakLabel));
+
+            void StartLabel(LabelSymbol label, Block block)
+            {
+                StartBlock(GetLabel(label));
+                _block.Successors.Add(block);
+            }
+        }
+
+        #region Loops
+
+        private void VisitLoop(BoundLoopStatement node, BoundExpression? condition, BoundStatement body, BoundStatement? increment, Location location)
+        {
+            VisitLoop(
+                node, GetLoopContract(body), [], isInfinite: condition is null,
+                () => condition is null ? Expr.True : Evaluate(condition),
+                () => Visit(body),
+                () => Visit(increment),
+                contract => contract is null || contract.Decreases.IsEmpty ? GetMeasures(condition) : [],
+                location);
+        }
+
+        /// <summary>The clauses of a loop are the first statement of its body.</summary>
+        private static LoopContractContent? GetLoopContract(BoundStatement body) => body switch
+        {
+            BoundBlock { Statements: [var first, ..] } => GetLoopContract(first),
+            BoundStatementList { Statements: [var first, ..] } => GetLoopContract(first),
+            BoundContractStatement { Content: LoopContractContent contract } => contract,
+            _ => null,
+        };
+
+        /// <summary>
+        /// The differences between the two sides of the comparisons of the condition: <c>n - i</c> for <c>i &lt; n</c>.
+        /// </summary>
+        private static List<Func<Logic, Scope, Expr>> GetMeasures(BoundExpression? condition)
+        {
+            var result = new List<Func<Logic, Scope, Expr>>();
+            visit(condition);
+            return result;
+
+            void visit(BoundExpression? node)
+            {
+                if (node is not BoundBinaryOperator binary)
+                    return;
+
+                var (low, high) = binary.OperatorKind.Operator() switch
+                {
+                    BinaryOperatorKind.LessThan or BinaryOperatorKind.LessThanOrEqual => (binary.Left, binary.Right),
+                    BinaryOperatorKind.GreaterThan or BinaryOperatorKind.GreaterThanOrEqual => (binary.Right, binary.Left),
+                    _ => (null, null),
+                };
+                if (low is not null)
+                {
+                    result.Add((logic, scope) => logic.Translate(high!, scope) is { } h && logic.Translate(low, scope) is { } l && h.Sort == Sort.Int && l.Sort == Sort.Int ? h - l : Expr.Int(0));
+                }
+                else if (binary.OperatorKind.IsLogical() && binary.OperatorKind.Operator() == BinaryOperatorKind.And)
+                {
+                    visit(binary.Left);
+                    visit(binary.Right);
+                }
+            }
+        }
+
+        /// <param name="facts">The conditions that hold at each iteration by construction.</param>
+        private void VisitLoop(
+            BoundLoopStatement node, LoopContractContent? contract, ImmutableArray<Expr> facts, bool isInfinite,
+            Func<Expr> evaluateCondition, Action translateBody, Action translateIncrement, Func<LoopContractContent?, List<Func<Logic, Scope, Expr>>> inferMeasures, Location location)
+        {
+            DeclareLabel(node.BreakLabel);
+            DeclareLabel(node.ContinueLabel);
+            var locals = _locals;
+            var frames = _frames;
+            var before = Snapshot(s_heap, "heap");
+            if (contract is { Modifies.IsDefault: false })
+            {
+                var items = contract.Modifies;
+                foreach (var item in items)
+                    CheckWellFormed(item, _scope, new Context(IsGhost: true));
+
+                _frames = _frames.Add(new Frame(before, items.SelectAsArray(i => Snapshot(_logic.GetFrameItem(s_heap, _logic.Translate(i, _scope), i.Type), "frame"))));
+            }
+
+            var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, _scope)))
+                .Concat(_method.Parameters.Select(p => _logic.GetFacts(_scope.Variables[p], p.TypeWithAnnotations, s_heap)))
+                .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
+                .Concat(_frames.Select(f => Unchanged(f.Heap, f.Items)))
+                .Concat(facts)
+                .ToImmutableArray();
+
+            var origin = _block;
+            int firstBlock = _procedure.Blocks.Count;
+            var head = CreateBlock("loop");
+            MoveTo(head);
+            var invariants = contract?.Invariants ?? [];
+            var values = GetVisibleValues();
+            head.Invariants =
+            [
+                .. known.Where(k => k != Expr.True).Select(k => new Invariant(k, Entry: null, Maintained: null, [])),
+                .. invariants.SelectMany(i => Split(_logic.Translate(i, _scope)).Select(part => new Invariant(
+                    part,
+                    CreateObligation(VerificationDiagnostic.InvariantMightNotHoldOnEntry, i.Syntax.Location, location, []),
+                    CreateObligation(VerificationDiagnostic.InvariantMightNotBeMaintained, i.Syntax.Location, location, []),
+                    values))),
+            ];
+
+            // The measure is the one of the state where the condition is evaluated.
+            bool isTerminating = !_contract.HasDecreasesStar && contract?.DecreasesStar is null;
+            var measures = contract is { Decreases.IsEmpty: false }
+                ? contract.Decreases.Select<BoundExpression, Func<Logic, Scope, Expr>>(d => (_, scope) => GetSize(_logic.Translate(d, scope)) ?? throw Logic.Unsupported(d, "this type of measure")).ToList()
+                : inferMeasures(contract);
+            var current = isTerminating ? measures.SelectAsArray(m => Snapshot(m(_logic, _scope), "measure")) : [];
+
+            var condition = Snapshot(evaluateCondition(), "condition");
+            var test = _block;
+            if (!isInfinite)
+            {
+                MoveTo(CreateBlock("exit"));
+                Assume(Expr.Not(condition));
+                _block.Successors.Add(GetLabel(node.BreakLabel));
+            }
+
+            _block = test;
+            MoveTo(CreateBlock("iteration"));
+            Assume(condition);
+            translateBody();
+            MoveTo(GetLabel(node.ContinueLabel));
+            translateIncrement();
+            if (isTerminating)
+            {
+                Check(
+                    measures.Count == 0 ? Expr.False : Decreases(measures.SelectAsArray(m => m(_logic, _scope)), current),
+                    VerificationDiagnostic.TerminationMightFail,
+                    contract is { Decreases: [var first, ..] } ? first.Syntax.Location : location,
+                    CurrentContext,
+                    related: location,
+                    measures.Count == 0 ? "no measure can be inferred for this loop, which needs a 'decreases' clause" : "the measure might not decrease at each iteration");
+            }
+
+            _block.Successors.Add(head);
+            EndPath();
+
+            // The good formation of the clauses, in any state that an iteration can reach.
+            if (contract is { Invariants.IsEmpty: false } or { Decreases.IsEmpty: false })
+            {
+                var modified = _procedure.Blocks.Skip(firstBlock).SelectMany(b => b.Statements)
+                    .Select(s => s switch { Assign assign => assign.Target, Havoc havoc => havoc.Target, _ => null }).OfType<Variable>().Distinct().ToList();
+                _block = origin;
+                MoveTo(CreateBlock("clauses"));
+                foreach (var variable in modified)
+                    Emit(new Havoc(variable));
+
+                foreach (var fact in known)
+                    Assume(fact);
+
+                var isGhost = _isGhost;
+                _isGhost = true;
+                foreach (var invariant in contract.Invariants)
+                    AssumeWellFormed(invariant, _scope);
+
+                foreach (var measure in contract.Decreases)
+                    CheckWellFormed(measure, _scope, CurrentContext);
+
+                _isGhost = isGhost;
+            }
+
+            EndPath();
+            _locals = locals;
+            _frames = frames;
+            MoveTo(GetLabel(node.BreakLabel));
+        }
+
+        private static IEnumerable<Expr> Split(Expr condition) => condition is Application { Function: "and" } and ? and.Arguments : [condition];
+
+        /// <summary>A loop over the elements of a sequence: the one of an array, or the model of a collection.</summary>
+        private void VisitForEach(BoundForEachStatement node)
+        {
+            var expression = node.Expression is BoundConversion { Conversion.IsImplicit: true, Operand: var inner } ? inner : node.Expression;
+            if (node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
+                throw Logic.Unsupported(node, "this 'foreach' statement");
+
+            var collection = Snapshot(Evaluate(expression), "collection");
+            CheckNotNull(expression, WithValue(expression, collection), CurrentContext);
+            var model = GetModel(type, expression);
+            var sequence = Snapshot(model(s_heap, collection), "model");
+            var contract = GetLoopContract(node.Body);
+            var index = contract?.GhostIndex is { } ghostIndex ? _logic.GetLocal(ghostIndex, _scope) : CreateTemporary("index", Sort.Int);
+            Emit(new Assign(index, Expr.Int(0)));
+            var locals = _locals;
+            if (contract?.GhostIndex is { } named)
+                AddLocal(named);
+
+            AssumeCount(node, type, collection);
+            var iterated = _iterated;
+            if (collection.Sort == Logic.Ref)
+                _iterated = _iterated.Add(collection);
+
+            var length = Logic.SequenceLength(sequence);
+            var element = _logic.GetLocal(variable, _scope);
+            var item = Logic.SequenceItem(sequence, index);
+            if (item.Sort != element.Sort)
+                throw Logic.Unsupported(node, "a conversion of the elements of a 'foreach' statement");
+
+            VisitLoop(
+                node, contract,
+                [Expr.Int(0) <= index, index <= length, Expr.Equal(model(s_heap, collection), sequence)],
+                isInfinite: false,
+                () => index < length,
+                () =>
+                {
+                    Assign(element, item);
+
+                    // The elements have the type of the collection, which the compiler has checked.
+                    var elementType = type is ArrayTypeSymbol array ? array.ElementTypeWithAnnotations : ContractManager.GetGhostElementType(GetModelType(type, expression));
+                    Assume(_logic.GetFacts(element, elementType, s_heap));
+                    CheckConversion(node, isExplicit: true, element, elementType.Type, variable.Type, CurrentContext);
+                    if (Logic.IsNonNullable(variable.TypeWithAnnotations) && _logic.GetNull(variable.Type) is { } none)
+                        Check(Expr.Not(Expr.Equal(element, none)), VerificationDiagnostic.NullForgivingUnproven, node.Expression, CurrentContext);
+
+                    AddLocal(variable);
+                    Visit(node.Body);
+                },
+                () => Assign(index, index + Expr.Int(1)),
+                _ => [(_, _) => length - index],
+                node.Syntax.Location);
+            _iterated = iterated;
+            _locals = locals;
+        }
+
+        /// <summary>
+        /// Mentions the property <c>Count</c> of the collection, which is an <c>int</c>: its contract then bounds the length of the
+        /// model, so that a counter of the elements cannot overflow.
+        /// </summary>
+        private void AssumeCount(BoundNode node, TypeSymbol type, Expr collection)
+        {
+            if (type.GetMembers("Count").OfType<PropertySymbol>().FirstOrDefault()?.GetMethod is { } getter
+                && _contracts.IsPure(getter) && _contracts.GetEffectiveContract(getter) is { IsSpecified: true, Requires.IsEmpty: true })
+            {
+                Assume(_logic.GetFacts(_logic.Call(node.Syntax, getter, collection, [], _scope), getter.ReturnTypeWithAnnotations, s_heap));
+            }
+        }
+
+        private FieldSymbol GetModelField(TypeSymbol type, BoundExpression node)
+        {
+            for (var current = type as NamedTypeSymbol; current is not null; current = current.BaseTypeNoUseSiteDiagnostics)
+            {
+                var field = _contracts.GetGhostMembers(current, "Model").Concat(current.GetMembers("Model")).OfType<FieldSymbol>().FirstOrDefault(f => _contracts.IsDeclaredGhost(f));
+                if (field is not null && ContractManager.GetGhostCollection(field.Type) == GhostCollectionKind.Sequence)
+                    return field;
+            }
+
+            throw Logic.Unsupported(node, $"a 'foreach' statement over '{type}', which has no ghost sequence 'Model',");
+        }
+
+        private TypeSymbol GetModelType(TypeSymbol type, BoundExpression node)
+            => ContractManager.GetGhostCollection(type) == GhostCollectionKind.Sequence ? type : GetModelField(type, node).Type;
+
+        private Func<Expr, Expr, Expr> GetModel(TypeSymbol type, BoundExpression node)
+        {
+            if (type is ArrayTypeSymbol { IsSZArray: true } array)
+                return (heap, reference) => Logic.ArrayElements(heap, reference, _logic.GetSort(array.ElementType, node.Syntax));
+
+            if (ContractManager.GetGhostCollection(type) == GhostCollectionKind.Sequence)
+                return (_, sequence) => sequence;
+
+            var field = GetModelField(type, node);
+            return (heap, reference) => _logic.ReadField(heap, reference, field, field.Type, node.Syntax);
+        }
+
+        #endregion
+
+        #region Proofs
+
+        private void VisitContent(ContractContent content)
+        {
+            var isGhost = _isGhost;
+            _isGhost = true;
+            switch (content)
+            {
+                // The loop has already read its clauses.
+                case LoopContractContent:
+                    break;
+
+                case GhostStatementContent ghost:
+                    Visit(ghost.Statement);
+                    break;
+
+                case AssertContent assert:
+                    CheckWellFormed(assert.Condition, _scope, CurrentContext);
+                    if (assert.Proof is null)
+                    {
+                        CheckAssertion(assert.Condition, VerificationDiagnostic.AssertionMightNotHold);
+                    }
+                    else
+                    {
+                        InBranch(() =>
+                        {
+                            Visit(assert.Proof);
+                            CheckAssertion(assert.Condition, VerificationDiagnostic.AssertionMightNotHold);
+                        });
+                        Assume(_logic.Translate(assert.Condition, _scope));
+                    }
+
+                    break;
+
+                case AssumeContent assume:
+                    AssumeWellFormed(assume.Condition, _scope);
+                    break;
+
+                case RevealContent reveal:
+                    _scope = _scope with { Revealed = _scope.Revealed.Add(reveal.Function.OriginalDefinition) };
+                    break;
+
+                case CalcContent calc:
+                    VisitCalc(calc);
+                    break;
+
+                case ForAllStatementContent forAll:
+                    VisitForAll(forAll);
+                    break;
+
+                default:
+                    throw ExceptionUtilities.UnexpectedValue(content);
+            }
+
+            _isGhost = isGhost;
+        }
+
+        private void CheckAssertion(BoundExpression condition, VerificationDiagnostic diagnostic)
+            => Check(_logic.Translate(condition, _scope), diagnostic, condition, CurrentContext, MemberName);
+
+        private void VisitCalc(CalcContent calc)
+        {
+            CheckWellFormed(calc.First, _scope, CurrentContext);
+            var previous = calc.First;
+            foreach (var step in calc.Steps)
+            {
+                CheckWellFormed(step.Expression, _scope, CurrentContext);
+                var left = _logic.Translate(previous, _scope);
+                var right = _logic.Translate(step.Expression, _scope);
+                var relation = step.OperatorKind switch
+                {
+                    SyntaxKind.EqualsEqualsToken or SyntaxKind.LessThanEqualsEqualsGreaterThanToken => Logic.AreEqual(left, right, step.Expression),
+                    SyntaxKind.ExclamationEqualsToken => Expr.Not(Logic.AreEqual(left, right, step.Expression)),
+                    SyntaxKind.EqualsEqualsGreaterThanToken => Expr.Implies(left, right),
+                    SyntaxKind.LessThanToken => left < right,
+                    SyntaxKind.LessThanEqualsToken => left <= right,
+                    SyntaxKind.GreaterThanToken => left > right,
+                    SyntaxKind.GreaterThanEqualsToken => left >= right,
+                    _ => throw ExceptionUtilities.UnexpectedValue(step.OperatorKind),
+                };
+
+                // The steps do not see each other: each one is a small proof.
+                InBranch(() =>
+                {
+                    Visit(step.Hint);
+                    Check(relation, VerificationDiagnostic.CalcStepMightNotHold, step.Expression, CurrentContext);
+                });
+                _pendingSteps.Add(relation);
+                previous = step.Expression;
+            }
+
+            foreach (var relation in _pendingSteps)
+                Assume(relation);
+
+            _pendingSteps.Clear();
+        }
+
+        private readonly List<Expr> _pendingSteps = [];
+
+        private void VisitForAll(ForAllStatementContent node)
+        {
+            var outer = _scope;
+            var context = CurrentContext;
+            var scope = _scope;
+            foreach (var variable in node.Variables)
+                (scope, context) = CheckVariable(variable, scope, context, out _);
+
+            InBranch(() =>
+            {
+                // The bound variables are free here: the proof is the one of arbitrary values.
+                var (inner, _, guards) = _logic.BindVariables(node.Variables, outer);
+                _scope = inner;
+                foreach (var guard in guards)
+                    Assume(guard);
+
+                foreach (var condition in node.Requires)
+                    AssumeWellFormed(condition, _scope);
+
+                Visit(node.Body);
+                foreach (var condition in node.Ensures)
+                {
+                    CheckWellFormed(condition, _scope, CurrentContext);
+                    CheckAssertion(condition, VerificationDiagnostic.PostconditionMightNotHold);
+                }
+            });
+            _scope = outer;
+
+            var (result, variables, conditions) = _logic.BindVariables(node.Variables, _scope);
+            var conclusion = Expr.Implies(
+                Expr.And([.. conditions, .. node.Requires.Select(r => _logic.Translate(r, result))]),
+                Expr.And(node.Ensures.Select(e => _logic.Translate(e, result))));
+            Assume(Expr.ForAll(variables, conclusion, TriggerFinder.Find(variables, conclusion)));
+        }
+
+        #endregion
+    }
+}

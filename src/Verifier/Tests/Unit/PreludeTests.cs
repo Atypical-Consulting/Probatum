@@ -14,7 +14,7 @@ namespace Verifier.UnitTests;
 public class PreludeTests
 {
     private const string Declarations =
-        "(h Heap) (k Heap) (r Ref) (q Ref) (f Field) (g Field) (v Val) (i Int) (j Int) (n Int) (x Int) (y Int) (c Str) "
+        "(h Heap) (k Heap) (r Ref) (q Ref) (f Field) (g Field) (v Val) (i Int) (j Int) (n Int) (x Int) (y Int) (c Str) (d Closure) (e Closure) "
         + "(s Seq<Int>) (t Seq<Int>) (w Seq<Int>) (a Set<Int>) (b Set<Int>) (m Multiset<Int>) (o Multiset<Int>) (p Map<Int,Int>) (u Map<Int,Int>)";
 
     /// <summary>The name of the axiom, the hypothesis and the conclusion.</summary>
@@ -29,6 +29,21 @@ public class PreludeTests
         ("unbox_box", "true", "(= (unbox<Int> (box<Int> x)) x)"),
         ("string.length_range", "true", "(<= 0 (string.length c))"),
         ("string.at_range", "true", "(<= (string.at c i) 65535)"),
+
+        ("sum.empty", "true", "(= (sum d 3 2) 0)"),
+        ("sum.next", "(<= 0 n)", "(= (sum d 0 (+ n 1)) (+ (sum d 0 n) (closure.at d n)))"),
+        ("sum.split", "(and (<= i n) (<= n j))", "(= (sum d i j) (+ (sum d i n) (sum d n j)))"),
+        ("sum.unfold_value", "true", "(= (sum.unfold fuel.zero d i j) (sum d i j))"),
+        ("sum.unfold_last", "true", "(= (sum.unfold (fuel.succ (fuel.succ fuel.zero)) d 0 2) (+ (closure.at d 0) (closure.at d 1)))"),
+        ("sum.same_terms", "(forall ((z Int)) (! (= (closure.at d z) (closure.at e z)) :pattern ((closure.at d z))))", "(= (sum d i j) (sum e i j))"),
+        ("sum.positive", "(forall ((z Int)) (! (<= 0 (closure.at d z)) :pattern ((closure.at d z))))", "(<= 0 (sum d i j))"),
+        ("sum.bounded", "(and (<= 0 n) (forall ((z Int)) (! (<= (closure.at d z) 1) :pattern ((closure.at d z)))))", "(<= (sum d 0 n) n)"),
+        ("min.below", "(and (<= 0 i) (< i n))", "(<= (min d 0 n) (closure.at d i))"),
+        ("min.reached", "(and (< 0 n) (forall ((z Int)) (! (<= 5 (closure.at d z)) :pattern ((closure.at d z)))))", "(<= 5 (min d 0 n))"),
+        ("min.last", "(and (< 0 n) (forall ((z Int)) (! (=> (= (+ z 1) n) (= (closure.at d z) 5)) :pattern ((closure.at d z)))))", "(<= (min d 0 n) 5)"),
+        ("max.above", "(and (<= 0 i) (< i n))", "(<= (closure.at d i) (max d 0 n))"),
+        ("max.reached", "(and (< 0 n) (forall ((z Int)) (! (<= (closure.at d z) 5) :pattern ((closure.at d z)))))", "(<= (max d 0 n) 5)"),
+        ("max.last", "(and (< 0 n) (forall ((z Int)) (! (=> (= (+ z 1) n) (= (closure.at d z) 5)) :pattern ((closure.at d z)))))", "(<= 5 (max d 0 n))"),
 
         ("set.contains_empty", "true", "(not (in set.empty<Int> x))"),
         ("set.contains_add", "(in a y)", "(in (set.add<Int> a x) y)"),

@@ -267,23 +267,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The body of a pure function, for the callers that unfold it, or null when there is none.</summary>
         internal BoundBlock? GetPureBody(MethodSymbol method)
-        {
-            return _pureBodies.GetOrAdd(method.OriginalDefinition, bind);
-
-            static BoundBlock? bind(MethodSymbol method)
+            => _pureBodies.GetOrAdd(method.OriginalDefinition, m => BindBody(m) switch
             {
-                // The errors are reported when the member itself is compiled.
-                if (method is not SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false } source || source.TryGetBodyBinder() is not { } binder)
-                    return null;
+                BoundNonConstructorMethodBody body => body.BlockBody ?? body.ExpressionBody,
+                BoundBlock block => block,
+                _ => null,
+            });
 
-                return binder.BindMethodBody(source.SyntaxNode, BindingDiagnosticBag.Discarded) switch
-                {
-                    BoundNonConstructorMethodBody body => body.BlockBody ?? body.ExpressionBody,
-                    BoundBlock block => block,
-                    _ => null,
-                };
-            }
-        }
+        /// <summary>The body of a member of the source, or null. The errors are reported when the member itself is compiled.</summary>
+        private static BoundNode? BindBody(MethodSymbol method)
+            => method is SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false } source && source.TryGetBodyBinder() is { } binder
+                ? binder.BindMethodBody(source.SyntaxNode, BindingDiagnosticBag.Discarded)
+                : null;
 
         #region Contracts
 

@@ -8,6 +8,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
+using Verifier.Smt;
 
 namespace Verifier.Acceptance;
 
@@ -44,6 +45,22 @@ internal sealed class AcceptanceSuite
 
     public static string CasesDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "Cases");
 
+    /// <summary>Installed by <c>src/Verifier/restore-solver.cs</c>.</summary>
+    public static string SolverPath
+    {
+        get
+        {
+            for (var directory = AppContext.BaseDirectory; directory is not null; directory = Path.GetDirectoryName(directory))
+            {
+                var path = Path.Combine(directory, "artifacts", "z3", SmtSolver.Version, OperatingSystem.IsWindows() ? "z3.exe" : "z3");
+                if (File.Exists(path))
+                    return path;
+            }
+
+            throw new FileNotFoundException("The solver is missing: run 'dotnet run --file src/Verifier/restore-solver.cs'.");
+        }
+    }
+
     public static ImmutableArray<string> FileNames { get; } =
         [.. Directory.EnumerateFiles(CasesDirectory, "*.cs").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
 
@@ -62,7 +79,7 @@ internal sealed class AcceptanceSuite
     {
         var parseOptions = CSharpParseOptions.Default
             .WithLanguageVersion(LanguageVersion.Preview)
-            .WithFeatures([new("contracts", "true"), new("verifyContracts", "true"), .. extraFeatures]);
+            .WithFeatures([new("contracts", "true"), new("verifyContracts", "true"), new("contractsSolverPath", SolverPath), .. extraFeatures]);
 
         Compilation = CSharpCompilation.Create(
             "Cases",

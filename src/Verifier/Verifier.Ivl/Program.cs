@@ -54,10 +54,14 @@ public sealed record Havoc(Variable Target) : Statement;
 
 public sealed record Assume(Expr Condition) : Statement;
 
-/// <summary>An obligation. Once it is checked, it is assumed by the code that follows.</summary>
+/// <summary>An obligation. Once it is checked, the code that follows can rely on it.</summary>
 /// <param name="Id">What the translator uses to find the diagnostic and its position.</param>
 /// <param name="Values">The terms whose value explains a failure, with the name of the source variable.</param>
-public sealed record Assert(Expr Condition, int Id, ImmutableArray<(string Name, Expr Value)> Values) : Statement;
+public sealed record Assert(Expr Condition, int Id, ImmutableArray<(string Name, Expr Value)> Values) : Statement
+{
+    /// <summary>False for a condition that would not help the code that follows, like a quantifier without trigger.</summary>
+    public bool IsAssumed { get; init; } = true;
+}
 
 /// <summary>A condition that holds each time the head of a loop is reached.</summary>
 /// <param name="Entry">The obligation when the loop is entered, or null for a condition that holds by construction.</param>

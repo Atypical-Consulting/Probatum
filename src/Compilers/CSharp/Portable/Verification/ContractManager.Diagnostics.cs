@@ -29,10 +29,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             diagnostics.AddRange(contract.Diagnostics);
             if (body is { HasAnyErrors: false })
                 BodyChecker.Check(this, method, body, diagnostics);
+
+            if (IsVerified(method) && !IsTrusted(method) && body is not { HasAnyErrors: true } && !diagnostics.HasAnyErrors())
+                Prove(method, body, initializers, diagnostics, cancellationToken);
         }
 
+        /// <summary>The compiler writes the member, and the logic interprets it: the constructors of the datatypes.</summary>
+        private static bool IsTrusted(MethodSymbol method)
+            => method.MethodKind == MethodKind.Constructor && DatatypeInfo.IsDatatype(method.ContainingType);
+
         /// <summary>Reports the errors of the declaration of a type.</summary>
-        internal void CheckType(SourceMemberContainerTypeSymbol type, BindingDiagnosticBag diagnostics)
+        internal void CheckType(SourceMemberContainerTypeSymbol type, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
         {
             // The compiler allows the subclasses in the whole assembly. A datatype is complete inside of its own declaration.
             if (IsVerificationEnabled
@@ -41,6 +48,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 && !isInside(type, parent.OriginalDefinition))
             {
                 diagnostics.Add(VerificationDiagnostic.ClosedTypeExtended, type.GetFirstLocation(), type, parent);
+            }
+
+            if (GetDeclaredInvariant(type) is { } invariant)
+            {
+                diagnostics.AddRange(invariant.Diagnostics);
+                if (IsVerificationEnabled && !IsExcluded(type) && !invariant.Diagnostics.HasAnyErrors())
+                    Prove(invariant, diagnostics, cancellationToken);
             }
 
             static bool isInside(NamedTypeSymbol type, NamedTypeSymbol container)
@@ -56,7 +70,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>Reports the errors of the declarations that have no symbol: <c>contracts for</c> and the subset types.</summary>
-        internal void CheckDeclarations(BindingDiagnosticBag diagnostics)
+        internal void CheckDeclarations(BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
         {
             if (!IsEnabled)
                 return;
@@ -65,7 +79,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 diagnostics.Add(diagnostic);
 
             foreach (var type in SubsetTypes.OrderBy(t => t.Name, System.StringComparer.Ordinal))
+            {
                 diagnostics.AddRange(type.Diagnostics);
+                if (IsVerificationEnabled && !type.Diagnostics.HasAnyErrors())
+                    Prove(type, diagnostics, cancellationToken);
+            }
         }
     }
 }

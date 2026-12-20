@@ -1,0 +1,545 @@
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Roslyn.Utilities;
+using Verifier.Ivl;
+
+namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
+{
+    // What must be true for an expression without effect to have a value.
+    internal sealed partial class MemberVerifier
+    {
+        /// <summary>The lambdas that are arguments of a <c>pure</c> parameter. The other ones are not supported.</summary>
+        private readonly HashSet<BoundNode> _pureLambdas = new(ReferenceEqualityComparer.Instance);
+
+        private void CheckWellFormed(ImmutableArray<BoundExpression> nodes, Scope scope, Context context)
+        {
+            foreach (var node in nodes)
+                CheckWellFormed(node, scope, context);
+        }
+
+        private void CheckWellFormed(BoundExpression node, Scope scope, Context context)
+        {
+            if (scope.Values?.ContainsKey(node) == true)
+                return;
+
+            CheckOperation(node, scope, context);
+            if (node.IsSuppressed && node.Type is not null && node.Syntax.Parent is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression }
+                && _logic.GetNull(scope.Substitute(node.Type)) is { } none)
+            {
+                Check(Expr.Not(Expr.Equal(_logic.Translate(node, scope), none)), VerificationDiagnostic.NullForgivingUnproven, node, context);
+            }
+        }
+
+        private void CheckOperation(BoundExpression node, Scope scope, Context context)
+        {
+            if (node.ConstantValueOpt is { IsBad: false })
+                return;
+
+            switch (node)
+            {
+                case BoundBinaryOperator { OperatorKind: var kind } binary when kind.IsLogical():
+                    CheckWellFormed(binary.Left, scope, context);
+                    var left = _logic.Translate(binary.Left, scope);
+                    CheckWellFormed(binary.Right, scope, context.Assume(kind.Operator() == BinaryOperatorKind.And ? left : Expr.Not(left)));
+                    return;
+
+                case BoundConditionalOperator conditional:
+                    CheckWellFormed(conditional.Condition, scope, context);
+                    var condition = _logic.Translate(conditional.Condition, scope);
+                    CheckWellFormed(conditional.Consequence, scope, context.Assume(condition));
+                    CheckWellFormed(conditional.Alternative, scope, context.Assume(Expr.Not(condition)));
+                    return;
+
+                case BoundNullCoalescingOperator coalescing:
+                    CheckWellFormed(coalescing.LeftOperand, scope, context);
+                    CheckWellFormed(coalescing.RightOperand, scope, context.Assume(IsNull(coalescing.LeftOperand, scope)));
+                    return;
+
+                case BoundConditionalAccess access:
+                    CheckWellFormed(access.Receiver, scope, context);
+                    CheckWellFormed(access.AccessExpression, _logic.BindConditionalReceiver(access, scope), context.Assume(Expr.Not(IsNull(access.Receiver, scope))));
+                    return;
+
+                case BoundSwitchExpression switchExpression:
+                    CheckSwitch(switchExpression, scope, context);
+                    return;
+
+                case BoundContractExpression { Content: var content }:
+                    CheckContent(node, content, scope, context);
+                    return;
+
+                case BoundConversion { Conversion.Kind: ConversionKind.AnonymousFunction, Operand: BoundLambda lambda }:
+                    if (!_pureLambdas.Contains(node))
+                        throw Logic.Unsupported(node, "a lambda that is not the argument of a 'pure' parameter");
+
+                    CheckLambda(lambda, scope, context);
+                    return;
+            }
+
+            CheckWellFormed(GetOperands(node), scope, context);
+            switch (node)
+            {
+                case BoundFieldAccess { FieldSymbol.IsStatic: false, ReceiverOpt: { } receiver } field:
+                    CheckNotNull(receiver, scope, context);
+                    if (!field.FieldSymbol.ContainingType.IsTupleType)
+                        CheckRead(node, _logic.Translate(receiver, scope), scope, context);
+
+                    break;
+
+                case BoundPropertyAccess { PropertySymbol: var property, ReceiverOpt: var receiver }:
+                    if (receiver is not null && !property.IsStatic)
+                    {
+                        CheckNotNull(receiver, scope, context);
+                        if (Logic.GetStoredField(property) is not null && _logic.GetSort(scope.Substitute(receiver.Type!)) == Logic.Ref)
+                        {
+                            CheckRead(node, _logic.Translate(receiver, scope), scope, context);
+                            return;
+                        }
+                    }
+
+                    if (!_contracts.IsIntrinsic(property) && !DatatypeInfo.IsDatatypeMember(property.GetOwnOrInheritedGetMethod()!))
+                        CheckPureCall(node, property.GetOwnOrInheritedGetMethod()!, receiver, [], scope, context);
+
+                    break;
+
+                case BoundIndexerAccess indexer:
+                    CheckNotNull(indexer.ReceiverOpt!, scope, context);
+                    CheckIndexer(indexer, scope, context);
+                    break;
+
+                case BoundArrayAccess array:
+                    CheckNotNull(array.Expression, scope, context);
+                    if (array.Indices is not [var position])
+                        throw Logic.Unsupported(node, "a multidimensional array");
+
+                    var reference = _logic.Translate(array.Expression, scope);
+                    var index = _logic.Translate(position, scope);
+                    CheckIndex(node, index, Logic.ArrayLength(reference), context);
+                    CheckRead(node, reference, scope, context);
+                    break;
+
+                case BoundArrayLength length:
+                    CheckNotNull(length.Expression, scope, context);
+                    break;
+
+                case BoundCall call:
+                    if (call.Method.MethodKind == MethodKind.DelegateInvoke)
+                    {
+                        CheckNotNull(call.ReceiverOpt!, scope, context);
+                    }
+                    else if (ContractManager.IsPreludeType(call.Method.ContainingType, "ContractFunctions"))
+                    {
+                        // The functions of the specifications are total.
+                    }
+                    else
+                    {
+                        if (GetInstance(call) is { } instance)
+                            CheckNotNull(instance, scope, context);
+
+                        CheckPureCall(node, call.Method, GetInstance(call), Logic.GetArguments(call), scope, context);
+                    }
+
+                    break;
+
+                case BoundObjectCreationExpression { Type: var type } when DatatypeInfo.IsDatatype(type):
+                    var creation = (BoundObjectCreationExpression)node;
+                    var constructor = scope.Substitute(creation.Constructor);
+                    var arguments = Logic.GetArguments(creation.Arguments, creation.ArgsToParamsOpt, creation.Expanded, constructor.Parameters, node);
+                    for (int i = 0; i < arguments.Length; i++)
+                        CheckArgument(arguments[i], _logic.Translate(arguments[i], scope), constructor.Parameters[i], constructor, context);
+
+                    break;
+
+                case BoundUnaryOperator unary:
+                    if (unary.MethodOpt is { } unaryMethod && !_contracts.IsIntrinsic(unaryMethod))
+                        CheckPureCall(node, unaryMethod, null, [unary.Operand], scope, context);
+                    else if (unary.OperatorKind.Operator() == UnaryOperatorKind.UnaryMinus && !unary.OperatorKind.IsUserDefined())
+                        CheckOverflow(node, Expr.Int(0) - _logic.Translate(unary.Operand, scope), unary.Type, context);
+
+                    break;
+
+                case BoundBinaryOperator binary:
+                    if (binary.BinaryOperatorMethod is { } binaryMethod && binary.OperatorKind.IsUserDefined() && !_contracts.IsIntrinsic(binaryMethod) && !DatatypeInfo.IsDatatypeMember(binaryMethod))
+                        CheckPureCall(node, binaryMethod, null, [binary.Left, binary.Right], scope, context);
+                    else
+                        CheckOperator(node, binary.OperatorKind, _logic.Translate(binary.Left, scope), _logic.Translate(binary.Right, scope), binary.Type, context);
+
+                    break;
+
+                case BoundConversion conversion when conversion.Operand.Type is { } source:
+                    CheckConversion(conversion, conversion.Conversion.IsExplicit, _logic.Translate(conversion.Operand, scope), scope.Substitute(source), scope.Substitute(conversion.Type), context);
+                    break;
+
+                case BoundWithExpression with:
+                    CheckNotNull(with.Receiver, scope, context);
+                    break;
+            }
+
+            // The variables of a pattern must be known by what follows, and the translation finds the constructs without value.
+            _logic.Translate(node, scope);
+        }
+
+        /// <summary>The operands that are always evaluated, in order.</summary>
+        private ImmutableArray<BoundExpression> GetOperands(BoundExpression node)
+        {
+            switch (node)
+            {
+                case BoundLocal or BoundParameter or BoundThisReference or BoundBaseReference or BoundLiteral or BoundDefaultExpression or BoundDefaultLiteral or BoundConditionalReceiver
+                    or BoundTypeExpression or BoundDiscardExpression or BoundValuePlaceholderBase:
+                    return [];
+
+                case BoundFieldAccess { FieldSymbol.IsStatic: var isStatic, ReceiverOpt: var receiver }:
+                    return isStatic || receiver is null ? [] : [receiver];
+
+                case BoundPropertyAccess { PropertySymbol.IsStatic: var isStatic, ReceiverOpt: var receiver }:
+                    return isStatic || receiver is null ? [] : [receiver];
+
+                case BoundIndexerAccess indexer:
+                    return [indexer.ReceiverOpt!, .. indexer.Arguments];
+
+                case BoundArrayAccess array:
+                    return [array.Expression, .. array.Indices];
+
+                case BoundArrayLength length:
+                    return [length.Expression];
+
+                case BoundCall call:
+                    for (int i = 0; i < call.Arguments.Length; i++)
+                    {
+                        if (_contracts.IsPure(call.Method.Parameters[call.ArgsToParamsOpt.IsDefault ? Math.Min(i, call.Method.ParameterCount - 1) : call.ArgsToParamsOpt[i]]))
+                            _pureLambdas.Add(call.Arguments[i]);
+                    }
+
+                    return GetInstance(call) is { } instance ? [instance, .. call.Arguments] : call.Arguments;
+
+                case BoundObjectCreationExpression creation:
+                    return creation.Arguments;
+
+                case BoundUnaryOperator unary:
+                    return [unary.Operand];
+
+                case BoundBinaryOperator binary:
+                    return [binary.Left, binary.Right];
+
+                case BoundTupleBinaryOperator { Left: BoundTupleExpression left, Right: BoundTupleExpression right }:
+                    return [.. left.Arguments, .. right.Arguments];
+
+                case BoundConversion conversion:
+                    return [conversion.Operand];
+
+                case BoundIsPatternExpression pattern:
+                    return [pattern.Expression];
+
+                case BoundIsOperator isOperator:
+                    return [isOperator.Operand];
+
+                case BoundAsOperator asOperator:
+                    return [asOperator.Operand];
+
+                case BoundTupleExpression tuple:
+                    return tuple.Arguments;
+
+                case BoundCollectionExpression collection:
+                    return collection.Elements.SelectAsArray(e => e is BoundCollectionExpressionSpreadElement spread ? spread.Expression : (BoundExpression)e);
+
+                case BoundWithExpression with:
+                    return [with.Receiver, .. with.InitializerExpression.Initializers.Select(i => i is BoundAssignmentOperator assignment ? assignment.Right : throw Logic.Unsupported(i, "this initializer"))];
+
+                default:
+                    throw Logic.Unsupported(node, $"the construct '{node.Kind}'");
+            }
+        }
+
+        private static BoundExpression? GetInstance(BoundCall call)
+            => call.Method.IsStatic || call.ReceiverOpt is null or BoundTypeExpression ? null : call.ReceiverOpt;
+
+        private Expr IsNull(BoundExpression node, Scope scope)
+            => Expr.Equal(_logic.Translate(node, scope), _logic.GetNull(scope.Substitute(node.Type!)) ?? throw Logic.Unsupported(node, "this test"));
+
+        private void CheckNotNull(BoundExpression node, Scope scope, Context context)
+        {
+            if (node is BoundThisReference or BoundBaseReference || node.Type is null || _logic.GetNull(scope.Substitute(node.Type)) is not { } none)
+                return;
+
+            // "HasValue" accepts the absence of a value.
+            if (node.Type.IsNullableType())
+                return;
+
+            Check(Expr.Not(Expr.Equal(_logic.Translate(node, scope), none)), VerificationDiagnostic.NullDereference, node, context);
+        }
+
+        private void CheckIndex(BoundExpression node, Expr index, Expr length, Context context)
+            => Check(Expr.And(Expr.Int(0) <= index, index < length), VerificationDiagnostic.IndexOutOfRange, node, context);
+
+        private void CheckIndexer(BoundIndexerAccess node, Scope scope, Context context)
+        {
+            var type = scope.Substitute(node.ReceiverOpt!.Type!);
+            var receiver = _logic.Translate(node.ReceiverOpt, scope);
+            switch (ContractManager.GetGhostCollection(type))
+            {
+                case GhostCollectionKind.Sequence:
+                    CheckIndex(node, _logic.Translate(node.Arguments[0], scope), Logic.SequenceLength(receiver), context);
+                    return;
+
+                case GhostCollectionKind.Map:
+                    Check(Logic.IsIn(_logic.Translate(node.Arguments[0], scope), receiver), VerificationDiagnostic.KeyNotInMap, node, context);
+                    return;
+
+                case GhostCollectionKind.Multiset:
+                    return;
+            }
+
+            if (type.SpecialType == SpecialType.System_String)
+            {
+                CheckIndex(node, _logic.Translate(node.Arguments[0], scope), Logic.StringLength(receiver), context);
+                return;
+            }
+
+            var arguments = Logic.GetArguments(node.Arguments, node.ArgsToParamsOpt, node.Expanded, node.Indexer.Parameters, node);
+            CheckPureCall(node, node.Indexer.GetOwnOrInheritedGetMethod()!, node.ReceiverOpt, arguments, scope, context);
+        }
+
+        /// <summary>An operation between integers, whose operands are evaluated.</summary>
+        private void CheckOperator(BoundExpression node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol type, Context context)
+        {
+            if (left.Sort != Sort.Int || right.Sort != Sort.Int)
+                return;
+
+            switch (kind.Operator())
+            {
+                case BinaryOperatorKind.Division or BinaryOperatorKind.Remainder:
+                    Check(Expr.Not(Expr.Equal(right, Expr.Int(0))), VerificationDiagnostic.DivisionByZero, node, context);
+
+                    // MinValue / -1 fails at run time, even when the context is unchecked, and so does the remainder.
+                    if (!context.IsGhost && Logic.GetRange(type) is { Low.IsZero: false } range)
+                    {
+                        Check(
+                            Expr.Not(Expr.And(Expr.Equal(left, Expr.Int(range.Low)), Expr.Equal(right, Expr.Int(-1)))),
+                            VerificationDiagnostic.OverflowPossible, node, context, type);
+                    }
+
+                    break;
+
+                case BinaryOperatorKind.Addition:
+                    CheckOverflow(node, left + right, type, context);
+                    break;
+
+                case BinaryOperatorKind.Subtraction:
+                    CheckOverflow(node, left - right, type, context);
+                    break;
+
+                case BinaryOperatorKind.Multiplication:
+                    CheckOverflow(node, left * right, type, context);
+                    break;
+            }
+        }
+
+        private void CheckOverflow(BoundExpression node, Expr result, TypeSymbol type, Context context)
+        {
+            if (!context.IsGhost && Logic.GetRange(type) is { } range && !Logic.IsUnchecked(node.Syntax))
+                Check(Logic.InRange(result, range), VerificationDiagnostic.OverflowPossible, node, context, type);
+        }
+
+        private void CheckConversion(BoundNode node, bool isExplicit, Expr operand, TypeSymbol source, TypeSymbol target, Context context)
+        {
+            if (source.IsNullableType() && !target.IsNullableType())
+            {
+                Check(Expr.Not(Expr.Equal(operand, _logic.GetNullable(source).None)), VerificationDiagnostic.NullDereference, node, context);
+                return;
+            }
+
+            if (Logic.IsTruncating(source, target) && !Logic.IsUnchecked(node.Syntax))
+            {
+                Check(Logic.InRange(operand, Logic.GetRange(target)!.Value), VerificationDiagnostic.OverflowPossible, node, context, target);
+                return;
+            }
+
+            if (Logic.IsReference(source) && Logic.IsReference(target) && !source.Equals(target, TypeCompareKind.AllIgnoreOptions))
+            {
+                // The elements of an array that is seen with another type would have another type.
+                if (source is ArrayTypeSymbol && target is ArrayTypeSymbol)
+                    throw Logic.Unsupported(node, "the covariance of the arrays");
+
+                if (isExplicit)
+                {
+                    var none = _logic.GetNull(source)!;
+                    Check(
+                        Expr.Or(Expr.Equal(operand, none), _logic.IsOfType(operand, source, target, node.Syntax)),
+                        VerificationDiagnostic.UndeclaredException, node, context, "System.InvalidCastException");
+                }
+            }
+        }
+
+        private void CheckSwitch(BoundSwitchExpression node, Scope scope, Context context)
+        {
+            CheckWellFormed(node.Expression, scope, context);
+            var value = _logic.Translate(node.Expression, scope);
+            var type = scope.Substitute(node.Expression.Type!);
+            var matches = new List<Expr>();
+            foreach (var arm in node.SwitchArms)
+            {
+                var match = _logic.Match(value, type, arm.Pattern, scope);
+                if (arm.WhenClause is not null)
+                {
+                    CheckWellFormed(arm.WhenClause, scope, context.Assume(match));
+                    match = Expr.And(match, _logic.Translate(arm.WhenClause, scope));
+                }
+
+                CheckWellFormed(arm.Value, scope, context.Assume(match));
+                matches.Add(match);
+                context = context.Assume(Expr.Not(match));
+            }
+
+            Check(Expr.False, VerificationDiagnostic.MatchNotExhaustive, node, context);
+        }
+
+        private void CheckContent(BoundExpression node, ContractContent content, Scope scope, Context context)
+        {
+            switch (content)
+            {
+                case QuantifierContent quantifier:
+                    foreach (var variable in quantifier.Variables)
+                    {
+                        (scope, context) = CheckVariable(variable, scope, context, out var isEmpty);
+                        if (quantifier.Kind is SyntaxKind.MinExpression or SyntaxKind.MaxExpression)
+                            Check(Expr.Not(isEmpty), VerificationDiagnostic.EmptyRangeInMinMax, node, context with { Layers = context.Layers.RemoveAt(context.Layers.Length - 1) }, quantifier.Kind == SyntaxKind.MinExpression ? "min" : "max");
+                    }
+
+                    CheckWellFormed(quantifier.Body, scope, context);
+                    break;
+
+                case OldContent old:
+                    CheckWellFormed(old.Expression, Logic.GetOldScope(old, scope), context);
+                    break;
+
+                case SliceContent slice:
+                    CheckWellFormed(slice.Receiver, scope, context);
+                    CheckNotNull(slice.Receiver, scope, context);
+                    var sequence = _logic.ToSequence(slice.Receiver, _logic.Translate(slice.Receiver, scope), scope);
+                    if (slice.Receiver.Type is ArrayTypeSymbol)
+                        CheckRead(slice.Receiver, _logic.Translate(slice.Receiver, scope), scope, context);
+
+                    var start = Expr.Int(0);
+                    if (slice.Start is not null)
+                    {
+                        CheckWellFormed(slice.Start, scope, context);
+                        start = _logic.Translate(slice.Start, scope);
+                    }
+
+                    var end = Logic.SequenceLength(sequence);
+                    if (slice.End is not null)
+                    {
+                        CheckWellFormed(slice.End, scope, context);
+                        end = _logic.Translate(slice.End, scope);
+                    }
+
+                    if (slice.Start is not null || slice.End is not null)
+                        Check(Expr.And(Expr.Int(0) <= start, start <= end, end <= Logic.SequenceLength(sequence)), VerificationDiagnostic.IndexOutOfRange, node, context);
+
+                    break;
+
+                default:
+                    foreach (var child in content.GetChildren())
+                        CheckWellFormed((BoundExpression)child, scope, context);
+
+                    break;
+            }
+        }
+
+        private (Scope, Context) CheckVariable(BoundQuantifierVariable variable, Scope scope, Context context, out Expr isEmpty)
+        {
+            isEmpty = Expr.False;
+            foreach (var bound in new[] { variable.Start, variable.End, variable.Collection })
+            {
+                if (bound is not null)
+                    CheckWellFormed(bound, scope, context);
+            }
+
+            if (variable.End is not null)
+                isEmpty = _logic.Translate(variable.End, scope) <= (variable.Start is null ? Expr.Int(0) : _logic.Translate(variable.Start, scope));
+
+            if (variable.Collection is { Type: ArrayTypeSymbol } array)
+            {
+                CheckNotNull(array, scope, context);
+                CheckRead(array, _logic.Translate(array, scope), scope, context);
+            }
+
+            var (inner, variables, guards) = _logic.BindVariables([variable], scope);
+            return (inner, context.Bind(variables, Expr.And(guards)));
+        }
+
+        /// <summary>A lambda must have a value for every argument, in every state.</summary>
+        private void CheckLambda(BoundLambda node, Scope scope, Context context)
+        {
+            if (Logic.GetLambdaBody(node) is not { } body)
+                throw Logic.Unsupported(node, "a lambda that is not a simple expression");
+
+            if (HasEffects(body))
+            {
+                Reject(VerificationDiagnostic.LambdaNotPure, body.Syntax.Location, "it has an effect");
+                return;
+            }
+
+            var heap = _logic.CreateBoundVariable("h", Logic.Heap);
+            var variables = node.Symbol.Parameters.SelectAsArray(p => _logic.CreateBoundVariable(p.Name, _logic.GetSort(scope.Substitute(p.Type), node.Syntax)));
+            var facts = node.Symbol.Parameters.Select((p, i) => _logic.GetFacts(variables[i], scope.Substitute(p.TypeWithAnnotations), heap));
+            context = context.Bind([heap, .. variables], Expr.And([Logic.IsGood(heap), .. facts])) with { IsLambda = true };
+            scope = Logic.BindLambda(node, heap, variables, scope);
+            CheckWellFormed(body, scope, context);
+            CheckValue(body, _logic.Translate(body, scope), node.Symbol.ReturnTypeWithAnnotations, subset: null, scope, context);
+        }
+
+        /// <summary>A pure member only reads the objects of its frame.</summary>
+        private void CheckRead(BoundExpression node, Expr reference, Scope scope, Context context)
+        {
+            if (_isPure && !_isPostcondition && !context.IsLambda && reference.Sort == Logic.Ref)
+                Check(Logic.IsIn(reference, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);
+        }
+
+        private ImmutableArray<Expr> GetOwnReads() => _ownReads ??= _logic.GetReads(_contract, s_oldHeap, _scope.This, EntryArguments);
+
+        private ImmutableArray<Expr>? _ownReads;
+
+        /// <summary>The value satisfies the type of the location that receives it.</summary>
+        private void CheckValue(BoundExpression node, Expr value, TypeWithAnnotations type, SubsetType? subset, Scope scope, Context context, VerificationDiagnostic nullDiagnostic = VerificationDiagnostic.NullForgivingUnproven, params object[] arguments)
+        {
+            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
+                Check(Expr.Not(Expr.Equal(value, none)), nullDiagnostic, node, context, arguments);
+
+            // The arithmetic of the ghost code is not bounded, so that the type of an expression says nothing of its value.
+            if (context.IsGhost && Logic.GetRange(type.Type) is { } range && RemoveConversions(node) is BoundBinaryOperator or BoundUnaryOperator && node.ConstantValueOpt is null)
+                Check(Logic.InRange(value, range), VerificationDiagnostic.OverflowPossible, node, context, type.Type);
+
+            if (subset is not null)
+                Check(_logic.GetSubsetCondition(subset, value), VerificationDiagnostic.SubsetConstraintViolation, node, context, subset.Name);
+        }
+
+        private static BoundExpression RemoveConversions(BoundExpression node)
+        {
+            while (node is BoundConversion conversion)
+                node = conversion.Operand;
+
+            return node;
+        }
+
+        /// <summary>The question would be trivial.</summary>
+        private static bool IsKnownNotNull(BoundExpression node, Scope scope) => RemoveConversions(node) switch
+        {
+            BoundThisReference or BoundObjectCreationExpression or BoundArrayCreation or BoundLambda or BoundCollectionExpression => true,
+            BoundLiteral { ConstantValueOpt.IsNull: false } => true,
+            BoundLocal local => scope.Values?.ContainsKey(local) != true && Logic.IsNonNullable(local.LocalSymbol.TypeWithAnnotations) && local.LocalSymbol is not ContractLocalSymbol,
+            BoundParameter parameter => Logic.IsNonNullable(parameter.ParameterSymbol.TypeWithAnnotations) && parameter.ParameterSymbol.RefKind == RefKind.None,
+            _ => false,
+        };
+    }
+}

@@ -82,7 +82,7 @@ public class VcGeneratorTests
               (assume (and (< 0 x) (< 0 y) (< 0 z)))
               (assert 1 (not (= (+ (* x (* x x)) (* y (* y y))) (* z (* z z)))))
               (goto))))
-            """, resourceLimit: 1000);
+            """, resourceLimit: 100_000);
 
         Assert.Equal([(1, Outcome.ResourceLimit)], results);
     }

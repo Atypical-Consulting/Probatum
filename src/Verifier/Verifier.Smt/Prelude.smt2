@@ -59,13 +59,17 @@
   (! (=> (or (not (= r s)) (not (= f g))) (= (heap.read (heap.write h r f v) s g) (heap.read h s g)))
     :pattern ((heap.read (heap.write h r f v) s g)))))
 
-; A write allocates nothing.
+; A write allocates nothing. The second trigger follows an object to the next states: what was allocated still is.
 (axiom heap.allocated_written (forall ((h Heap) (r Ref) (f Field) (v Val) (s Ref))
-  (! (= (heap.allocated (heap.write h r f v) s) (heap.allocated h s)) :pattern ((heap.allocated (heap.write h r f v) s)))))
+  (! (= (heap.allocated (heap.write h r f v) s) (heap.allocated h s))
+    :pattern ((heap.allocated (heap.write h r f v) s))
+    :pattern ((heap.write h r f v) (heap.allocated h s)))))
 
 ; An allocation adds one object.
 (axiom heap.allocated_allocate (forall ((h Heap) (r Ref) (s Ref))
-  (! (= (heap.allocated (heap.allocate h r) s) (or (= r s) (heap.allocated h s))) :pattern ((heap.allocated (heap.allocate h r) s)))))
+  (! (= (heap.allocated (heap.allocate h r) s) (or (= r s) (heap.allocated h s))) 
+    :pattern ((heap.allocated (heap.allocate h r) s))
+    :pattern ((heap.allocate h r) (heap.allocated h s)))))
 
 ; An allocation changes no field: what the new object contains was arbitrary before.
 (axiom heap.read_allocate (forall ((h Heap) (r Ref) (s Ref) (f Field))
@@ -99,6 +103,72 @@
 ; A character has 16 bits.
 (axiom string.at_range (forall ((s Str) (i Int))
   (! (and (<= 0 (string.at s i)) (<= (string.at s i) 65535)) :pattern ((string.at s i)))))
+
+; ---------------------------------------------------------------------------------------------------------------------
+; Comprehensions. The expression after "=>" is a function of the index, which the translator names and defines. The sums
+; also count: the number of k where P is true is the sum of (ite P 1 0).
+
+(sort Closure)
+(function closure.at (Closure Int) Int)
+(function sum (Closure Int Int) Int)
+(function min (Closure Int Int) Int)
+(function max (Closure Int Int) Int)
+
+; The same value as sum, with the right to unfold it.
+(function sum.unfold (Fuel Closure Int Int) Int)
+
+(axiom sum.empty (forall ((f Closure) (low Int) (high Int))
+  (! (=> (<= high low) (= (sum f low high) 0)) :pattern ((sum f low high)))))
+
+; The sum up to n + 1 is the sum up to n, and the term n.
+(axiom sum.next (forall ((f Closure) (low Int) (n Int) (high Int))
+  (! (=> (and (<= low n) (= high (+ n 1))) (= (sum f low high) (+ (sum f low n) (closure.at f n))))
+    :pattern ((sum f low n) (sum f low high)))))
+
+; Two sums can be added when one starts where the other one stops.
+(axiom sum.split (forall ((f Closure) (low Int) (n Int) (high Int))
+  (! (=> (and (<= low n) (<= n high)) (= (+ (sum f low n) (sum f n high)) (sum f low high)))
+    :pattern ((sum f low n) (sum f n high)))))
+
+(axiom sum.unfold_value (forall ((u Fuel) (f Closure) (low Int) (high Int))
+  (! (= (sum.unfold u f low high) (sum f low high)) :pattern ((sum.unfold u f low high)))))
+(axiom sum.unfold_last (forall ((u Fuel) (f Closure) (low Int) (high Int))
+  (! (=> (< low high) (= (sum f low high) (+ (sum.unfold u f low (- high 1)) (closure.at f (- high 1)))))
+    :pattern ((sum.unfold (fuel.succ u) f low high)))))
+
+; Two sums with the same terms are equal.
+(axiom sum.same_terms (forall ((f Closure) (g Closure) (low Int) (high Int))
+  (! (or (= (sum f low high) (sum g low high))
+         (exists ((i Int)) (! (and (<= low i) (< i high) (not (= (closure.at f i) (closure.at g i)))) :pattern ((closure.at f i)))))
+    :pattern ((sum f low high) (sum g low high)))))
+
+; A sum of natural numbers is a natural number, and a number of occurrences is at most the length of the range.
+(axiom sum.positive (forall ((f Closure) (low Int) (high Int))
+  (! (or (<= 0 (sum f low high)) (exists ((i Int)) (! (and (<= low i) (< i high) (< (closure.at f i) 0)) :pattern ((closure.at f i)))))
+    :pattern ((sum f low high)))))
+(axiom sum.bounded (forall ((f Closure) (low Int) (high Int))
+  (! (or (< high low) (<= (sum f low high) (- high low)) (exists ((i Int)) (! (and (<= low i) (< i high) (< 1 (closure.at f i))) :pattern ((closure.at f i)))))
+    :pattern ((sum f low high)))))
+
+; The minimum of a range that is not empty is below all the terms, and it is one of them.
+(axiom min.below (forall ((f Closure) (low Int) (high Int) (i Int))
+  (! (=> (and (<= low i) (< i high)) (<= (min f low high) (closure.at f i))) :pattern ((min f low high) (closure.at f i)))))
+(axiom min.reached (forall ((f Closure) (low Int) (high Int))
+  (! (=> (< low high) (exists ((i Int)) (! (and (<= low i) (< i high) (= (closure.at f i) (min f low high))) :pattern ((closure.at f i)))))
+    :pattern ((min f low high)))))
+
+; The consequence for the last term, which a loop has just read.
+(axiom min.last (forall ((f Closure) (low Int) (high Int))
+  (! (=> (< low high) (<= (min f low high) (closure.at f (- high 1)))) :pattern ((min f low high)))))
+
+; The maximum is above all the terms, and it is one of them.
+(axiom max.above (forall ((f Closure) (low Int) (high Int) (i Int))
+  (! (=> (and (<= low i) (< i high)) (<= (closure.at f i) (max f low high))) :pattern ((max f low high) (closure.at f i)))))
+(axiom max.reached (forall ((f Closure) (low Int) (high Int))
+  (! (=> (< low high) (exists ((i Int)) (! (and (<= low i) (< i high) (= (closure.at f i) (max f low high))) :pattern ((closure.at f i)))))
+    :pattern ((max f low high)))))
+(axiom max.last (forall ((f Closure) (low Int) (high Int))
+  (! (=> (< low high) (<= (closure.at f (- high 1)) (max f low high))) :pattern ((max f low high)))))
 
 ; ---------------------------------------------------------------------------------------------------------------------
 ; Finite sets

@@ -58,7 +58,11 @@ public sealed class Prelude
             case "sort" or "datatype" when template is null:
                 _sorts.Add(name);
                 foreach (var constructor in item.Items.Skip(2))
+                {
                     _functions.Add(constructor.Head!, ([], name));
+                    foreach (var field in constructor.Items.Skip(1))
+                        _functions.Add(field.Head!, ([], field.Items[1].Atom!));
+                }
 
                 break;
 

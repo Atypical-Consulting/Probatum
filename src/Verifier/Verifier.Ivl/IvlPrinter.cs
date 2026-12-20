@@ -48,6 +48,9 @@ public static class IvlPrinter
         foreach (var procedure in program.Procedures)
         {
             builder.Append("  (procedure ").AppendLine(Quote(procedure.Name));
+            if (GetInputs(procedure) is { Count: > 0 } inputs)
+                builder.Append("    (inputs ").Append(string.Join(" ", inputs.Select(Declare))).AppendLine(")");
+
             foreach (var block in procedure.Blocks)
             {
                 builder.Append("    (block ").AppendLine(Quote(block.Label));
@@ -73,12 +76,52 @@ public static class IvlPrinter
         return builder.AppendLine(")").ToString();
     }
 
+    /// <summary>The variables whose value is read before their first assignment in the text.</summary>
+    private static List<Variable> GetInputs(Procedure procedure)
+    {
+        var known = new HashSet<Variable>();
+        var inputs = new List<Variable>();
+        foreach (var block in procedure.Blocks)
+        {
+            foreach (var invariant in block.Invariants ?? [])
+                read([invariant.Condition, .. invariant.Values.Select(v => v.Value)]);
+
+            foreach (var statement in block.Statements)
+            {
+                switch (statement)
+                {
+                    case Assign assign:
+                        read([assign.Value]);
+                        known.Add(assign.Target);
+                        break;
+
+                    case Havoc havoc:
+                        known.Add(havoc.Target);
+                        break;
+
+                    case Assume assume:
+                        read([assume.Condition]);
+                        break;
+
+                    case Assert assert:
+                        read([assert.Condition, .. assert.Values.Select(v => v.Value)]);
+                        break;
+                }
+            }
+        }
+
+        return inputs;
+
+        void read(IEnumerable<Expr> expressions)
+            => inputs.AddRange(expressions.SelectMany(e => e.FreeVariables()).Where(known.Add));
+    }
+
     private static string Print(Statement statement) => statement switch
     {
         Assign assign => $"(assign {Declare(assign.Target)} {Print(assign.Value)})",
         Havoc havoc => $"(havoc {Declare(havoc.Target)})",
         Assume assume => $"(assume {Print(assume.Condition)})",
-        Assert assert => $"(assert {assert.Id} {Print(assert.Condition)}{Print(assert.Values)})",
+        Assert assert => $"({(assert.IsAssumed ? "assert" : "check")} {assert.Id} {Print(assert.Condition)}{Print(assert.Values)})",
         _ => throw new ArgumentOutOfRangeException(nameof(statement)),
     };
 

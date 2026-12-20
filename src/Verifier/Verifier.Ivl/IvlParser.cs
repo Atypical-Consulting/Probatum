@@ -94,8 +94,12 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
     {
         _variables.Clear();
         var procedure = new Procedure(item.Items[1].Atom!);
-        procedure.Blocks.AddRange(item.Items.Skip(2).Select(b => new Block(b.Items[1].Atom!)));
-        foreach (var (block, source) in procedure.Blocks.Zip(item.Items.Skip(2), (b, s) => (b, s)))
+        var sources = item.Items.Skip(2).Where(i => i.Head == "block").ToList();
+        foreach (var input in item.Items.Where(i => i.Head == "inputs").SelectMany(i => i.Items.Skip(1)))
+            ParseVariable(input);
+
+        procedure.Blocks.AddRange(sources.Select(b => new Block(b.Items[1].Atom!)));
+        foreach (var (block, source) in procedure.Blocks.Zip(sources, (b, s) => (b, s)))
         {
             foreach (var statement in source.Items.Skip(2))
             {
@@ -120,8 +124,8 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
                         block.Statements.Add(new Assume(ParseExpression(operands[1])));
                         break;
 
-                    case "assert":
-                        block.Statements.Add(new Assert(ParseExpression(operands[2]), ParseId(operands[1])!.Value, ParseValues(operands.Skip(3))));
+                    case "assert" or "check":
+                        block.Statements.Add(new Assert(ParseExpression(operands[2]), ParseId(operands[1])!.Value, ParseValues(operands.Skip(3))) { IsAssumed = operands[0].Atom == "assert" });
                         break;
 
                     case "goto":

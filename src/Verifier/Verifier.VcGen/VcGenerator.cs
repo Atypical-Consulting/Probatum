@@ -102,7 +102,9 @@ public sealed class VcGenerator
                     case Assert assert:
                         var goal = Passify(assert.Condition, versions);
                         obligations.Add(new Obligation(assert.Id, known.ToImmutable(), goal, [.. assert.Values.Select(v => (v.Name, Passify(v.Value, versions)))]));
-                        known.Add(goal);
+                        if (assert.IsAssumed)
+                            known.Add(goal);
+
                         break;
                 }
             }

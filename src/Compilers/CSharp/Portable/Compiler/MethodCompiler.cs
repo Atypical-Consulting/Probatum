@@ -158,7 +158,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             // directly traverse global namespace (no point to defer this to async)
             methodCompiler.CompileNamespace(compilation.SourceModule.GlobalNamespace);
             methodCompiler.WaitForWorkers();
-            compilation.Contracts.CheckDeclarations(diagnostics);
+            compilation.Contracts.CheckDeclarations(diagnostics, cancellationToken);
 
             // compile additional and anonymous types if any
             if (moduleBeingBuiltOpt != null)
@@ -487,7 +487,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             if ((object)sourceTypeSymbol != null)
             {
                 _cancellationToken.ThrowIfCancellationRequested();
-                _compilation.Contracts.CheckType(sourceTypeSymbol, _diagnostics);
+                _compilation.Contracts.CheckType(sourceTypeSymbol, _diagnostics, _cancellationToken);
                 Binder.BindFieldInitializers(_compilation, scriptInitializer, sourceTypeSymbol.StaticInitializers, _diagnostics, ref processedStaticInitializers);
 
                 _cancellationToken.ThrowIfCancellationRequested();

@@ -1,0 +1,754 @@
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Verifier.Ivl;
+
+namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
+{
+    // The expressions of the code, whose effects happen in the order of C#.
+    internal sealed partial class MemberVerifier
+    {
+        private readonly Dictionary<BoundExpression, bool> _hasEffects = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>The evaluation changes the state, calls a member that is not pure, or creates an object.</summary>
+        private bool HasEffects(BoundExpression node)
+        {
+            if (_hasEffects.TryGetValue(node, out bool result))
+                return result;
+
+            result = node switch
+            {
+                _ when node.ConstantValueOpt is not null => false,
+                BoundAssignmentOperator or BoundCompoundAssignmentOperator or BoundIncrementOperator or BoundNullCoalescingAssignmentOperator
+                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression => true,
+                BoundConditionalOperator conditional => HasEffects(conditional.Condition) || HasEffects(conditional.Consequence) || HasEffects(conditional.Alternative),
+                BoundNullCoalescingOperator coalescing => HasEffects(coalescing.LeftOperand) || HasEffects(coalescing.RightOperand),
+                BoundConditionalAccess access => HasEffects(access.Receiver) || HasEffects(access.AccessExpression),
+                BoundSwitchExpression switchExpression => HasEffects(switchExpression.Expression) || switchExpression.SwitchArms.Any(a => HasEffects(a.Value) || a.WhenClause is not null && HasEffects(a.WhenClause)),
+                BoundContractExpression => false,
+                BoundConversion { Conversion.Kind: ConversionKind.AnonymousFunction } => false,
+                BoundCollectionExpression collection when ContractManager.GetGhostCollection(collection.Type) == GhostCollectionKind.None => true,
+                _ => GetEffectiveCallee(node) is not null || GetOperands(node).Any(HasEffects),
+            };
+            _hasEffects.Add(node, result);
+            return result;
+        }
+
+        /// <summary>The member that the node itself calls, when it is not a pure one.</summary>
+        private MethodSymbol? GetEffectiveCallee(BoundExpression node)
+        {
+            var callee = node switch
+            {
+                BoundCall call when ContractManager.IsPreludeType(call.Method.ContainingType, "ContractFunctions") => null,
+                BoundCall call => call.Method,
+                BoundPropertyAccess property => property.PropertySymbol.GetOwnOrInheritedGetMethod(),
+                BoundIndexerAccess indexer => indexer.Indexer.GetOwnOrInheritedGetMethod(),
+                BoundObjectCreationExpression creation => creation.Constructor,
+                BoundUnaryOperator unary => unary.MethodOpt,
+                BoundBinaryOperator binary => binary.BinaryOperatorMethod,
+                _ => null,
+            };
+
+            return callee is null || _contracts.IsUsableInSpecification(node, callee) || DatatypeInfo.IsDatatype(callee.ContainingType) && Logic.IsPositionalConstructor(callee) ? null : callee;
+        }
+
+        private ImmutableArray<Expr> EvaluateAll(ImmutableArray<BoundExpression> nodes)
+        {
+            var result = ImmutableArray.CreateBuilder<Expr>(nodes.Length);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                var value = Evaluate(nodes[i]);
+                result.Add(nodes.Skip(i + 1).Any(HasEffects) ? Snapshot(value) : value);
+            }
+
+            return result.MoveToImmutable();
+        }
+
+        /// <summary>Emits the effects and the checks of an expression, and returns its value in the state that follows.</summary>
+        private Expr Evaluate(BoundExpression node, bool isUsed = true)
+        {
+            if (!HasEffects(node))
+            {
+                CheckWellFormed(node, _scope, CurrentContext);
+                var value = _logic.Translate(node, _scope);
+                AssignPatternVariables(node);
+                return value;
+            }
+
+            switch (node)
+            {
+                case BoundAssignmentOperator { IsRef: false } assignment:
+                    return EvaluateAssignment(assignment, isUsed);
+
+                case BoundCompoundAssignmentOperator compound:
+                    return EvaluateCompoundAssignment(compound, isUsed);
+
+                case BoundIncrementOperator increment:
+                    return EvaluateIncrement(increment, isUsed);
+
+                case BoundNullCoalescingAssignmentOperator coalescing:
+                    return EvaluateCoalescingAssignment(coalescing);
+
+                case BoundDeconstructionAssignmentOperator deconstruction:
+                    return EvaluateDeconstruction(deconstruction);
+
+                case BoundArrayCreation array:
+                    return EvaluateArrayCreation(array);
+
+                case BoundCollectionExpression { CollectionTypeKind: CollectionExpressionTypeKind.Array } collection:
+                    if (collection.Elements.Any(e => e is not BoundExpression))
+                        throw Logic.Unsupported(node, "a spread element in an array");
+
+                    return CreateArray(node, (ArrayTypeSymbol)collection.Type, EvaluateAll(collection.Elements.SelectAsArray(e => (BoundExpression)e)), collection.Elements.SelectAsArray(e => (BoundExpression)e));
+
+                case BoundThrowExpression throwExpression:
+                    EvaluateThrow(throwExpression.Expression, node);
+                    return CreateTemporary("unreachable", _logic.GetSort(node.Type ?? throw Logic.Unsupported(node, "this 'throw' expression")));
+
+                case BoundConversion { Operand: BoundThrowExpression throwExpression }:
+                    EvaluateThrow(throwExpression.Expression, node);
+                    return CreateTemporary("unreachable", _logic.GetSort(node.Type!));
+
+                case BoundBinaryOperator binary when binary.OperatorKind.IsLogical() && HasEffects(binary.Right):
+                    var left = Evaluate(binary.Left);
+                    bool isAnd = binary.OperatorKind.Operator() == BinaryOperatorKind.And;
+                    return Choose(isAnd ? left : Expr.Not(left), Sort.Bool, () => Evaluate(binary.Right), () => Expr.Bool(!isAnd));
+
+                case BoundConditionalOperator conditional:
+                    return Choose(
+                        Evaluate(conditional.Condition), _logic.GetSort(conditional.Type, node.Syntax), () => Evaluate(conditional.Consequence), () => Evaluate(conditional.Alternative));
+
+                case BoundNullCoalescingOperator coalescing:
+                    var operand = Snapshot(Evaluate(coalescing.LeftOperand));
+                    var scope = WithValue(coalescing.LeftOperand, operand);
+                    return Choose(
+                        IsNull(coalescing.LeftOperand, scope), _logic.GetSort(coalescing.Type, node.Syntax),
+                        () => Evaluate(coalescing.RightOperand),
+                        () => _logic.ConvertCoalesced(coalescing, operand, scope));
+
+                case BoundSwitchExpression switchExpression:
+                    return EvaluateSwitch(switchExpression);
+            }
+
+            var operands = GetOperands(node);
+            var values = EvaluateAll(operands);
+            var callee = GetEffectiveCallee(node);
+            if (callee is null)
+            {
+                var inner = _scope with { Values = AddValues(_scope.Values, operands, values) };
+                CheckWellFormed(node, inner, CurrentContext);
+                var value = _logic.Translate(node, inner);
+                AssignPatternVariables(node);
+                return value;
+            }
+
+            if (node is BoundObjectCreationExpression creation)
+                return EvaluateCreation(creation, callee, values);
+
+            var instance = node switch
+            {
+                BoundCall call => GetInstance(call),
+                BoundPropertyAccess { PropertySymbol.IsStatic: false } property => property.ReceiverOpt,
+                BoundIndexerAccess indexer => indexer.ReceiverOpt,
+                _ => null,
+            };
+            var receiver = instance is null ? null : values[0];
+            if (instance is not null)
+            {
+                CheckNotNull(instance, _scope with { Values = AddValues(_scope.Values, operands, values) }, CurrentContext);
+                operands = operands.RemoveAt(0);
+                values = values.RemoveAt(0);
+            }
+
+            if (callee.MethodKind == MethodKind.Constructor && callee.ContainingType.SpecialType == SpecialType.System_Object)
+                return Expr.True;
+
+            var (arguments, nodes, targets) = node switch
+            {
+                BoundCall call => SortArguments(call.Arguments, values, call.ArgsToParamsOpt, call.ArgumentRefKindsOpt, call.Expanded, callee, node),
+                BoundIndexerAccess indexer => SortArguments(indexer.Arguments, values, indexer.ArgsToParamsOpt, indexer.ArgumentRefKindsOpt, indexer.Expanded, callee, node),
+                _ => (values, operands, []),
+            };
+            return EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
+        }
+
+        private static IReadOnlyDictionary<BoundExpression, Expr> AddValues(IReadOnlyDictionary<BoundExpression, Expr>? existing, ImmutableArray<BoundExpression> nodes, ImmutableArray<Expr> values)
+        {
+            var result = new Dictionary<BoundExpression, Expr>(ReferenceEqualityComparer.Instance);
+            foreach (var pair in existing ?? ImmutableDictionary<BoundExpression, Expr>.Empty)
+                result.Add(pair.Key, pair.Value);
+
+            for (int i = 0; i < nodes.Length; i++)
+                result[nodes[i]] = values[i];
+
+            return result;
+        }
+
+        private Scope WithValue(BoundExpression node, Expr value) => _scope with { Values = AddValues(_scope.Values, [node], [value]) };
+
+        /// <summary>Evaluates one of two expressions.</summary>
+        private Expr Choose(Expr condition, Sort sort, Func<Expr> consequence, Func<Expr> alternative)
+        {
+            var result = CreateTemporary("choice", sort);
+            var origin = _block;
+            condition = Snapshot(condition, "condition");
+            var end = CreateBlock("choice");
+            foreach (var (guard, evaluate) in new[] { (condition, consequence), (Expr.Not(condition), alternative) })
+            {
+                _block = origin;
+                MoveTo(CreateBlock("case"));
+                Assume(guard);
+                var value = evaluate();
+                Assign(result, value.Sort == sort ? value : throw new UnsupportedConstructException(null, "this conversion"));
+                _block.Successors.Add(end);
+            }
+
+            StartBlock(end);
+            return result;
+        }
+
+        /// <summary>The variables that the patterns declare can be used after the expression, when its parts have changed.</summary>
+        private void AssignPatternVariables(BoundExpression node)
+        {
+            foreach (var local in PatternVariableCollector.Collect(node))
+            {
+                if (_logic.TakePatternVariable(local) is { } value)
+                {
+                    Assign(_logic.GetLocal(local, _scope), value);
+                    AddLocal(local);
+                }
+            }
+        }
+
+        private void AddLocal(LocalSymbol local)
+        {
+            if (local.Name is not (null or "") && !_locals.Contains(local))
+                _locals = _locals.Add(local);
+        }
+
+        private sealed class PatternVariableCollector : BoundTreeWalkerWithStackGuardWithoutRecursionOnTheLeftOfBinaryOperator
+        {
+            private readonly List<LocalSymbol> _locals = [];
+
+            internal static List<LocalSymbol> Collect(BoundNode node)
+            {
+                var collector = new PatternVariableCollector();
+                collector.Visit(node);
+                return collector._locals;
+            }
+
+            public override BoundNode? VisitDeclarationPattern(BoundDeclarationPattern node)
+            {
+                Add(node.Variable);
+                return base.VisitDeclarationPattern(node);
+            }
+
+            public override BoundNode? VisitRecursivePattern(BoundRecursivePattern node)
+            {
+                Add(node.Variable);
+                return base.VisitRecursivePattern(node);
+            }
+
+            public override BoundNode? VisitLambda(BoundLambda node) => null;
+
+            private void Add(Symbol? symbol)
+            {
+                if (symbol is LocalSymbol local)
+                    _locals.Add(local);
+            }
+        }
+
+        private (ImmutableArray<Expr>, ImmutableArray<BoundExpression>, ImmutableArray<Target?>) SortArguments(
+            ImmutableArray<BoundExpression> nodes, ImmutableArray<Expr> values, ImmutableArray<int> argsToParams, ImmutableArray<RefKind> refKinds, bool expanded, MethodSymbol method, BoundExpression node)
+        {
+            var sorted = Logic.GetArguments(nodes, argsToParams, expanded, method.Parameters, node);
+            var arguments = sorted.SelectAsArray(n => values[nodes.IndexOf(n)]);
+            var targets = sorted.SelectAsArray(n =>
+            {
+                var kind = refKinds.IsDefault ? RefKind.None : refKinds[nodes.IndexOf(n)];
+                if (kind is not (RefKind.Ref or RefKind.Out))
+                    return null;
+
+                // Two names for one variable would hide the effects of an assignment.
+                if (n is not (BoundLocal or BoundParameter or BoundDiscardExpression) || n is not BoundDiscardExpression && sorted.Count(other => other.ExpressionSymbol == (object?)n.ExpressionSymbol) > 1)
+                    throw Logic.Unsupported(n, "a 'ref' argument that is not a distinct variable");
+
+                return EvaluateTarget(n, isStable: true);
+            });
+            return (arguments, sorted, targets);
+        }
+
+        #region Assignments
+
+        /// <summary>A location whose object and index are evaluated.</summary>
+        private sealed record Target(BoundExpression Node)
+        {
+            public Variable? Variable { get; init; }
+            public Expr? Reference { get; init; }
+            public FieldSymbol? Field { get; init; }
+            public Expr? Index { get; init; }
+            public MethodSymbol? Getter { get; init; }
+            public MethodSymbol? Setter { get; init; }
+            public ImmutableArray<Expr> Arguments { get; init; } = [];
+            public ImmutableArray<BoundExpression> ArgumentNodes { get; init; } = [];
+            public TypeWithAnnotations Type { get; init; }
+            public SubsetType? Subset { get; init; }
+        }
+
+        /// <param name="isStable">No code runs between the evaluation of the location and its use.</param>
+        private Target EvaluateTarget(BoundExpression node, bool isStable)
+        {
+            var type = TypeWithAnnotations.Create(node.Type);
+            switch (node)
+            {
+                case BoundLocal { LocalSymbol: { RefKind: RefKind.None } local }:
+                    return new Target(node) { Variable = _logic.GetLocal(local, _scope), Type = local.TypeWithAnnotations, Subset = _contracts.GetSubsetType(local) };
+
+                case BoundParameter { ParameterSymbol: var parameter }:
+                    return new Target(node) { Variable = (Variable)_scope.Variables[parameter], Type = parameter.TypeWithAnnotations, Subset = _contracts.GetSubsetType(parameter) };
+
+                case BoundDiscardExpression:
+                    return new Target(node) { Type = TypeWithAnnotations.Create(node.Type, NullableAnnotation.Annotated) };
+
+                case BoundFieldAccess { FieldSymbol: var field }:
+                    if (field.ContainingType.IsTupleType)
+                        throw Logic.Unsupported(node, "the assignment of an element of a tuple");
+
+                    return new Target(node)
+                    {
+                        Reference = field.IsStatic ? _logic.GetStaticObject(field.ContainingType) : evaluateReceiver(((BoundFieldAccess)node).ReceiverOpt!),
+                        Field = field,
+                        Type = field.TypeWithAnnotations,
+                        Subset = _logic.GetSubsetType(field),
+                    };
+
+                case BoundPropertyAccess { PropertySymbol: var property }:
+                    var receiver = ((BoundPropertyAccess)node).ReceiverOpt;
+                    if (Logic.GetStoredField(property) is { } backingField)
+                    {
+                        return new Target(node)
+                        {
+                            Reference = property.IsStatic ? _logic.GetStaticObject(property.ContainingType) : evaluateReceiver(receiver!),
+                            Field = backingField.AsMember(property.ContainingType),
+                            Type = property.TypeWithAnnotations,
+                            Subset = _contracts.GetSubsetType(property),
+                        };
+                    }
+
+                    return new Target(node)
+                    {
+                        Reference = property.IsStatic ? null : evaluateReceiver(receiver!),
+                        Getter = property.GetOwnOrInheritedGetMethod(),
+                        Setter = property.GetOwnOrInheritedSetMethod(),
+                        Type = property.TypeWithAnnotations,
+                    };
+
+                case BoundIndexerAccess indexer:
+                    var reference = evaluateReceiver(indexer.ReceiverOpt!);
+                    var (arguments, nodes, _) = SortArguments(
+                        indexer.Arguments, EvaluateAll(indexer.Arguments).SelectAsArray(keep), indexer.ArgsToParamsOpt, indexer.ArgumentRefKindsOpt, indexer.Expanded, indexer.Indexer.GetOwnOrInheritedGetMethod() ?? throw Logic.Unsupported(node, "an indexer without getter"), node);
+                    return new Target(node)
+                    {
+                        Reference = reference,
+                        Arguments = arguments,
+                        ArgumentNodes = nodes,
+                        Getter = indexer.Indexer.GetOwnOrInheritedGetMethod(),
+                        Setter = indexer.Indexer.GetOwnOrInheritedSetMethod(),
+                        Type = indexer.Indexer.TypeWithAnnotations,
+                    };
+
+                case BoundArrayAccess { Indices: [var index] } array:
+                    var values = EvaluateAll([array.Expression, index]);
+                    return new Target(node)
+                    {
+                        Reference = keep(checkNotNull(array.Expression, values[0])),
+                        Index = keep(values[1]),
+                        Type = ((ArrayTypeSymbol)array.Expression.Type!).ElementTypeWithAnnotations,
+                    };
+
+                default:
+                    throw Logic.Unsupported(node, "this assignment");
+            }
+
+            Expr keep(Expr value) => isStable ? value : Snapshot(value);
+
+            Expr evaluateReceiver(BoundExpression receiver) => keep(checkNotNull(receiver, Evaluate(receiver)));
+
+            Expr checkNotNull(BoundExpression receiver, Expr value)
+            {
+                CheckNotNull(receiver, WithValue(receiver, value), CurrentContext);
+                return value;
+            }
+        }
+
+        private Expr Read(Target target, BoundExpression node)
+        {
+            if (target.Variable is { } variable)
+                return variable;
+
+            if (target.Index is { } index)
+            {
+                CheckIndex(target.Node, index, Logic.ArrayLength(target.Reference!), CurrentContext);
+                return _logic.ReadElement(s_heap, target.Reference!, index, (ArrayTypeSymbol)((BoundArrayAccess)target.Node).Expression.Type!, target.Node.Syntax);
+            }
+
+            if (target.Field is { } field)
+                return _logic.ReadField(s_heap, target.Reference!, field, target.Type.Type, target.Node.Syntax);
+
+            if (target.Getter is not { } getter)
+                throw Logic.Unsupported(node, "this assignment");
+
+            if (_contracts.IsPure(getter))
+            {
+                if (RequireContract(node, getter))
+                    CheckCall(node, _contracts.GetEffectiveContract(getter), target.Reference, target.Arguments, target.ArgumentNodes, _scope, CurrentContext);
+
+                return _logic.Call(node.Syntax, getter, target.Reference, target.Arguments, _scope);
+            }
+
+            return EmitCall(node, getter, target.Reference, target.Arguments, target.ArgumentNodes, [])!;
+        }
+
+        /// <param name="node">The assigned expression, or the node that gives the value.</param>
+        private void Write(Target target, Expr value, BoundExpression node)
+        {
+            if (target.Node is BoundDiscardExpression)
+                return;
+
+            if (target.Setter is not null || target.Getter is not null)
+            {
+                if (target.Setter is not { } setter)
+                    throw Logic.Unsupported(target.Node, "the assignment of a property without setter");
+
+                EmitCall(target.Node, setter, target.Reference, target.Arguments.Add(value), target.ArgumentNodes.Add(node), []);
+                return;
+            }
+
+            // A variable of the ghost code is a mathematical value.
+            bool isGhostVariable = target.Node is BoundLocal { LocalSymbol: var local } && (_isGhost || _contracts.IsDeclaredGhost(local));
+            CheckValue(node, value, target.Type, target.Subset, _scope, new Context(_isGhost && !isGhostVariable));
+            if (target.Variable is { } variable)
+            {
+                Assign(variable, value);
+                return;
+            }
+
+            Expr field;
+            if (target.Index is { } index)
+            {
+                CheckIndex(target.Node, index, Logic.ArrayLength(target.Reference!), CurrentContext);
+                field = Logic.Element(index);
+
+                // Gives the solver the facts about the elements of this type of array.
+                _logic.ReadElement(s_heap, target.Reference!, index, (ArrayTypeSymbol)((BoundArrayAccess)target.Node).Expression.Type!, target.Node.Syntax);
+            }
+            else
+            {
+                field = _logic.GetField(target.Field!, target.Node.Syntax);
+            }
+
+            CheckWrite(target.Node, target.Reference!);
+            CheckOwned(node, value, target.Reference);
+            Assign(s_heap, Logic.Write(s_heap, target.Reference!, field, value));
+            Assume(Logic.IsGood(s_heap));
+        }
+
+        private Expr EvaluateAssignment(BoundAssignmentOperator node, bool isUsed)
+        {
+            var target = EvaluateTarget(node.Left, isStable: !HasEffects(node.Right));
+            var value = Evaluate(node.Right);
+            if (isUsed)
+                value = Snapshot(value);
+
+            Write(target, value, node.Right);
+            return value;
+        }
+
+        private Expr EvaluateCompoundAssignment(BoundCompoundAssignmentOperator node, bool isUsed)
+        {
+            var target = EvaluateTarget(node.Left, isStable: !HasEffects(node.Right));
+            var left = Read(target, node.Left);
+            if (HasEffects(node.Right))
+                left = Snapshot(left);
+
+            var right = Evaluate(node.Right);
+            if (node.LeftConversion is not null)
+                left = convert(node.LeftPlaceholder!, node.LeftConversion, left);
+
+            Expr result;
+            if (node.Operator.Kind.IsUserDefined() && !_contracts.IsIntrinsic(node.Operator.Method!))
+            {
+                throw Logic.Unsupported(node, "a compound assignment with a user-defined operator");
+            }
+            else
+            {
+                CheckOperator(node, node.Operator.Kind, left, right, node.Operator.ReturnType, CurrentContext);
+                result = _logic.ApplyBinary(node, node.Operator.Kind, left, right, node.Operator.LeftType, node.Operator.ReturnType);
+            }
+
+            if (node.FinalConversion is not null)
+                result = convert(node.FinalPlaceholder!, node.FinalConversion, result);
+
+            if (isUsed)
+                result = Snapshot(result);
+
+            Write(target, result, node);
+            return result;
+
+            Expr convert(BoundValuePlaceholder placeholder, BoundExpression conversion, Expr value)
+            {
+                var scope = WithValue(placeholder, value);
+                CheckWellFormed(conversion, scope, CurrentContext);
+                return _logic.Translate(conversion, scope);
+            }
+        }
+
+        private Expr EvaluateIncrement(BoundIncrementOperator node, bool isUsed)
+        {
+            if (node.OperatorKind.IsLifted() || node.OperatorKind.IsUserDefined() && !(node.MethodOpt is { } method && _contracts.IsIntrinsic(method)))
+                throw Logic.Unsupported(node, "this operator");
+
+            var target = EvaluateTarget(node.Operand, isStable: true);
+            var value = Read(target, node.Operand);
+            if (value.Sort != Sort.Int)
+                throw Logic.Unsupported(node, "this operator");
+
+            var kind = node.OperatorKind.Operator();
+            var result = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + Expr.Int(1) : value - Expr.Int(1);
+            CheckOverflow(node, result, node.Type, CurrentContext);
+            if (Logic.IsUnchecked(node.Syntax))
+                result = Logic.Wrap(result, node.Type);
+
+            var used = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PostfixDecrement ? value : result;
+            if (isUsed)
+                used = Snapshot(used);
+
+            Write(target, result, node);
+            return used;
+        }
+
+        private Expr EvaluateCoalescingAssignment(BoundNullCoalescingAssignmentOperator node)
+        {
+            var target = EvaluateTarget(node.LeftOperand, isStable: false);
+            var value = Snapshot(Read(target, node.LeftOperand));
+            var type = node.LeftOperand.Type!;
+            if (type.IsNullableType())
+                throw Logic.Unsupported(node, "the operator '??=' on a nullable value");
+
+            return Choose(
+                Expr.Equal(value, _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this assignment")), value.Sort,
+                () =>
+                {
+                    var result = Snapshot(Evaluate(node.RightOperand));
+                    Write(target, result, node.RightOperand);
+                    return result;
+                },
+                () => value);
+        }
+
+        private Expr EvaluateDeconstruction(BoundDeconstructionAssignmentOperator node)
+        {
+            var targets = new List<Target>();
+            foreach (var argument in node.Left.Arguments)
+                targets.Add(argument is BoundTupleExpression ? throw Logic.Unsupported(argument, "a nested deconstruction") : EvaluateTarget(argument, isStable: false));
+
+            var source = node.Right.Operand;
+            ImmutableArray<Expr> values;
+            ImmutableArray<BoundExpression> nodes;
+            if (source is BoundTupleExpression tuple)
+            {
+                nodes = tuple.Arguments;
+                values = EvaluateAll(nodes);
+            }
+            else
+            {
+                var value = Evaluate(source);
+                nodes = [.. targets.Select(_ => source)];
+                values = _logic.Deconstruct(node, value, source.Type!, node.Right.Conversion.DeconstructionInfo.IsDefault);
+            }
+
+            values = values.SelectAsArray(v => Snapshot(v));
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (targets[i].Node is not BoundDiscardExpression && values[i].Sort != _logic.GetSort(targets[i].Type.Type, node.Syntax))
+                    throw Logic.Unsupported(node, "a conversion in a deconstruction");
+
+                Write(targets[i], values[i], nodes[i]);
+            }
+
+            return node.IsUsed ? throw Logic.Unsupported(node, "the value of a deconstruction") : Expr.True;
+        }
+
+        #endregion
+
+        #region Creations
+
+        /// <summary>An object that did not exist.</summary>
+        private Variable Allocate(TypeSymbol type)
+        {
+            var result = CreateTemporary("new", Logic.Ref);
+            Emit(new Havoc(result));
+            Assume(Expr.And(Expr.Not(Expr.Equal(result, Logic.Null)), Expr.Not(Logic.IsAllocated(s_heap, result)), _logic.HasExactType(result, type)));
+            return result;
+        }
+
+        private void EndAllocation(Variable reference)
+        {
+            Assign(s_heap, Expr.Apply("heap.allocate", Logic.Heap, s_heap, reference));
+            Assume(Logic.IsGood(s_heap));
+        }
+
+        private Expr EvaluateCreation(BoundObjectCreationExpression node, MethodSymbol constructor, ImmutableArray<Expr> values)
+        {
+            if (_isPure)
+                Reject(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
+
+            var before = Snapshot(s_heap, "heap");
+            var result = Allocate(node.Type);
+            EndAllocation(result);
+            if (constructor.ContainingType.SpecialType != SpecialType.System_Object)
+            {
+                var (arguments, nodes, targets) = SortArguments(node.Arguments, values, node.ArgsToParamsOpt, node.ArgumentRefKindsOpt, node.Expanded, constructor, node);
+                EmitCall(node, constructor, result, arguments, nodes, targets, before);
+            }
+
+            if (node.InitializerExpressionOpt is { } initializer)
+            {
+                foreach (var item in initializer.Initializers)
+                {
+                    if (item is not BoundAssignmentOperator { Left: BoundObjectInitializerMember { Arguments.IsEmpty: true, MemberSymbol: { } member } left } assignment)
+                        throw Logic.Unsupported(item, "this initializer");
+
+                    var field = member switch { FieldSymbol f => f, PropertySymbol p => Logic.GetStoredField(p)?.AsMember(p.ContainingType), _ => null };
+                    var value = Evaluate(assignment.Right);
+                    Write(
+                        new Target(left)
+                        {
+                            Reference = result,
+                            Field = field,
+                            Setter = field is null ? ((PropertySymbol)member).GetOwnOrInheritedSetMethod() : null,
+                            Type = member.GetTypeOrReturnType(),
+                            Subset = _contracts.GetSubsetType(member),
+                        },
+                        value, assignment.Right);
+                }
+            }
+
+            return result;
+        }
+
+        private Expr EvaluateArrayCreation(BoundArrayCreation node)
+        {
+            if (node is not { Bounds: [var bound], Type: ArrayTypeSymbol { IsSZArray: true } type })
+                throw Logic.Unsupported(node, "a multidimensional array");
+
+            if (node.InitializerOpt is { } initializer)
+                return CreateArray(node, type, EvaluateAll(initializer.Initializers), initializer.Initializers);
+
+            if (_isPure)
+                Reject(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
+
+            var length = Snapshot(Evaluate(bound));
+            Check(Expr.Int(0) <= length, VerificationDiagnostic.OverflowPossible, node, CurrentContext, "an array length");
+            if (Logic.IsNonNullable(type.ElementTypeWithAnnotations))
+                Check(length <= Expr.Int(0), VerificationDiagnostic.NonNullArrayNotInitialized, node, CurrentContext);
+
+            var result = Allocate(type);
+            Assume(Expr.Equal(Logic.ArrayLength(result), length));
+            var index = _logic.CreateBoundVariable("i", Sort.Int);
+            var element = _logic.ReadElement(s_heap, result, index, type, node.Syntax);
+            Assume(Expr.ForAll([index], Expr.Equal(element, _logic.GetDefaultValue(type.ElementType, node.Syntax)), [element]));
+            EndAllocation(result);
+            return result;
+        }
+
+        private Expr CreateArray(BoundExpression node, ArrayTypeSymbol type, ImmutableArray<Expr> values, ImmutableArray<BoundExpression> nodes)
+        {
+            if (_isPure)
+                Reject(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
+
+            for (int i = 0; i < values.Length; i++)
+                CheckValue(nodes[i], values[i], type.ElementTypeWithAnnotations, subset: null, _scope, CurrentContext);
+
+            values = values.SelectAsArray(v => Snapshot(v));
+            var result = Allocate(type);
+            Assume(Expr.Equal(Logic.ArrayLength(result), Expr.Int(values.Length)));
+            EndAllocation(result);
+            for (int i = 0; i < values.Length; i++)
+                Assume(Expr.Equal(_logic.ReadElement(s_heap, result, Expr.Int(i), type, node.Syntax), values[i]));
+
+            return result;
+        }
+
+        #endregion
+
+        private Expr EvaluateSwitch(BoundSwitchExpression node)
+        {
+            var value = Snapshot(Evaluate(node.Expression));
+            var result = CreateTemporary("choice", _logic.GetSort(node.Type!, node.Syntax));
+            var end = CreateBlock("choice");
+            foreach (var arm in node.SwitchArms)
+            {
+                var next = CreateBlock("case");
+                EnterCase(value, node.Expression.Type!, arm.Pattern, arm.WhenClause, next);
+                Assign(result, Evaluate(arm.Value));
+                _block.Successors.Add(end);
+                StartBlock(next);
+            }
+
+            Check(Expr.False, VerificationDiagnostic.MatchNotExhaustive, node, CurrentContext);
+            EndPath();
+            StartBlock(end);
+            return result;
+        }
+
+        /// <summary>Continues in the case when its pattern matches. The execution goes to <paramref name="next"/> otherwise.</summary>
+        private void EnterCase(Expr value, TypeSymbol type, BoundPattern pattern, BoundExpression? when, Block next)
+        {
+            var match = _logic.Match(value, type, pattern, _scope);
+            var origin = _block;
+            MoveTo(CreateBlock("case"));
+            Assume(match);
+            var locals = PatternVariableCollector.Collect(pattern);
+            foreach (var local in locals)
+            {
+                if (_logic.TakePatternVariable(local) is { } part)
+                {
+                    Assign(_logic.GetLocal(local, _scope), part);
+                    AddLocal(local);
+                }
+            }
+
+            var mismatch = CreateBlock("mismatch");
+            origin.Successors.Add(mismatch);
+            if (when is not null)
+            {
+                var condition = Evaluate(when);
+                var rejected = _block;
+                var accepted = CreateBlock("case");
+                rejected.Successors.Add(accepted);
+                var refused = CreateBlock("mismatch");
+                rejected.Successors.Add(refused);
+                StartBlock(refused);
+                Assume(Expr.Not(condition));
+                _block.Successors.Add(next);
+                StartBlock(accepted);
+                Assume(condition);
+            }
+
+            var current = _block;
+            StartBlock(mismatch);
+            Assume(Expr.Not(match));
+            _block.Successors.Add(next);
+            _block = current;
+        }
+    }
+}
