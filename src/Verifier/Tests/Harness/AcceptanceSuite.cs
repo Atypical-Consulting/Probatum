@@ -1,0 +1,142 @@
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Verifier.Acceptance;
+
+/// <summary>
+/// The acceptance cases, compiled as one project with the conditions given in <c>Cases/README.md</c>.
+/// </summary>
+internal sealed class AcceptanceSuite
+{
+    private const string ImplicitUsings = """
+        global using global::System;
+        global using global::System.Collections.Generic;
+        global using global::System.IO;
+        global using global::System.Linq;
+        global using global::System.Net.Http;
+        global using global::System.Threading;
+        global using global::System.Threading.Tasks;
+        """;
+
+    /// <summary>Milestone that must make each case pass (handoff, section 5).</summary>
+    private static readonly ImmutableDictionary<string, string> s_milestones =
+        new (string Milestone, string[] Cases)[]
+        {
+            ("M1", ["00"]),
+            ("M3", ["01", "03", "04", "16"]),
+            ("M4", ["05", "06", "07", "08", "09", "10", "17"]),
+            ("M5", ["02", "11", "12", "13"]),
+            ("M6", ["14", "15", "18", "19"]),
+            ("M7", ["20", "21", "22", "23"]),
+        }
+        .SelectMany(m => m.Cases, (m, c) => (m.Milestone, Case: c))
+        .ToImmutableDictionary(m => m.Case, m => m.Milestone);
+
+    public static string CasesDirectory { get; } = Path.Combine(AppContext.BaseDirectory, "Cases");
+
+    public static ImmutableArray<string> FileNames { get; } =
+        [.. Directory.EnumerateFiles(CasesDirectory, "*.cs").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Cases that are known to fail. A listed case that passes is an error, so that the manifest stays accurate.
+    /// </summary>
+    public static ImmutableSortedSet<string> ExpectedFailures { get; } =
+        File.ReadLines(Path.Combine(AppContext.BaseDirectory, "expected-failures.txt"))
+            .Select(line => line.Split('#')[0].Trim())
+            .Where(line => line.Length > 0)
+            .ToImmutableSortedSet(StringComparer.Ordinal);
+
+    public CSharpCompilation Compilation { get; }
+
+    public AcceptanceSuite(params IEnumerable<KeyValuePair<string, string>> extraFeatures)
+    {
+        var parseOptions = CSharpParseOptions.Default
+            .WithLanguageVersion(LanguageVersion.Preview)
+            .WithFeatures([new("contracts", "true"), new("verifyContracts", "true"), .. extraFeatures]);
+
+        Compilation = CSharpCompilation.Create(
+            "Cases",
+            [
+                .. FileNames.Select(name => SyntaxFactory.ParseSyntaxTree(ReadCase(name), parseOptions, name)),
+                SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs"),
+            ],
+            Basic.Reference.Assemblies.Net110.References.All,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    }
+
+    public static SourceText ReadCase(string fileName)
+        => SourceText.From(File.ReadAllText(Path.Combine(CasesDirectory, fileName)), Encoding.UTF8);
+
+    public static string GetMilestone(string fileName)
+        => s_milestones[fileName[..2]];
+
+    public CaseResult Run(string fileName)
+    {
+        var tree = Compilation.SyntaxTrees.Single(t => t.FilePath == fileName);
+        var expected = ExpectedDiagnostic.ReadMarkers(fileName, tree.GetText());
+
+        var stopwatch = Stopwatch.StartNew();
+        var diagnostics = Compilation.GetSemanticModel(tree).GetDiagnostics();
+        stopwatch.Stop();
+
+        var obtained = diagnostics.Where(IsRelevant).Select(d => (Diagnostic: d, Key: GetKey(d))).ToImmutableArray();
+        return new CaseResult(
+            fileName,
+            Missing: [.. expected.Except(obtained.Select(o => o.Key))],
+            Unexpected: [.. obtained.Where(o => !expected.Contains(o.Key)).Select(o => o.Diagnostic)],
+            ExpectedCount: expected.Length,
+            stopwatch.Elapsed);
+
+        // Every error counts, whoever reports it. The warnings of the standard compiler do not.
+        static bool IsRelevant(Diagnostic diagnostic)
+            => diagnostic.Severity == DiagnosticSeverity.Error
+                || diagnostic.Severity == DiagnosticSeverity.Warning && GetName(diagnostic) is not null;
+    }
+
+    private static ExpectedDiagnostic GetKey(Diagnostic diagnostic)
+    {
+        var position = diagnostic.Location.GetLineSpan();
+        return new(position.Path, position.StartLinePosition.Line + 1, GetName(diagnostic) ?? diagnostic.Id, diagnostic.Severity);
+    }
+
+    /// <summary>
+    /// The catalogue name of a diagnostic, or null for a diagnostic of the standard compiler.
+    /// </summary>
+    private static string? GetName(Diagnostic diagnostic)
+        => diagnostic.Id.StartsWith("FV", StringComparison.Ordinal) ? diagnostic.Descriptor.Title.ToString(null) :
+            diagnostic.Id == "CS9900" ? "ContractSyntaxError" :
+            null;
+}
+
+internal sealed record CaseResult(
+    string FileName,
+    ImmutableArray<ExpectedDiagnostic> Missing,
+    ImmutableArray<Diagnostic> Unexpected,
+    int ExpectedCount,
+    TimeSpan Duration)
+{
+    public bool Passed => Missing.IsEmpty && Unexpected.IsEmpty;
+
+    public string Describe()
+    {
+        var builder = new StringBuilder();
+        builder.AppendLine(FormattableString.Invariant(
+            $"{(Passed ? "PASS" : "FAIL")} {AcceptanceSuite.GetMilestone(FileName)} {FileName} ({ExpectedCount - Missing.Length}/{ExpectedCount} expected diagnostics, {Unexpected.Length} unexpected, {Duration.TotalSeconds:0.0} s)"));
+
+        foreach (var missing in Missing)
+            builder.AppendLine($"    missing    {missing}");
+
+        foreach (var unexpected in Unexpected)
+            builder.AppendLine($"    unexpected {unexpected}");
+
+        return builder.ToString();
+    }
+}

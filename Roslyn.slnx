@@ -641,4 +641,7 @@
     <Project Path="src/Razor/src/Razor/src/Microsoft.VisualStudioCode.RazorExtension/Microsoft.VisualStudioCode.RazorExtension.csproj" />
     <Project Path="src/Razor/src/Razor/src/RazorDeployment/RazorDeployment.csproj" />
   </Folder>
+  <Folder Name="/Verifier/">
+    <Project Path="src/Verifier/Tests/Harness/Verifier.Acceptance.UnitTests.csproj" />
+  </Folder>
 </Solution>
