@@ -82,17 +82,24 @@ internal sealed class AcceptanceSuite
 
     public AcceptanceSuite(string folder, IEnumerable<string> fileNames, IEnumerable<KeyValuePair<string, string>> extraFeatures)
     {
+        Compilation = CreateCompilation("Cases", fileNames.Select(name => (name, Read(Path.Combine(folder, name)))), [], extraFeatures);
+    }
+
+    /// <summary>A project that proves its contracts, with the implicit usings of the SDK.</summary>
+    public static CSharpCompilation CreateCompilation(
+        string assemblyName, IEnumerable<(string Path, SourceText Text)> files, IEnumerable<MetadataReference> references, IEnumerable<KeyValuePair<string, string>> extraFeatures)
+    {
         var parseOptions = CSharpParseOptions.Default
             .WithLanguageVersion(LanguageVersion.Preview)
             .WithFeatures([new("contracts", "true"), new("verifyContracts", "true"), new("contractsSolverPath", SolverPath), .. extraFeatures]);
 
-        Compilation = CSharpCompilation.Create(
-            "Cases",
+        return CSharpCompilation.Create(
+            assemblyName,
             [
-                .. fileNames.Select(name => SyntaxFactory.ParseSyntaxTree(Read(Path.Combine(folder, name)), parseOptions, name)),
+                .. files.Select(f => SyntaxFactory.ParseSyntaxTree(f.Text, parseOptions, f.Path)),
                 SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs"),
             ],
-            [.. Basic.Reference.Assemblies.Net110.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location)],
+            [.. Basic.Reference.Assemblies.Net110.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location), .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
