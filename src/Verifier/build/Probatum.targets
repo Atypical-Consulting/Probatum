@@ -1,0 +1,16 @@
+<!-- Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license. See the LICENSE file in the project root for more information. -->
+<Project>
+  <!-- <VerifyContracts>true</VerifyContracts> enables the contracts of a project and proves them. -->
+  <PropertyGroup Condition="'$(VerifyContracts)' == 'true'">
+    <ProbatumSolverPath Condition="'$(ProbatumSolverPath)' == ''">$(PROBATUM_SOLVER)</ProbatumSolverPath>
+    <ProbatumSolverPath Condition="'$(ProbatumSolverPath)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">$(ProbatumArtifacts)z3/5.5.0/z3.exe</ProbatumSolverPath>
+    <ProbatumSolverPath Condition="'$(ProbatumSolverPath)' == ''">$(ProbatumArtifacts)z3/5.5.0/z3</ProbatumSolverPath>
+    <Features>$(Features);contracts;verifyContracts;contractsSolverPath=$(ProbatumSolverPath)</Features>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(VerifyContracts)' == 'true'">
+    <Reference Include="Probatum.Contracts" HintPath="$(ProbatumArtifacts)bin/Verifier.Prelude/$(ProbatumConfiguration)/net10.0/Probatum.Contracts.dll" />
+    <Using Include="Probatum.Contracts" />
+    <Using Include="Probatum.Contracts.ContractFunctions" Static="true" />
+  </ItemGroup>
+</Project>

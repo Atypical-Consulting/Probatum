@@ -1,0 +1,17 @@
+<!-- Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license. See the LICENSE file in the project root for more information. -->
+<Project>
+  <!--
+    Builds a project with the compiler of this repository. Import this file from its Directory.Build.props, and Probatum.targets from
+    its Directory.Build.targets. The compiler (src/Compilers/CSharp/csc/AnyCpu) and the prelude (src/Verifier/Verifier.Prelude) must
+    be built, and the solver must be installed (src/Verifier/restore-solver.cs): the README gives the commands.
+  -->
+  <PropertyGroup>
+    <ProbatumConfiguration Condition="'$(ProbatumConfiguration)' == ''">Debug</ProbatumConfiguration>
+    <ProbatumArtifacts Condition="'$(ProbatumArtifacts)' == ''">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..', '..', 'artifacts'))</ProbatumArtifacts>
+
+    <CscToolPath>$(ProbatumArtifacts)bin/csc/$(ProbatumConfiguration)/net10.0</CscToolPath>
+    <CscToolExe Condition="$([MSBuild]::IsOSPlatform('Windows'))">csc.exe</CscToolExe>
+    <CscToolExe Condition="!$([MSBuild]::IsOSPlatform('Windows'))">csc</CscToolExe>
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+</Project>

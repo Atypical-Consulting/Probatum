@@ -1,0 +1,4 @@
+<Project>
+  <!-- The samples are ordinary projects: they do not use the settings of the compiler's own build. -->
+  <Import Project="../src/Verifier/build/Probatum.props" />
+</Project>
