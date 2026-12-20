@@ -200,7 +200,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         public static bool IsPunctuationOrKeyword(SyntaxKind kind)
         {
-            return kind >= SyntaxKind.TildeToken && kind <= SyntaxKind.EndOfFileToken;
+            return kind >= SyntaxKind.EqualsEqualsGreaterThanToken && kind <= SyntaxKind.EndOfFileToken;
         }
 
         internal static bool IsLiteral(SyntaxKind kind)
@@ -227,7 +227,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         public static bool IsAnyToken(SyntaxKind kind)
         {
-            if (kind >= SyntaxKind.TildeToken && kind < SyntaxKind.EndOfLineTrivia) return true;
+            if (kind >= SyntaxKind.EqualsEqualsGreaterThanToken && kind < SyntaxKind.EndOfLineTrivia) return true;
             switch (kind)
             {
                 case SyntaxKind.InterpolatedStringToken:
@@ -1305,6 +1305,33 @@ namespace Microsoft.CodeAnalysis.CSharp
                 case SyntaxKind.UnionKeyword:
                 case SyntaxKind.ClosedKeyword:
                 case SyntaxKind.SafeKeyword:
+                case SyntaxKind.RequiresKeyword:
+                case SyntaxKind.EnsuresKeyword:
+                case SyntaxKind.ModifiesKeyword:
+                case SyntaxKind.ReadsKeyword:
+                case SyntaxKind.DecreasesKeyword:
+                case SyntaxKind.ThrowsKeyword:
+                case SyntaxKind.OtherwiseKeyword:
+                case SyntaxKind.InvariantKeyword:
+                case SyntaxKind.PureKeyword:
+                case SyntaxKind.GhostKeyword:
+                case SyntaxKind.LemmaKeyword:
+                case SyntaxKind.OpaqueKeyword:
+                case SyntaxKind.OwnedKeyword:
+                case SyntaxKind.AssertKeyword:
+                case SyntaxKind.AssumeKeyword:
+                case SyntaxKind.RevealKeyword:
+                case SyntaxKind.CalcKeyword:
+                case SyntaxKind.ForAllKeyword:
+                case SyntaxKind.ExistsKeyword:
+                case SyntaxKind.SumKeyword:
+                case SyntaxKind.CountKeyword:
+                case SyntaxKind.MinKeyword:
+                case SyntaxKind.MaxKeyword:
+                case SyntaxKind.OldKeyword:
+                case SyntaxKind.TriggerKeyword:
+                case SyntaxKind.IndexKeyword:
+                case SyntaxKind.ContractsKeyword:
                     return true;
                 default:
                     return false;
@@ -1895,6 +1922,64 @@ namespace Microsoft.CodeAnalysis.CSharp
                     return "closed";
                 case SyntaxKind.SafeKeyword:
                     return "safe";
+                case SyntaxKind.RequiresKeyword:
+                    return "requires";
+                case SyntaxKind.EnsuresKeyword:
+                    return "ensures";
+                case SyntaxKind.ModifiesKeyword:
+                    return "modifies";
+                case SyntaxKind.ReadsKeyword:
+                    return "reads";
+                case SyntaxKind.DecreasesKeyword:
+                    return "decreases";
+                case SyntaxKind.ThrowsKeyword:
+                    return "throws";
+                case SyntaxKind.OtherwiseKeyword:
+                    return "otherwise";
+                case SyntaxKind.InvariantKeyword:
+                    return "invariant";
+                case SyntaxKind.PureKeyword:
+                    return "pure";
+                case SyntaxKind.GhostKeyword:
+                    return "ghost";
+                case SyntaxKind.LemmaKeyword:
+                    return "lemma";
+                case SyntaxKind.OpaqueKeyword:
+                    return "opaque";
+                case SyntaxKind.OwnedKeyword:
+                    return "owned";
+                case SyntaxKind.AssertKeyword:
+                    return "assert";
+                case SyntaxKind.AssumeKeyword:
+                    return "assume";
+                case SyntaxKind.RevealKeyword:
+                    return "reveal";
+                case SyntaxKind.CalcKeyword:
+                    return "calc";
+                case SyntaxKind.ForAllKeyword:
+                    return "forall";
+                case SyntaxKind.ExistsKeyword:
+                    return "exists";
+                case SyntaxKind.SumKeyword:
+                    return "sum";
+                case SyntaxKind.CountKeyword:
+                    return "count";
+                case SyntaxKind.MinKeyword:
+                    return "min";
+                case SyntaxKind.MaxKeyword:
+                    return "max";
+                case SyntaxKind.OldKeyword:
+                    return "old";
+                case SyntaxKind.TriggerKeyword:
+                    return "trigger";
+                case SyntaxKind.IndexKeyword:
+                    return "index";
+                case SyntaxKind.ContractsKeyword:
+                    return "contracts";
+                case SyntaxKind.EqualsEqualsGreaterThanToken:
+                    return "==>";
+                case SyntaxKind.LessThanEqualsEqualsGreaterThanToken:
+                    return "<==>";
                 default:
                     return string.Empty;
             }

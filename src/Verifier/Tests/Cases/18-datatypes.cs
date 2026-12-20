@@ -2,7 +2,7 @@
 // `closed` : aucune sous-classe hors de ce type. Les records positionnels sont
 // immuables, donc acycliques : la récursion structurelle termine.
 
-public closed abstract record Tree
+public closed record Tree
 {
     public sealed record Leaf : Tree;
     public sealed record Node(Tree Left, int Value, Tree Right) : Tree;

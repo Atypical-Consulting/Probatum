@@ -1350,6 +1350,9 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
 
             while (true)
             {
+                if (this.TryParseContractModifier(tokens, parsingStatementNotDeclaration: false))
+                    continue;
+
                 var newMod = GetModifierExcludingScoped(this.CurrentToken);
 
                 Debug.Assert(newMod != DeclarationModifiers.Scoped);
@@ -1500,7 +1503,8 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
 
         private bool ShouldContextualKeywordBeTreatedAsModifier(bool parsingStatementNotDeclaration)
         {
-            Debug.Assert(this.CurrentToken.Kind == SyntaxKind.IdentifierToken && GetModifierExcludingScoped(this.CurrentToken) != DeclarationModifiers.None);
+            Debug.Assert(this.CurrentToken.Kind == SyntaxKind.IdentifierToken &&
+                (GetModifierExcludingScoped(this.CurrentToken) != DeclarationModifiers.None || IsContractModifier(GetContractKeywordKind(this.CurrentToken))));
 
             // Adapted from CParser::IsAsyncMethod.
 
@@ -2276,7 +2280,8 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
                     if (this.CurrentToken.Kind == SyntaxKind.OpenBraceToken
                         || ((_termState & TerminatorState.IsEndOfTypeSignature) != 0 && this.CurrentToken.Kind == SyntaxKind.SemicolonToken)
                         || this.CurrentToken.Kind == SyntaxKind.EqualsGreaterThanToken
-                        || this.CurrentToken.ContextualKind == SyntaxKind.WhereKeyword)
+                        || this.CurrentToken.ContextualKind == SyntaxKind.WhereKeyword
+                        || IsContractClauseKeyword(GetContractKeywordKind(this.CurrentToken)))
                     {
                         break;
                     }
@@ -2672,6 +2677,11 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
                 this.ParseModifiers(modifiers, forTopLevelStatements: true, out isPossibleTypeDeclaration);
                 bool haveModifiers = (modifiers.Count > 0);
                 MemberDeclarationSyntax result;
+
+                if (this.TryParseContractMember(attributes, modifiers, parentKind) is { } contractMember)
+                {
+                    return contractMember;
+                }
 
                 // Check for constructor form
                 if (this.CurrentToken.Kind == SyntaxKind.IdentifierToken && this.PeekToken(1).Kind == SyntaxKind.OpenParenToken)
@@ -3208,6 +3218,10 @@ parse_member_name:;
             if (kind is SyntaxKind.OpenBraceToken or SyntaxKind.EqualsGreaterThanToken)
                 return true;
 
+            // The contract of a property comes before its body.
+            if (IsContractClauseKeyword(GetContractKeywordKind(this.PeekToken(index))))
+                return true;
+
             // For error recovery, also consider `; {` and `; =>` as starting a property body.
             if (kind is SyntaxKind.SemicolonToken)
             {
@@ -3257,6 +3271,11 @@ parse_member_name:;
 
                 bool isPossibleTypeDeclaration;
                 this.ParseModifiers(modifiers, forTopLevelStatements: false, out isPossibleTypeDeclaration);
+
+                if (this.TryParseContractMember(attributes, modifiers, parentKind) is { } contractMember)
+                {
+                    return contractMember;
+                }
 
                 if (IsExtensionContainerStart())
                 {
@@ -3516,10 +3535,11 @@ parse_member_name:;
             {
                 var paramList = this.ParseParenthesizedParameterList(forExtensionOrUnion: false);
                 var initializer = this.TryParseConstructorInitializer();
+                var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
 
                 this.ParseBlockAndExpressionBodiesWithSemicolon(out var body, out var expressionBody, out var semicolon);
 
-                return _syntaxFactory.ConstructorDeclaration(attributes, modifiers.ToList(), name, paramList, initializer, body, expressionBody, semicolon);
+                return _syntaxFactory.ConstructorDeclaration(attributes, modifiers.ToList(), name, paramList, initializer, contractClauses, body, expressionBody, semicolon);
             }
             finally
             {
@@ -3711,6 +3731,8 @@ parse_member_name:;
                 // our context again (perhaps an open brace).
             }
 
+            var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
+
             _termState = saveTerm;
 
             // Method declarations cannot be nested or placed inside async lambdas, and so cannot occur in an
@@ -3730,6 +3752,7 @@ parse_member_name:;
                 typeParameterList,
                 paramList,
                 _pool.ToListAndFree(constraints),
+                contractClauses,
                 blockBody,
                 expressionBody,
                 semicolon);
@@ -4210,6 +4233,7 @@ parse_member_name:;
             }
 
             var parameterList = this.ParseBracketedParameterList();
+            var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
 
             AccessorListSyntax accessorList = null;
             ArrowExpressionClauseSyntax expressionBody = null;
@@ -4247,6 +4271,7 @@ parse_member_name:;
                 explicitInterfaceOpt,
                 thisKeyword,
                 parameterList,
+                contractClauses,
                 accessorList,
                 expressionBody,
                 semicolon);
@@ -4275,6 +4300,8 @@ parse_member_name:;
 
             // We know we are parsing a property because we have seen either an open brace or an arrow token
             Debug.Assert(IsStartOfPropertyBody(index: 0));
+
+            var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
 
             var accessorList = this.CurrentToken.Kind == SyntaxKind.OpenBraceToken
                 ? this.ParseAccessorList(AccessorDeclaringKind.Property)
@@ -4313,6 +4340,7 @@ parse_member_name:;
                 type,
                 explicitInterfaceOpt,
                 identifier,
+                contractClauses,
                 accessorList,
                 expressionBody,
                 initializer,
@@ -4675,6 +4703,8 @@ parse_member_name:;
                 accessorName = ConvertToKeyword(accessorName);
             }
 
+            var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
+
             BlockSyntax blockBody = null;
             ArrowExpressionClauseSyntax expressionBody = null;
             SyntaxToken semicolon = null;
@@ -4726,6 +4756,7 @@ parse_member_name:;
                 accAttrs,
                 _pool.ToTokenListAndFree(accMods),
                 accessorName,
+                contractClauses,
                 blockBody,
                 expressionBody,
                 semicolon);
@@ -5026,6 +5057,12 @@ parse_member_name:;
                 if (IsParameterModifierExcludingScoped(this.CurrentToken))
                 {
                     modifiers.Add(this.EatToken());
+                    continue;
+                }
+
+                if (!isFunctionPointerParameter && !isLambdaParameter && this.IsPureParameterModifier())
+                {
+                    modifiers.Add(this.EatContractKeyword(SyntaxKind.PureKeyword));
                     continue;
                 }
 
@@ -5762,6 +5799,8 @@ parse_member_name:;
 
                 if (ContainsErrorDiagnostic(name))
                     return false;
+
+                _membershipDisabledStart = this.CurrentTokenPosition;
 
                 if (!CanStartExpression())
                     return false;
@@ -8431,6 +8470,11 @@ done:
 
         private StatementSyntax TryParseStatementStartingWithIdentifier(SyntaxList<AttributeListSyntax> attributes, bool isGlobal)
         {
+            if (this.TryParseContractStatement(attributes) is { } contractStatement)
+            {
+                return contractStatement;
+            }
+
             if (this.CurrentToken.ContextualKind == SyntaxKind.AwaitKeyword &&
                 this.PeekToken(1).Kind == SyntaxKind.ForEachKeyword)
             {
@@ -9624,6 +9668,7 @@ done:
                 secondSemicolonToken,
                 incrementors,
                 eatUnexpectedTokensAndCloseParenToken(),
+                ParseContractClauses(ContractClauseContext.Loop),
                 ParseEmbeddedStatement());
 
             _termState = saveTerm;
@@ -9758,7 +9803,10 @@ done:
 
             var openParen = this.EatToken(SyntaxKind.OpenParenToken);
 
+            var wasInForEachVariable = _isInForEachVariable;
+            _isInForEachVariable = true;
             var variable = ParseExpressionOrDeclaration(ParseTypeMode.Normal, permitTupleDesignation: true);
+            _isInForEachVariable = wasInForEachVariable;
             var @in = this.EatToken(SyntaxKind.InKeyword, ErrorCode.ERR_InExpected);
             if (!IsValidForeachVariable(variable))
             {
@@ -9767,6 +9815,7 @@ done:
 
             var expression = this.ParseExpressionCore();
             var closeParen = this.EatToken(SyntaxKind.CloseParenToken);
+            var contractClauses = this.ParseContractClauses(ContractClauseContext.ForEachLoop);
             var statement = this.ParseEmbeddedStatement();
 
             if (variable is DeclarationExpressionSyntax decl)
@@ -9790,8 +9839,14 @@ done:
                             throw ExceptionUtilities.UnexpectedValue(decl.designation.Kind);
                     }
 
-                    return _syntaxFactory.ForEachStatement(attributes, awaitTokenOpt, @foreach, openParen, decl.Type, identifier, @in, expression, closeParen, statement);
+                    return _syntaxFactory.ForEachStatement(attributes, awaitTokenOpt, @foreach, openParen, decl.Type, identifier, @in, expression, closeParen, contractClauses, statement);
                 }
+            }
+
+            // Iterating with a deconstruction has no contract syntax: keep the text, and say so.
+            foreach (var clause in contractClauses)
+            {
+                closeParen = AddTrailingSkippedSyntax(closeParen, this.AddErrorToFirstToken(clause, ErrorCode.ERR_ContractSyntaxError, "a 'foreach' with a deconstruction cannot have contract clauses"));
             }
 
             return _syntaxFactory.ForEachVariableStatement(attributes, awaitTokenOpt, @foreach, openParen, variable, @in, expression, closeParen, statement);
@@ -9829,7 +9884,7 @@ done:
         //
         private ExpressionSyntax ParseExpressionOrDeclaration(ParseTypeMode mode, bool permitTupleDesignation)
         {
-            return IsPossibleDeclarationExpression(mode, permitTupleDesignation, out var isScoped)
+            return !this.IsStartOfQuantifier() && IsPossibleDeclarationExpression(mode, permitTupleDesignation, out var isScoped)
                 ? this.ParseDeclarationExpression(mode, isScoped)
                 : this.ParseSubExpression(Precedence.Expression);
         }
@@ -10465,6 +10520,7 @@ done:
                 this.EatToken(SyntaxKind.OpenParenToken),
                 this.ParseExpressionForParenthesizedConstruct(),
                 this.EatToken(SyntaxKind.CloseParenToken),
+                this.ParseContractClauses(ContractClauseContext.Loop),
                 this.ParseEmbeddedStatement());
         }
 
@@ -10804,6 +10860,10 @@ done:
 
         private void ParseLocalDeclarationStatementModifiers(SyntaxListBuilder list, bool isUsingDeclaration)
         {
+            while (this.TryParseContractModifier(list, parsingStatementNotDeclaration: true))
+            {
+            }
+
             SyntaxKind k;
             while (IsDeclarationModifier(k = this.CurrentToken.ContextualKind) || IsAdditionalLocalFunctionModifier(k))
             {
@@ -11041,6 +11101,7 @@ done:
 
         private ExpressionStatementSyntax ParseExpressionStatement(SyntaxList<AttributeListSyntax> attributes)
         {
+            _membershipDisabledStart = this.CurrentTokenPosition;
             return ParseExpressionStatement(attributes, this.ParseExpressionCore());
         }
 
@@ -11193,6 +11254,7 @@ done:
                 case SyntaxKind.UnsignedRightShiftAssignmentExpression:
                 case SyntaxKind.CoalesceAssignmentExpression:
                 case SyntaxKind.CoalesceExpression:
+                case SyntaxKind.ImplicationExpression:
                     return true;
                 default:
                     return false;
@@ -11204,6 +11266,8 @@ done:
             Expression = 0, // Loosest possible precedence, used to accept all expressions
             Assignment = Expression,
             Lambda = Assignment, // "The => operator has the same precedence as assignment (=) and is right-associative."
+            Implication, // ==> (contracts), right-associative
+            Equivalence, // <==> (contracts)
             Conditional,
             Coalescing,
             ConditionalOr,
@@ -11249,6 +11313,18 @@ done:
                 case SyntaxKind.UnsignedRightShiftAssignmentExpression:
                 case SyntaxKind.CoalesceAssignmentExpression:
                     return Precedence.Assignment;
+                case SyntaxKind.ForAllExpression:
+                case SyntaxKind.ExistsExpression:
+                case SyntaxKind.SumExpression:
+                case SyntaxKind.CountExpression:
+                case SyntaxKind.MinExpression:
+                case SyntaxKind.MaxExpression:
+                    // Like a lambda, the body extends as far as possible.
+                    return Precedence.Lambda;
+                case SyntaxKind.ImplicationExpression:
+                    return Precedence.Implication;
+                case SyntaxKind.EquivalenceExpression:
+                    return Precedence.Equivalence;
                 case SyntaxKind.CoalesceExpression:
                 case SyntaxKind.ThrowExpression:
                     return Precedence.Coalescing;
@@ -11264,6 +11340,7 @@ done:
                     return Precedence.LogicalAnd;
                 case SyntaxKind.EqualsExpression:
                 case SyntaxKind.NotEqualsExpression:
+                case SyntaxKind.MembershipExpression:
                     return Precedence.Equality;
                 case SyntaxKind.LessThanExpression:
                 case SyntaxKind.LessThanOrEqualExpression:
@@ -11338,6 +11415,7 @@ done:
                 case SyntaxKind.NullLiteralExpression:
                 case SyntaxKind.NumericLiteralExpression:
                 case SyntaxKind.ObjectCreationExpression:
+                case SyntaxKind.OldExpression:
                 case SyntaxKind.ParenthesizedExpression:
                 case SyntaxKind.PointerMemberAccessExpression:
                 case SyntaxKind.PostDecrementExpression:
@@ -11567,6 +11645,9 @@ done:
 
                 var (operatorTokenKind, operatorExpressionKind) = GetExpressionOperatorTokenKindAndExpressionKind();
 
+                if (operatorExpressionKind == SyntaxKind.MembershipExpression && !CanBeLeftOperandOfMembership(leftOperand))
+                    return null;
+
                 if (operatorTokenKind == SyntaxKind.None)
                     return null;
 
@@ -11632,13 +11713,13 @@ done:
                 if (IsExpectedAssignmentOperator(operatorToken.Kind))
                     return ParseAssignmentExpression(operatorExpressionKind, leftOperand, operatorToken);
 
-                if (IsExpectedBinaryOperator(operatorToken.Kind))
+                if (IsExpectedBinaryOperator(operatorToken.Kind) || GetContractBinaryExpression(operatorToken.Kind) != SyntaxKind.None)
                     return _syntaxFactory.BinaryExpression(operatorExpressionKind, leftOperand, operatorToken, this.ParseSubExpression(newPrecedence));
 
                 throw ExceptionUtilities.Unreachable();
             }
 
-            ConditionalExpressionSyntax consumeConditionalExpression(ExpressionSyntax leftOperand)
+            ExpressionSyntax consumeConditionalExpression(ExpressionSyntax leftOperand)
             {
                 // Complex ambiguity with `?` and collection-expressions.  Specifically: b?[c]:d
                 //
@@ -11698,7 +11779,7 @@ done:
                 }
                 else
                 {
-                    return _syntaxFactory.ConditionalExpression(
+                    return MoveImplicationOutOfConditional(
                         leftOperand,
                         questionToken,
                         whenTrue,
@@ -11783,6 +11864,9 @@ done:
 
             if (IsExpectedAssignmentOperator(token1Kind))
                 return (token1Kind, SyntaxFacts.GetAssignmentExpression(token1Kind));
+
+            if (GetContractBinaryExpression(token1Kind) is not SyntaxKind.None and var contractExpression)
+                return (token1Kind, contractExpression);
 
             if (token1Kind == SyntaxKind.SwitchKeyword && this.PeekToken(1).Kind == SyntaxKind.OpenBraceToken)
                 return (token1Kind, SyntaxKind.SwitchExpression);
@@ -11999,7 +12083,15 @@ done:
                         {
                             if (this.IsTrueIdentifier())
                             {
-                                if (this.IsPossibleAnonymousMethodExpression())
+                                if (this.IsStartOfQuantifier())
+                                {
+                                    return this.ParseQuantifierExpression();
+                                }
+                                else if (this.IsStartOfOldExpression())
+                                {
+                                    return this.ParseOldExpression();
+                                }
+                                else if (this.IsPossibleAnonymousMethodExpression())
                                 {
                                     return this.ParseAnonymousMethodExpression();
                                 }
@@ -12145,6 +12237,9 @@ done:
                         case SyntaxKind.OpenParenToken:
                             expr = _syntaxFactory.InvocationExpression(expr, this.ParseParenthesizedArgumentList());
                             continue;
+
+                        case SyntaxKind.OpenBracketToken when this.IsStartOfTrigger():
+                            return expr;
 
                         case SyntaxKind.OpenBracketToken:
                             expr = _syntaxFactory.ElementAccessExpression(expr, this.ParseBracketedArgumentList());
@@ -13067,10 +13162,10 @@ done:
 
             // x => 
             //
-            // Def a lambda.
+            // Def a lambda, except in a contract, where a lambda needs parentheses.
             if (token1.Kind == SyntaxKind.EqualsGreaterThanToken)
             {
-                return true;
+                return !_isInContractExpression;
             }
 
             using var _ = this.GetDisposableResetPoint(resetOnDispose: true);

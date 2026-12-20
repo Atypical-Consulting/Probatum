@@ -1189,6 +1189,6 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
             return false;
         }
 
-        private int CurrentTokenPosition => _firstToken + _tokenOffset;
+        private protected int CurrentTokenPosition => _firstToken + _tokenOffset;
     }
 }

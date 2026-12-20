@@ -8405,6 +8405,12 @@ To remove the warning, you can use /reference instead (set the Embed Interop Typ
   <data name="IDS_FeatureTypeParameterInferenceFromConstraints" xml:space="preserve">
     <value>type parameter inference from constraints</value>
   </data>
+  <data name="IDS_FeatureContracts" xml:space="preserve">
+    <value>contracts</value>
+  </data>
+  <data name="ERR_ContractSyntaxError" xml:space="preserve">
+    <value>Malformed contract: {0}.</value>
+  </data>
   <data name="IDS_FeatureUnionCaseAttributes" xml:space="preserve">
     <value>attributes on union case types</value>
   </data>

@@ -646,10 +646,10 @@ public static Nat PredOk(Nat n)
 
 Tests : `18-datatypes.cs`.
 
-Les datatypes algébriques de Dafny s’expriment avec des records C# et un nouveau modificateur `closed` : aucune sous-classe ne peut être déclarée en dehors du type lui-même (`ClosedTypeExtended`).
+Les datatypes algébriques de Dafny s’expriment avec des records C# et le modificateur `closed` de C# 15. Un type `closed` est implicitement abstrait : `abstract` ne s’écrit pas. C# 15 réserve les sous-classes à l’assembly du type ; un projet avec contrats est plus strict : aucune sous-classe ne peut être déclarée en dehors du type lui-même (`ClosedTypeExtended`).
 
 ```csharp
-public closed abstract record Tree
+public closed record Tree
 {
     public sealed record Leaf : Tree;
     public sealed record Node(Tree Left, int Value, Tree Right) : Tree;

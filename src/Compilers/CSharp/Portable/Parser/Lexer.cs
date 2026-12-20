@@ -508,6 +508,7 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
                 case '=':
                     TextWindow.AdvanceChar();
                     info.Kind =
+                        TryAdvanceContractOperator("=>") ? SyntaxKind.EqualsEqualsGreaterThanToken :
                         TextWindow.TryAdvance('=') ? SyntaxKind.EqualsEqualsToken :
                         TextWindow.TryAdvance('>') ? SyntaxKind.EqualsGreaterThanToken : SyntaxKind.EqualsToken;
                     break;
@@ -596,6 +597,7 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
                 case '<':
                     TextWindow.AdvanceChar();
                     info.Kind =
+                        TryAdvanceContractOperator("==>") ? SyntaxKind.LessThanEqualsEqualsGreaterThanToken :
                         TextWindow.TryAdvance('=') ? SyntaxKind.LessThanEqualsToken :
                         TextWindow.TryAdvance('<')
                             ? TextWindow.TryAdvance('=') ? SyntaxKind.LessThanLessThanEqualsToken : SyntaxKind.LessThanLessThanToken

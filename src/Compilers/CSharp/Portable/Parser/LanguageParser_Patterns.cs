@@ -406,6 +406,9 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
 
         private bool IsValidPatternDesignation(bool inSwitchArmPattern)
         {
+            if (IsContractExpressionTerminator())
+                return false;
+
             if (CurrentToken.Kind == SyntaxKind.IdentifierToken)
             {
                 switch (CurrentToken.ContextualKind)

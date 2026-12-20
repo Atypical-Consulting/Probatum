@@ -14,6 +14,67 @@ namespace Microsoft.CodeAnalysis.CSharp
         None = 0,
         List = GreenNode.ListKind,
 
+        // Contracts. These values are below those of the other tokens, because the ranges of the punctuation and of the
+        // keywords are exposed by SyntaxFacts as the kinds that exist without contracts.
+        /// <summary>Represents <c>==&gt;</c> token.</summary>
+        EqualsEqualsGreaterThanToken = 8160,
+        /// <summary>Represents <c>&lt;==&gt;</c> token.</summary>
+        LessThanEqualsEqualsGreaterThanToken = 8161,
+        /// <summary>Represents <see langword="requires"/>.</summary>
+        RequiresKeyword = 8162,
+        /// <summary>Represents <see langword="ensures"/>.</summary>
+        EnsuresKeyword = 8163,
+        /// <summary>Represents <see langword="modifies"/>.</summary>
+        ModifiesKeyword = 8164,
+        /// <summary>Represents <see langword="reads"/>.</summary>
+        ReadsKeyword = 8165,
+        /// <summary>Represents <see langword="decreases"/>.</summary>
+        DecreasesKeyword = 8166,
+        /// <summary>Represents <see langword="throws"/>.</summary>
+        ThrowsKeyword = 8167,
+        /// <summary>Represents <see langword="otherwise"/>.</summary>
+        OtherwiseKeyword = 8168,
+        /// <summary>Represents <see langword="invariant"/>.</summary>
+        InvariantKeyword = 8169,
+        /// <summary>Represents <see langword="pure"/>.</summary>
+        PureKeyword = 8170,
+        /// <summary>Represents <see langword="ghost"/>.</summary>
+        GhostKeyword = 8171,
+        /// <summary>Represents <see langword="lemma"/>.</summary>
+        LemmaKeyword = 8172,
+        /// <summary>Represents <see langword="opaque"/>.</summary>
+        OpaqueKeyword = 8173,
+        /// <summary>Represents <see langword="owned"/>.</summary>
+        OwnedKeyword = 8174,
+        /// <summary>Represents <see langword="assert"/>.</summary>
+        AssertKeyword = 8175,
+        /// <summary>Represents <see langword="assume"/>.</summary>
+        AssumeKeyword = 8176,
+        /// <summary>Represents <see langword="reveal"/>.</summary>
+        RevealKeyword = 8177,
+        /// <summary>Represents <see langword="calc"/>.</summary>
+        CalcKeyword = 8178,
+        /// <summary>Represents <see langword="forall"/>.</summary>
+        ForAllKeyword = 8179,
+        /// <summary>Represents <see langword="exists"/>.</summary>
+        ExistsKeyword = 8180,
+        /// <summary>Represents <see langword="sum"/>.</summary>
+        SumKeyword = 8181,
+        /// <summary>Represents <see langword="count"/>.</summary>
+        CountKeyword = 8182,
+        /// <summary>Represents <see langword="min"/>.</summary>
+        MinKeyword = 8183,
+        /// <summary>Represents <see langword="max"/>.</summary>
+        MaxKeyword = 8184,
+        /// <summary>Represents <see langword="old"/>.</summary>
+        OldKeyword = 8185,
+        /// <summary>Represents <see langword="trigger"/>.</summary>
+        TriggerKeyword = 8186,
+        /// <summary>Represents <see langword="index"/>.</summary>
+        IndexKeyword = 8187,
+        /// <summary>Represents <see langword="contracts"/>.</summary>
+        ContractsKeyword = 8188,
+
         // punctuation
         /// <summary>Represents <c>~</c> token.</summary>
         TildeToken = 8193,
@@ -161,6 +222,9 @@ namespace Microsoft.CodeAnalysis.CSharp
         GreaterThanGreaterThanGreaterThanToken = 8286,
         /// <summary>Represents <c>&gt;&gt;&gt;=</c> token.</summary>
         GreaterThanGreaterThanGreaterThanEqualsToken = 8287,
+        // Contract tokens and keywords. The lexer and the parser produce them only when contracts are enabled; they are
+        // deliberately absent from SyntaxFacts.GetContextualKeywordKind(string), so that identifiers such as 'count' or
+        // 'result' keep their classification in code that does not use contracts.
 
         // When adding punctuation, the following functions must be adapted:
         // <see cref="SyntaxFacts.IsPunctuation"/>
@@ -948,5 +1012,37 @@ namespace Microsoft.CodeAnalysis.CSharp
         WithElement = 9081,
 
         UnionDeclaration = 9082,
+
+        // Contract nodes, kept in their own range to avoid collisions with new upstream kinds.
+        RequiresClause = 9200,
+        OtherwiseClause = 9201,
+        EnsuresClause = 9202,
+        ModifiesClause = 9203,
+        ReadsClause = 9204,
+        DecreasesClause = 9205,
+        ThrowsClause = 9206,
+        InvariantClause = 9207,
+        GhostIndexClause = 9208,
+        ForAllExpression = 9209,
+        ExistsExpression = 9210,
+        SumExpression = 9211,
+        CountExpression = 9212,
+        MinExpression = 9213,
+        MaxExpression = 9214,
+        QuantifierVariable = 9215,
+        TriggerClause = 9216,
+        OldExpression = 9217,
+        ImplicationExpression = 9218,
+        EquivalenceExpression = 9219,
+        MembershipExpression = 9220,
+        AssertStatement = 9221,
+        AssumeStatement = 9222,
+        RevealStatement = 9223,
+        CalcStatement = 9224,
+        CalcStep = 9225,
+        ForAllStatement = 9226,
+        InvariantDeclaration = 9227,
+        ContractsForDeclaration = 9228,
+        SubsetTypeDeclaration = 9229,
     }
 }

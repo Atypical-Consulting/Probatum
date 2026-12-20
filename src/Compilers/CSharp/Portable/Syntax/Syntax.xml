@@ -711,6 +711,9 @@
     <Kind Name="IsExpression"/>
     <Kind Name="AsExpression"/>
     <Kind Name="CoalesceExpression"/>
+    <Kind Name="ImplicationExpression"/>
+    <Kind Name="EquivalenceExpression"/>
+    <Kind Name="MembershipExpression"/>
     <Field Name="Left" Type="ExpressionSyntax">
       <PropertyComment>
         <summary>ExpressionSyntax node representing the expression on the left of the binary operator.</summary>
@@ -739,6 +742,9 @@
       <Kind Name="IsKeyword"/>
       <Kind Name="AsKeyword"/>
       <Kind Name="QuestionQuestionToken"/>
+      <Kind Name="EqualsEqualsGreaterThanToken"/>
+      <Kind Name="LessThanEqualsEqualsGreaterThanToken"/>
+      <Kind Name="InKeyword"/>
       <PropertyComment>
         <summary>SyntaxToken representing the operator of the binary expression.</summary>
       </PropertyComment>
@@ -2567,6 +2573,11 @@
     <Field Name="CloseParenToken" Type="SyntaxToken">
       <Kind Name="CloseParenToken"/>
     </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
+    </Field>
     <Field Name="Statement" Type="StatementSyntax"/>
   </Node>
   <Node Name="DoStatementSyntax" Base="StatementSyntax">
@@ -2614,6 +2625,11 @@
     <Field Name="Incrementors" Type="SeparatedSyntaxList&lt;ExpressionSyntax&gt;"/>
     <Field Name="CloseParenToken" Type="SyntaxToken">
       <Kind Name="CloseParenToken"/>
+    </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
     </Field>
     <Field Name="Statement" Type="StatementSyntax"/>
   </Node>
@@ -2665,6 +2681,11 @@
     <Field Name="Expression" Type="ExpressionSyntax" Override="true"/>
     <Field Name="CloseParenToken" Type="SyntaxToken" Override="true">
       <Kind Name="CloseParenToken"/>
+    </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
     </Field>
     <Field Name="Statement" Type="StatementSyntax" Override="true"/>
   </Node>
@@ -3975,6 +3996,11 @@
         <summary>Gets the constraint clause list.</summary>
       </PropertyComment>
     </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
+    </Field>
     <Choice>
       <Field Name="Body" Type="BlockSyntax" Override="true"/>
       <Sequence>
@@ -4130,6 +4156,11 @@
     </Field>
     <Field Name="ParameterList" Type="ParameterListSyntax" Override="true"/>
     <Field Name="Initializer" Type="ConstructorInitializerSyntax" Optional="true"/>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
+    </Field>
     <Choice>
       <Field Name="Body" Type="BlockSyntax" Override="true"/>
       <Sequence>
@@ -4225,6 +4256,11 @@
       </PropertyComment>
       <Kind Name="IdentifierToken"/>
     </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
+    </Field>
     <Choice>
       <Field Name="AccessorList" Type="AccessorListSyntax" Override="true" />
       <Sequence>
@@ -4284,6 +4320,11 @@
         <summary>Gets the parameter list.</summary>
       </PropertyComment>
     </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+      </PropertyComment>
+    </Field>
     <Choice>
       <Field Name="AccessorList" Type="AccessorListSyntax" Override="true"/>
       <Sequence>
@@ -4330,6 +4371,11 @@
       <Kind Name="IdentifierToken"/>
       <PropertyComment>
         <summary>Gets the keyword token, or identifier if an erroneous accessor declaration.</summary>
+      </PropertyComment>
+    </Field>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;">
+      <PropertyComment>
+        <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
       </PropertyComment>
     </Field>
     <Choice>
@@ -5263,5 +5309,342 @@
       <Kind Name="EndOfDirectiveToken"/>
     </Field>
     <Field Name="IsActive" Type="bool" Override="true"/>
+  </Node>
+  <AbstractNode Name="ContractClauseSyntax" Base="CSharpSyntaxNode">
+    <TypeComment>
+      <summary>Base class of the specification clauses placed between a signature or a loop header and its body.</summary>
+    </TypeComment>
+  </AbstractNode>
+  <Node Name="RequiresClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Precondition: <c>requires P otherwise E</c>.</summary>
+    </TypeComment>
+    <Kind Name="RequiresClause"/>
+    <Field Name="RequiresKeyword" Type="SyntaxToken">
+      <Kind Name="RequiresKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+    <Field Name="Otherwise" Type="OtherwiseClauseSyntax" Optional="true"/>
+  </Node>
+  <Node Name="OtherwiseClauseSyntax" Base="CSharpSyntaxNode">
+    <TypeComment>
+      <summary>Exception thrown at run time when the precondition does not hold.</summary>
+    </TypeComment>
+    <Kind Name="OtherwiseClause"/>
+    <Field Name="OtherwiseKeyword" Type="SyntaxToken">
+      <Kind Name="OtherwiseKeyword"/>
+    </Field>
+    <Field Name="Type" Type="TypeSyntax"/>
+  </Node>
+  <Node Name="EnsuresClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Postcondition: <c>ensures P</c>.</summary>
+    </TypeComment>
+    <Kind Name="EnsuresClause"/>
+    <Field Name="EnsuresKeyword" Type="SyntaxToken">
+      <Kind Name="EnsuresKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+  </Node>
+  <Node Name="FrameClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Frame: <c>modifies S</c> or <c>reads S</c>.</summary>
+    </TypeComment>
+    <Kind Name="ModifiesClause"/>
+    <Kind Name="ReadsClause"/>
+    <Field Name="Keyword" Type="SyntaxToken">
+      <Kind Name="ModifiesKeyword"/>
+      <Kind Name="ReadsKeyword"/>
+    </Field>
+    <Field Name="Expressions" Type="SeparatedSyntaxList&lt;ExpressionSyntax&gt;" MinCount="1"/>
+  </Node>
+  <Node Name="DecreasesClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Termination measure: <c>decreases m, n</c> or <c>decreases *</c>.</summary>
+    </TypeComment>
+    <Kind Name="DecreasesClause"/>
+    <Field Name="DecreasesKeyword" Type="SyntaxToken">
+      <Kind Name="DecreasesKeyword"/>
+    </Field>
+    <Field Name="AsteriskToken" Type="SyntaxToken" Optional="true">
+      <Kind Name="AsteriskToken"/>
+    </Field>
+    <Field Name="Expressions" Type="SeparatedSyntaxList&lt;ExpressionSyntax&gt;"/>
+  </Node>
+  <Node Name="ThrowsClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Declared exception: <c>throws E ensures Q</c>.</summary>
+    </TypeComment>
+    <Kind Name="ThrowsClause"/>
+    <Field Name="ThrowsKeyword" Type="SyntaxToken">
+      <Kind Name="ThrowsKeyword"/>
+    </Field>
+    <Field Name="Type" Type="TypeSyntax"/>
+    <Field Name="Ensures" Type="EnsuresClauseSyntax" Optional="true"/>
+  </Node>
+  <Node Name="InvariantClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Loop invariant: <c>invariant P</c>.</summary>
+    </TypeComment>
+    <Kind Name="InvariantClause"/>
+    <Field Name="InvariantKeyword" Type="SyntaxToken">
+      <Kind Name="InvariantKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+  </Node>
+  <Node Name="GhostIndexClauseSyntax" Base="ContractClauseSyntax">
+    <TypeComment>
+      <summary>Number of completed <c>foreach</c> iterations: <c>ghost index i</c>.</summary>
+    </TypeComment>
+    <Kind Name="GhostIndexClause"/>
+    <Field Name="GhostKeyword" Type="SyntaxToken">
+      <Kind Name="GhostKeyword"/>
+    </Field>
+    <Field Name="IndexKeyword" Type="SyntaxToken">
+      <Kind Name="IndexKeyword"/>
+    </Field>
+    <Field Name="Identifier" Type="SyntaxToken">
+      <Kind Name="IdentifierToken"/>
+    </Field>
+  </Node>
+  <Node Name="QuantifierExpressionSyntax" Base="ExpressionSyntax">
+    <TypeComment>
+      <summary>Quantifier or comprehension: <c>forall k in 0..n =&gt; P</c>, <c>sum k in 0..n =&gt; e</c>.</summary>
+    </TypeComment>
+    <Kind Name="ForAllExpression"/>
+    <Kind Name="ExistsExpression"/>
+    <Kind Name="SumExpression"/>
+    <Kind Name="CountExpression"/>
+    <Kind Name="MinExpression"/>
+    <Kind Name="MaxExpression"/>
+    <Field Name="Keyword" Type="SyntaxToken">
+      <Kind Name="ForAllKeyword"/>
+      <Kind Name="ExistsKeyword"/>
+      <Kind Name="SumKeyword"/>
+      <Kind Name="CountKeyword"/>
+      <Kind Name="MinKeyword"/>
+      <Kind Name="MaxKeyword"/>
+    </Field>
+    <Field Name="Variables" Type="SeparatedSyntaxList&lt;QuantifierVariableSyntax&gt;" MinCount="1"/>
+    <Field Name="Triggers" Type="SyntaxList&lt;TriggerClauseSyntax&gt;"/>
+    <Field Name="ArrowToken" Type="SyntaxToken">
+      <Kind Name="EqualsGreaterThanToken"/>
+    </Field>
+    <Field Name="Body" Type="ExpressionSyntax"/>
+  </Node>
+  <Node Name="QuantifierVariableSyntax" Base="CSharpSyntaxNode">
+    <TypeComment>
+      <summary>Bound variable of a quantifier: <c>k in S</c> or <c>integer x</c>.</summary>
+    </TypeComment>
+    <Kind Name="QuantifierVariable"/>
+    <Field Name="Type" Type="TypeSyntax" Optional="true"/>
+    <Field Name="Identifier" Type="SyntaxToken">
+      <Kind Name="IdentifierToken"/>
+    </Field>
+    <Field Name="InKeyword" Type="SyntaxToken" Optional="true">
+      <Kind Name="InKeyword"/>
+    </Field>
+    <Field Name="Collection" Type="ExpressionSyntax" Optional="true"/>
+  </Node>
+  <Node Name="TriggerClauseSyntax" Base="CSharpSyntaxNode">
+    <TypeComment>
+      <summary>Explicit instantiation pattern: <c>[trigger F(x)]</c>.</summary>
+    </TypeComment>
+    <Kind Name="TriggerClause"/>
+    <Field Name="OpenBracketToken" Type="SyntaxToken">
+      <Kind Name="OpenBracketToken"/>
+    </Field>
+    <Field Name="TriggerKeyword" Type="SyntaxToken">
+      <Kind Name="TriggerKeyword"/>
+    </Field>
+    <Field Name="Expressions" Type="SeparatedSyntaxList&lt;ExpressionSyntax&gt;" MinCount="1"/>
+    <Field Name="CloseBracketToken" Type="SyntaxToken">
+      <Kind Name="CloseBracketToken"/>
+    </Field>
+  </Node>
+  <Node Name="OldExpressionSyntax" Base="ExpressionSyntax">
+    <TypeComment>
+      <summary>Value in an earlier state: <c>old(e)</c> or <c>old@label(e)</c>.</summary>
+    </TypeComment>
+    <Kind Name="OldExpression"/>
+    <Field Name="OldKeyword" Type="SyntaxToken">
+      <Kind Name="OldKeyword"/>
+    </Field>
+    <Field Name="Label" Type="SyntaxToken" Optional="true">
+      <Kind Name="IdentifierToken"/>
+    </Field>
+    <Field Name="OpenParenToken" Type="SyntaxToken">
+      <Kind Name="OpenParenToken"/>
+    </Field>
+    <Field Name="Expression" Type="ExpressionSyntax"/>
+    <Field Name="CloseParenToken" Type="SyntaxToken">
+      <Kind Name="CloseParenToken"/>
+    </Field>
+  </Node>
+  <Node Name="AssertStatementSyntax" Base="StatementSyntax">
+    <TypeComment>
+      <summary>Proof obligation: <c>assert P;</c> or <c>assert P by { ... }</c>.</summary>
+    </TypeComment>
+    <Kind Name="AssertStatement"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="AssertKeyword" Type="SyntaxToken">
+      <Kind Name="AssertKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+    <Field Name="ByKeyword" Type="SyntaxToken" Optional="true">
+      <Kind Name="ByKeyword"/>
+    </Field>
+    <Field Name="Proof" Type="BlockSyntax" Optional="true"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken" Optional="true">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+  </Node>
+  <Node Name="AssumeStatementSyntax" Base="StatementSyntax">
+    <TypeComment>
+      <summary>Fact admitted without proof: <c>assume P;</c>.</summary>
+    </TypeComment>
+    <Kind Name="AssumeStatement"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="AssumeKeyword" Type="SyntaxToken">
+      <Kind Name="AssumeKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+  </Node>
+  <Node Name="RevealStatementSyntax" Base="StatementSyntax">
+    <TypeComment>
+      <summary>Makes the body of an opaque function visible: <c>reveal F;</c>.</summary>
+    </TypeComment>
+    <Kind Name="RevealStatement"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="RevealKeyword" Type="SyntaxToken">
+      <Kind Name="RevealKeyword"/>
+    </Field>
+    <Field Name="Function" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+  </Node>
+  <Node Name="CalcStatementSyntax" Base="StatementSyntax">
+    <TypeComment>
+      <summary>Calculational proof.</summary>
+    </TypeComment>
+    <Kind Name="CalcStatement"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="CalcKeyword" Type="SyntaxToken">
+      <Kind Name="CalcKeyword"/>
+    </Field>
+    <Field Name="OpenBraceToken" Type="SyntaxToken">
+      <Kind Name="OpenBraceToken"/>
+    </Field>
+    <Field Name="First" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+    <Field Name="Steps" Type="SyntaxList&lt;CalcStepSyntax&gt;"/>
+    <Field Name="CloseBraceToken" Type="SyntaxToken">
+      <Kind Name="CloseBraceToken"/>
+    </Field>
+  </Node>
+  <Node Name="CalcStepSyntax" Base="CSharpSyntaxNode">
+    <TypeComment>
+      <summary>Step of a <c>calc</c> statement, with an optional hint.</summary>
+    </TypeComment>
+    <Kind Name="CalcStep"/>
+    <Field Name="OperatorToken" Type="SyntaxToken">
+      <Kind Name="EqualsEqualsToken"/>
+      <Kind Name="ExclamationEqualsToken"/>
+      <Kind Name="LessThanToken"/>
+      <Kind Name="LessThanEqualsToken"/>
+      <Kind Name="GreaterThanToken"/>
+      <Kind Name="GreaterThanEqualsToken"/>
+      <Kind Name="EqualsEqualsGreaterThanToken"/>
+      <Kind Name="LessThanEqualsEqualsGreaterThanToken"/>
+    </Field>
+    <Field Name="Hint" Type="BlockSyntax" Optional="true"/>
+    <Field Name="Expression" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+  </Node>
+  <Node Name="ForAllStatementSyntax" Base="StatementSyntax">
+    <TypeComment>
+      <summary>Proof of a universally quantified fact: <c>forall k in S ensures P { ... }</c>.</summary>
+    </TypeComment>
+    <Kind Name="ForAllStatement"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="ForAllKeyword" Type="SyntaxToken">
+      <Kind Name="ForAllKeyword"/>
+    </Field>
+    <Field Name="Variables" Type="SeparatedSyntaxList&lt;QuantifierVariableSyntax&gt;" MinCount="1"/>
+    <Field Name="ContractClauses" Type="SyntaxList&lt;ContractClauseSyntax&gt;"/>
+    <Field Name="Block" Type="BlockSyntax"/>
+  </Node>
+  <Node Name="InvariantDeclarationSyntax" Base="MemberDeclarationSyntax">
+    <TypeComment>
+      <summary>Class invariant: <c>invariant P;</c>.</summary>
+    </TypeComment>
+    <Kind Name="InvariantDeclaration"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="Modifiers" Type="SyntaxList&lt;SyntaxToken&gt;" Override="true"/>
+    <Field Name="InvariantKeyword" Type="SyntaxToken">
+      <Kind Name="InvariantKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
+  </Node>
+  <Node Name="ContractsForDeclarationSyntax" Base="MemberDeclarationSyntax">
+    <TypeComment>
+      <summary>Out-of-band contracts of an existing type: <c>contracts for T { ... }</c>.</summary>
+    </TypeComment>
+    <Kind Name="ContractsForDeclaration"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="Modifiers" Type="SyntaxList&lt;SyntaxToken&gt;" Override="true"/>
+    <Field Name="ContractsKeyword" Type="SyntaxToken">
+      <Kind Name="ContractsKeyword"/>
+    </Field>
+    <Field Name="ForKeyword" Type="SyntaxToken">
+      <Kind Name="ForKeyword"/>
+    </Field>
+    <Field Name="Type" Type="TypeSyntax"/>
+    <Field Name="OpenBraceToken" Type="SyntaxToken">
+      <Kind Name="OpenBraceToken"/>
+    </Field>
+    <Field Name="Members" Type="SyntaxList&lt;MemberDeclarationSyntax&gt;"/>
+    <Field Name="CloseBraceToken" Type="SyntaxToken">
+      <Kind Name="CloseBraceToken"/>
+    </Field>
+  </Node>
+  <Node Name="SubsetTypeDeclarationSyntax" Base="MemberDeclarationSyntax">
+    <TypeComment>
+      <summary>Subset type: <c>type Nat = int n where n &gt;= 0;</c>.</summary>
+    </TypeComment>
+    <Kind Name="SubsetTypeDeclaration"/>
+    <Field Name="AttributeLists" Type="SyntaxList&lt;AttributeListSyntax&gt;" Override="true"/>
+    <Field Name="Modifiers" Type="SyntaxList&lt;SyntaxToken&gt;" Override="true"/>
+    <Field Name="TypeKeyword" Type="SyntaxToken">
+      <Kind Name="TypeKeyword"/>
+    </Field>
+    <Field Name="Identifier" Type="SyntaxToken">
+      <Kind Name="IdentifierToken"/>
+    </Field>
+    <Field Name="EqualsToken" Type="SyntaxToken">
+      <Kind Name="EqualsToken"/>
+    </Field>
+    <Field Name="BaseType" Type="TypeSyntax"/>
+    <Field Name="ValueIdentifier" Type="SyntaxToken">
+      <Kind Name="IdentifierToken"/>
+    </Field>
+    <Field Name="WhereKeyword" Type="SyntaxToken">
+      <Kind Name="WhereKeyword"/>
+    </Field>
+    <Field Name="Condition" Type="ExpressionSyntax"/>
+    <Field Name="SemicolonToken" Type="SyntaxToken">
+      <Kind Name="SemicolonToken"/>
+    </Field>
   </Node>
 </Tree>

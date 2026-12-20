@@ -766,6 +766,69 @@ public partial class CSharpSyntaxVisitor<TResult>
 
     /// <summary>Called when the visitor visits a NullableDirectiveTriviaSyntax node.</summary>
     public virtual TResult? VisitNullableDirectiveTrivia(NullableDirectiveTriviaSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a RequiresClauseSyntax node.</summary>
+    public virtual TResult? VisitRequiresClause(RequiresClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a OtherwiseClauseSyntax node.</summary>
+    public virtual TResult? VisitOtherwiseClause(OtherwiseClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a EnsuresClauseSyntax node.</summary>
+    public virtual TResult? VisitEnsuresClause(EnsuresClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a FrameClauseSyntax node.</summary>
+    public virtual TResult? VisitFrameClause(FrameClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a DecreasesClauseSyntax node.</summary>
+    public virtual TResult? VisitDecreasesClause(DecreasesClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ThrowsClauseSyntax node.</summary>
+    public virtual TResult? VisitThrowsClause(ThrowsClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a InvariantClauseSyntax node.</summary>
+    public virtual TResult? VisitInvariantClause(InvariantClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a GhostIndexClauseSyntax node.</summary>
+    public virtual TResult? VisitGhostIndexClause(GhostIndexClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a QuantifierExpressionSyntax node.</summary>
+    public virtual TResult? VisitQuantifierExpression(QuantifierExpressionSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a QuantifierVariableSyntax node.</summary>
+    public virtual TResult? VisitQuantifierVariable(QuantifierVariableSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a TriggerClauseSyntax node.</summary>
+    public virtual TResult? VisitTriggerClause(TriggerClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a OldExpressionSyntax node.</summary>
+    public virtual TResult? VisitOldExpression(OldExpressionSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a AssertStatementSyntax node.</summary>
+    public virtual TResult? VisitAssertStatement(AssertStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a AssumeStatementSyntax node.</summary>
+    public virtual TResult? VisitAssumeStatement(AssumeStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a RevealStatementSyntax node.</summary>
+    public virtual TResult? VisitRevealStatement(RevealStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a CalcStatementSyntax node.</summary>
+    public virtual TResult? VisitCalcStatement(CalcStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a CalcStepSyntax node.</summary>
+    public virtual TResult? VisitCalcStep(CalcStepSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ForAllStatementSyntax node.</summary>
+    public virtual TResult? VisitForAllStatement(ForAllStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a InvariantDeclarationSyntax node.</summary>
+    public virtual TResult? VisitInvariantDeclaration(InvariantDeclarationSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ContractsForDeclarationSyntax node.</summary>
+    public virtual TResult? VisitContractsForDeclaration(ContractsForDeclarationSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a SubsetTypeDeclarationSyntax node.</summary>
+    public virtual TResult? VisitSubsetTypeDeclaration(SubsetTypeDeclarationSyntax node) => this.DefaultVisit(node);
 }
 
 public partial class CSharpSyntaxVisitor
@@ -1520,6 +1583,69 @@ public partial class CSharpSyntaxVisitor
 
     /// <summary>Called when the visitor visits a NullableDirectiveTriviaSyntax node.</summary>
     public virtual void VisitNullableDirectiveTrivia(NullableDirectiveTriviaSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a RequiresClauseSyntax node.</summary>
+    public virtual void VisitRequiresClause(RequiresClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a OtherwiseClauseSyntax node.</summary>
+    public virtual void VisitOtherwiseClause(OtherwiseClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a EnsuresClauseSyntax node.</summary>
+    public virtual void VisitEnsuresClause(EnsuresClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a FrameClauseSyntax node.</summary>
+    public virtual void VisitFrameClause(FrameClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a DecreasesClauseSyntax node.</summary>
+    public virtual void VisitDecreasesClause(DecreasesClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ThrowsClauseSyntax node.</summary>
+    public virtual void VisitThrowsClause(ThrowsClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a InvariantClauseSyntax node.</summary>
+    public virtual void VisitInvariantClause(InvariantClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a GhostIndexClauseSyntax node.</summary>
+    public virtual void VisitGhostIndexClause(GhostIndexClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a QuantifierExpressionSyntax node.</summary>
+    public virtual void VisitQuantifierExpression(QuantifierExpressionSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a QuantifierVariableSyntax node.</summary>
+    public virtual void VisitQuantifierVariable(QuantifierVariableSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a TriggerClauseSyntax node.</summary>
+    public virtual void VisitTriggerClause(TriggerClauseSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a OldExpressionSyntax node.</summary>
+    public virtual void VisitOldExpression(OldExpressionSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a AssertStatementSyntax node.</summary>
+    public virtual void VisitAssertStatement(AssertStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a AssumeStatementSyntax node.</summary>
+    public virtual void VisitAssumeStatement(AssumeStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a RevealStatementSyntax node.</summary>
+    public virtual void VisitRevealStatement(RevealStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a CalcStatementSyntax node.</summary>
+    public virtual void VisitCalcStatement(CalcStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a CalcStepSyntax node.</summary>
+    public virtual void VisitCalcStep(CalcStepSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ForAllStatementSyntax node.</summary>
+    public virtual void VisitForAllStatement(ForAllStatementSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a InvariantDeclarationSyntax node.</summary>
+    public virtual void VisitInvariantDeclaration(InvariantDeclarationSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a ContractsForDeclarationSyntax node.</summary>
+    public virtual void VisitContractsForDeclaration(ContractsForDeclarationSyntax node) => this.DefaultVisit(node);
+
+    /// <summary>Called when the visitor visits a SubsetTypeDeclarationSyntax node.</summary>
+    public virtual void VisitSubsetTypeDeclaration(SubsetTypeDeclarationSyntax node) => this.DefaultVisit(node);
 }
 
 public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
@@ -1910,16 +2036,16 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
         => node.Update(VisitList(node.AttributeLists), VisitToken(node.YieldKeyword), VisitToken(node.ReturnOrBreakKeyword), (ExpressionSyntax?)Visit(node.Expression), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitWhileStatement(WhileStatementSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitToken(node.WhileKeyword), VisitToken(node.OpenParenToken), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.CloseParenToken), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.WhileKeyword), VisitToken(node.OpenParenToken), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.CloseParenToken), VisitList(node.ContractClauses), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
 
     public override SyntaxNode? VisitDoStatement(DoStatementSyntax node)
         => node.Update(VisitList(node.AttributeLists), VisitToken(node.DoKeyword), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"), VisitToken(node.WhileKeyword), VisitToken(node.OpenParenToken), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.CloseParenToken), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitForStatement(ForStatementSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitToken(node.ForKeyword), VisitToken(node.OpenParenToken), (VariableDeclarationSyntax?)Visit(node.Declaration), VisitList(node.Initializers), VisitToken(node.FirstSemicolonToken), (ExpressionSyntax?)Visit(node.Condition), VisitToken(node.SecondSemicolonToken), VisitList(node.Incrementors), VisitToken(node.CloseParenToken), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.ForKeyword), VisitToken(node.OpenParenToken), (VariableDeclarationSyntax?)Visit(node.Declaration), VisitList(node.Initializers), VisitToken(node.FirstSemicolonToken), (ExpressionSyntax?)Visit(node.Condition), VisitToken(node.SecondSemicolonToken), VisitList(node.Incrementors), VisitToken(node.CloseParenToken), VisitList(node.ContractClauses), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
 
     public override SyntaxNode? VisitForEachStatement(ForEachStatementSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitToken(node.AwaitKeyword), VisitToken(node.ForEachKeyword), VisitToken(node.OpenParenToken), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), VisitToken(node.Identifier), VisitToken(node.InKeyword), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"), VisitToken(node.CloseParenToken), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.AwaitKeyword), VisitToken(node.ForEachKeyword), VisitToken(node.OpenParenToken), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), VisitToken(node.Identifier), VisitToken(node.InKeyword), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"), VisitToken(node.CloseParenToken), VisitList(node.ContractClauses), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
 
     public override SyntaxNode? VisitForEachVariableStatement(ForEachVariableStatementSyntax node)
         => node.Update(VisitList(node.AttributeLists), VisitToken(node.AwaitKeyword), VisitToken(node.ForEachKeyword), VisitToken(node.OpenParenToken), (ExpressionSyntax?)Visit(node.Variable) ?? throw new ArgumentNullException("variable"), VisitToken(node.InKeyword), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"), VisitToken(node.CloseParenToken), (StatementSyntax?)Visit(node.Statement) ?? throw new ArgumentNullException("statement"));
@@ -2087,7 +2213,7 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
         => node.Update((NameSyntax?)Visit(node.Name) ?? throw new ArgumentNullException("name"), VisitToken(node.DotToken));
 
     public override SyntaxNode? VisitMethodDeclaration(MethodDeclarationSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.ReturnType) ?? throw new ArgumentNullException("returnType"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.Identifier), (TypeParameterListSyntax?)Visit(node.TypeParameterList), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), VisitList(node.ConstraintClauses), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.ReturnType) ?? throw new ArgumentNullException("returnType"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.Identifier), (TypeParameterListSyntax?)Visit(node.TypeParameterList), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), VisitList(node.ConstraintClauses), VisitList(node.ContractClauses), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitOperatorDeclaration(OperatorDeclarationSyntax node)
         => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.ReturnType) ?? throw new ArgumentNullException("returnType"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.OperatorKeyword), VisitToken(node.CheckedKeyword), VisitToken(node.OperatorToken), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
@@ -2096,7 +2222,7 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
         => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.ImplicitOrExplicitKeyword), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.OperatorKeyword), VisitToken(node.CheckedKeyword), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitConstructorDeclaration(ConstructorDeclarationSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.Identifier), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (ConstructorInitializerSyntax?)Visit(node.Initializer), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.Identifier), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (ConstructorInitializerSyntax?)Visit(node.Initializer), VisitList(node.ContractClauses), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitConstructorInitializer(ConstructorInitializerSyntax node)
         => node.Update(VisitToken(node.ColonToken), VisitToken(node.ThisOrBaseKeyword), (ArgumentListSyntax?)Visit(node.ArgumentList) ?? throw new ArgumentNullException("argumentList"));
@@ -2105,7 +2231,7 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
         => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.TildeToken), VisitToken(node.Identifier), (ParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitPropertyDeclaration(PropertyDeclarationSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.Identifier), (AccessorListSyntax?)Visit(node.AccessorList), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), (EqualsValueClauseSyntax?)Visit(node.Initializer), VisitToken(node.SemicolonToken));
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.Identifier), VisitList(node.ContractClauses), (AccessorListSyntax?)Visit(node.AccessorList), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), (EqualsValueClauseSyntax?)Visit(node.Initializer), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitArrowExpressionClause(ArrowExpressionClauseSyntax node)
         => node.Update(VisitToken(node.ArrowToken), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"));
@@ -2114,13 +2240,13 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
         => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.EventKeyword), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.Identifier), (AccessorListSyntax?)Visit(node.AccessorList), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitIndexerDeclaration(IndexerDeclarationSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.ThisKeyword), (BracketedParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), (AccessorListSyntax?)Visit(node.AccessorList), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (ExplicitInterfaceSpecifierSyntax?)Visit(node.ExplicitInterfaceSpecifier), VisitToken(node.ThisKeyword), (BracketedParameterListSyntax?)Visit(node.ParameterList) ?? throw new ArgumentNullException("parameterList"), VisitList(node.ContractClauses), (AccessorListSyntax?)Visit(node.AccessorList), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitAccessorList(AccessorListSyntax node)
         => node.Update(VisitToken(node.OpenBraceToken), VisitList(node.Accessors), VisitToken(node.CloseBraceToken));
 
     public override SyntaxNode? VisitAccessorDeclaration(AccessorDeclarationSyntax node)
-        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.Keyword), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.Keyword), VisitList(node.ContractClauses), (BlockSyntax?)Visit(node.Body), (ArrowExpressionClauseSyntax?)Visit(node.ExpressionBody), VisitToken(node.SemicolonToken));
 
     public override SyntaxNode? VisitParameterList(ParameterListSyntax node)
         => node.Update(VisitToken(node.OpenParenToken), VisitList(node.Parameters), VisitToken(node.CloseParenToken));
@@ -2274,6 +2400,69 @@ public partial class CSharpSyntaxRewriter : CSharpSyntaxVisitor<SyntaxNode?>
 
     public override SyntaxNode? VisitNullableDirectiveTrivia(NullableDirectiveTriviaSyntax node)
         => node.Update(VisitToken(node.HashToken), VisitToken(node.NullableKeyword), VisitToken(node.SettingToken), VisitToken(node.TargetToken), VisitToken(node.EndOfDirectiveToken), node.IsActive);
+
+    public override SyntaxNode? VisitRequiresClause(RequiresClauseSyntax node)
+        => node.Update(VisitToken(node.RequiresKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), (OtherwiseClauseSyntax?)Visit(node.Otherwise));
+
+    public override SyntaxNode? VisitOtherwiseClause(OtherwiseClauseSyntax node)
+        => node.Update(VisitToken(node.OtherwiseKeyword), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"));
+
+    public override SyntaxNode? VisitEnsuresClause(EnsuresClauseSyntax node)
+        => node.Update(VisitToken(node.EnsuresKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"));
+
+    public override SyntaxNode? VisitFrameClause(FrameClauseSyntax node)
+        => node.Update(VisitToken(node.Keyword), VisitList(node.Expressions));
+
+    public override SyntaxNode? VisitDecreasesClause(DecreasesClauseSyntax node)
+        => node.Update(VisitToken(node.DecreasesKeyword), VisitToken(node.AsteriskToken), VisitList(node.Expressions));
+
+    public override SyntaxNode? VisitThrowsClause(ThrowsClauseSyntax node)
+        => node.Update(VisitToken(node.ThrowsKeyword), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), (EnsuresClauseSyntax?)Visit(node.Ensures));
+
+    public override SyntaxNode? VisitInvariantClause(InvariantClauseSyntax node)
+        => node.Update(VisitToken(node.InvariantKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"));
+
+    public override SyntaxNode? VisitGhostIndexClause(GhostIndexClauseSyntax node)
+        => node.Update(VisitToken(node.GhostKeyword), VisitToken(node.IndexKeyword), VisitToken(node.Identifier));
+
+    public override SyntaxNode? VisitQuantifierExpression(QuantifierExpressionSyntax node)
+        => node.Update(VisitToken(node.Keyword), VisitList(node.Variables), VisitList(node.Triggers), VisitToken(node.ArrowToken), (ExpressionSyntax?)Visit(node.Body) ?? throw new ArgumentNullException("body"));
+
+    public override SyntaxNode? VisitQuantifierVariable(QuantifierVariableSyntax node)
+        => node.Update((TypeSyntax?)Visit(node.Type), VisitToken(node.Identifier), VisitToken(node.InKeyword), (ExpressionSyntax?)Visit(node.Collection));
+
+    public override SyntaxNode? VisitTriggerClause(TriggerClauseSyntax node)
+        => node.Update(VisitToken(node.OpenBracketToken), VisitToken(node.TriggerKeyword), VisitList(node.Expressions), VisitToken(node.CloseBracketToken));
+
+    public override SyntaxNode? VisitOldExpression(OldExpressionSyntax node)
+        => node.Update(VisitToken(node.OldKeyword), VisitToken(node.Label), VisitToken(node.OpenParenToken), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"), VisitToken(node.CloseParenToken));
+
+    public override SyntaxNode? VisitAssertStatement(AssertStatementSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.AssertKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.ByKeyword), (BlockSyntax?)Visit(node.Proof), VisitToken(node.SemicolonToken));
+
+    public override SyntaxNode? VisitAssumeStatement(AssumeStatementSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.AssumeKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.SemicolonToken));
+
+    public override SyntaxNode? VisitRevealStatement(RevealStatementSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.RevealKeyword), (ExpressionSyntax?)Visit(node.Function) ?? throw new ArgumentNullException("function"), VisitToken(node.SemicolonToken));
+
+    public override SyntaxNode? VisitCalcStatement(CalcStatementSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.CalcKeyword), VisitToken(node.OpenBraceToken), (ExpressionSyntax?)Visit(node.First) ?? throw new ArgumentNullException("first"), VisitToken(node.SemicolonToken), VisitList(node.Steps), VisitToken(node.CloseBraceToken));
+
+    public override SyntaxNode? VisitCalcStep(CalcStepSyntax node)
+        => node.Update(VisitToken(node.OperatorToken), (BlockSyntax?)Visit(node.Hint), (ExpressionSyntax?)Visit(node.Expression) ?? throw new ArgumentNullException("expression"), VisitToken(node.SemicolonToken));
+
+    public override SyntaxNode? VisitForAllStatement(ForAllStatementSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitToken(node.ForAllKeyword), VisitList(node.Variables), VisitList(node.ContractClauses), (BlockSyntax?)Visit(node.Block) ?? throw new ArgumentNullException("block"));
+
+    public override SyntaxNode? VisitInvariantDeclaration(InvariantDeclarationSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.InvariantKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.SemicolonToken));
+
+    public override SyntaxNode? VisitContractsForDeclaration(ContractsForDeclarationSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.ContractsKeyword), VisitToken(node.ForKeyword), (TypeSyntax?)Visit(node.Type) ?? throw new ArgumentNullException("type"), VisitToken(node.OpenBraceToken), VisitList(node.Members), VisitToken(node.CloseBraceToken));
+
+    public override SyntaxNode? VisitSubsetTypeDeclaration(SubsetTypeDeclarationSyntax node)
+        => node.Update(VisitList(node.AttributeLists), VisitList(node.Modifiers), VisitToken(node.TypeKeyword), VisitToken(node.Identifier), VisitToken(node.EqualsToken), (TypeSyntax?)Visit(node.BaseType) ?? throw new ArgumentNullException("baseType"), VisitToken(node.ValueIdentifier), VisitToken(node.WhereKeyword), (ExpressionSyntax?)Visit(node.Condition) ?? throw new ArgumentNullException("condition"), VisitToken(node.SemicolonToken));
 }
 
 public static partial class SyntaxFactory
@@ -2799,7 +2988,10 @@ public static partial class SyntaxFactory
             case SyntaxKind.GreaterThanOrEqualExpression:
             case SyntaxKind.IsExpression:
             case SyntaxKind.AsExpression:
-            case SyntaxKind.CoalesceExpression: break;
+            case SyntaxKind.CoalesceExpression:
+            case SyntaxKind.ImplicationExpression:
+            case SyntaxKind.EquivalenceExpression:
+            case SyntaxKind.MembershipExpression: break;
             default: throw new ArgumentException(nameof(kind));
         }
         if (left == null) throw new ArgumentNullException(nameof(left));
@@ -2826,7 +3018,10 @@ public static partial class SyntaxFactory
             case SyntaxKind.GreaterThanEqualsToken:
             case SyntaxKind.IsKeyword:
             case SyntaxKind.AsKeyword:
-            case SyntaxKind.QuestionQuestionToken: break;
+            case SyntaxKind.QuestionQuestionToken:
+            case SyntaxKind.EqualsEqualsGreaterThanToken:
+            case SyntaxKind.LessThanEqualsEqualsGreaterThanToken:
+            case SyntaxKind.InKeyword: break;
             default: throw new ArgumentException(nameof(operatorToken));
         }
         if (right == null) throw new ArgumentNullException(nameof(right));
@@ -2862,6 +3057,9 @@ public static partial class SyntaxFactory
             SyntaxKind.IsExpression => SyntaxKind.IsKeyword,
             SyntaxKind.AsExpression => SyntaxKind.AsKeyword,
             SyntaxKind.CoalesceExpression => SyntaxKind.QuestionQuestionToken,
+            SyntaxKind.ImplicationExpression => SyntaxKind.EqualsEqualsGreaterThanToken,
+            SyntaxKind.EquivalenceExpression => SyntaxKind.LessThanEqualsEqualsGreaterThanToken,
+            SyntaxKind.MembershipExpression => SyntaxKind.InKeyword,
             _ => throw new ArgumentOutOfRangeException(),
         };
 
@@ -4350,23 +4548,23 @@ public static partial class SyntaxFactory
         };
 
     /// <summary>Creates a new WhileStatementSyntax instance.</summary>
-    public static WhileStatementSyntax WhileStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken whileKeyword, SyntaxToken openParenToken, ExpressionSyntax condition, SyntaxToken closeParenToken, StatementSyntax statement)
+    public static WhileStatementSyntax WhileStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken whileKeyword, SyntaxToken openParenToken, ExpressionSyntax condition, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
         if (whileKeyword.Kind() != SyntaxKind.WhileKeyword) throw new ArgumentException(nameof(whileKeyword));
         if (openParenToken.Kind() != SyntaxKind.OpenParenToken) throw new ArgumentException(nameof(openParenToken));
         if (condition == null) throw new ArgumentNullException(nameof(condition));
         if (closeParenToken.Kind() != SyntaxKind.CloseParenToken) throw new ArgumentException(nameof(closeParenToken));
         if (statement == null) throw new ArgumentNullException(nameof(statement));
-        return (WhileStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.WhileStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)whileKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
+        return (WhileStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.WhileStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)whileKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
     }
 
     /// <summary>Creates a new WhileStatementSyntax instance.</summary>
-    public static WhileStatementSyntax WhileStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax condition, StatementSyntax statement)
-        => SyntaxFactory.WhileStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), condition, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+    public static WhileStatementSyntax WhileStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax condition, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
+        => SyntaxFactory.WhileStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), condition, SyntaxFactory.Token(SyntaxKind.CloseParenToken), contractClauses, statement);
 
     /// <summary>Creates a new WhileStatementSyntax instance.</summary>
     public static WhileStatementSyntax WhileStatement(ExpressionSyntax condition, StatementSyntax statement)
-        => SyntaxFactory.WhileStatement(default, SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), condition, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+        => SyntaxFactory.WhileStatement(default, SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), condition, SyntaxFactory.Token(SyntaxKind.CloseParenToken), default, statement);
 
     /// <summary>Creates a new DoStatementSyntax instance.</summary>
     public static DoStatementSyntax DoStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken doKeyword, StatementSyntax statement, SyntaxToken whileKeyword, SyntaxToken openParenToken, ExpressionSyntax condition, SyntaxToken closeParenToken, SyntaxToken semicolonToken)
@@ -4390,7 +4588,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.DoStatement(default, SyntaxFactory.Token(SyntaxKind.DoKeyword), statement, SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), condition, SyntaxFactory.Token(SyntaxKind.CloseParenToken), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
 
     /// <summary>Creates a new ForStatementSyntax instance.</summary>
-    public static ForStatementSyntax ForStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forKeyword, SyntaxToken openParenToken, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, SyntaxToken firstSemicolonToken, ExpressionSyntax? condition, SyntaxToken secondSemicolonToken, SeparatedSyntaxList<ExpressionSyntax> incrementors, SyntaxToken closeParenToken, StatementSyntax statement)
+    public static ForStatementSyntax ForStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forKeyword, SyntaxToken openParenToken, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, SyntaxToken firstSemicolonToken, ExpressionSyntax? condition, SyntaxToken secondSemicolonToken, SeparatedSyntaxList<ExpressionSyntax> incrementors, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
         if (forKeyword.Kind() != SyntaxKind.ForKeyword) throw new ArgumentException(nameof(forKeyword));
         if (openParenToken.Kind() != SyntaxKind.OpenParenToken) throw new ArgumentException(nameof(openParenToken));
@@ -4398,19 +4596,19 @@ public static partial class SyntaxFactory
         if (secondSemicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(secondSemicolonToken));
         if (closeParenToken.Kind() != SyntaxKind.CloseParenToken) throw new ArgumentException(nameof(closeParenToken));
         if (statement == null) throw new ArgumentNullException(nameof(statement));
-        return (ForStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.ForStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)forKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, declaration == null ? null : (Syntax.InternalSyntax.VariableDeclarationSyntax)declaration.Green, initializers.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>(), (Syntax.InternalSyntax.SyntaxToken)firstSemicolonToken.Node!, condition == null ? null : (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)secondSemicolonToken.Node!, incrementors.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>(), (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
+        return (ForStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.ForStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)forKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, declaration == null ? null : (Syntax.InternalSyntax.VariableDeclarationSyntax)declaration.Green, initializers.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>(), (Syntax.InternalSyntax.SyntaxToken)firstSemicolonToken.Node!, condition == null ? null : (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)secondSemicolonToken.Node!, incrementors.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>(), (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
     }
 
     /// <summary>Creates a new ForStatementSyntax instance.</summary>
-    public static ForStatementSyntax ForStatement(SyntaxList<AttributeListSyntax> attributeLists, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, ExpressionSyntax? condition, SeparatedSyntaxList<ExpressionSyntax> incrementors, StatementSyntax statement)
-        => SyntaxFactory.ForStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), declaration, initializers, SyntaxFactory.Token(SyntaxKind.SemicolonToken), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken), incrementors, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+    public static ForStatementSyntax ForStatement(SyntaxList<AttributeListSyntax> attributeLists, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, ExpressionSyntax? condition, SeparatedSyntaxList<ExpressionSyntax> incrementors, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
+        => SyntaxFactory.ForStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), declaration, initializers, SyntaxFactory.Token(SyntaxKind.SemicolonToken), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken), incrementors, SyntaxFactory.Token(SyntaxKind.CloseParenToken), contractClauses, statement);
 
     /// <summary>Creates a new ForStatementSyntax instance.</summary>
     public static ForStatementSyntax ForStatement(StatementSyntax statement)
-        => SyntaxFactory.ForStatement(default, SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), default, default, SyntaxFactory.Token(SyntaxKind.SemicolonToken), default, SyntaxFactory.Token(SyntaxKind.SemicolonToken), default, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+        => SyntaxFactory.ForStatement(default, SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), default, default, SyntaxFactory.Token(SyntaxKind.SemicolonToken), default, SyntaxFactory.Token(SyntaxKind.SemicolonToken), default, SyntaxFactory.Token(SyntaxKind.CloseParenToken), default, statement);
 
     /// <summary>Creates a new ForEachStatementSyntax instance.</summary>
-    public static ForEachStatementSyntax ForEachStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken awaitKeyword, SyntaxToken forEachKeyword, SyntaxToken openParenToken, TypeSyntax type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax expression, SyntaxToken closeParenToken, StatementSyntax statement)
+    public static ForEachStatementSyntax ForEachStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken awaitKeyword, SyntaxToken forEachKeyword, SyntaxToken openParenToken, TypeSyntax type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax expression, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
         switch (awaitKeyword.Kind())
         {
@@ -4426,20 +4624,20 @@ public static partial class SyntaxFactory
         if (expression == null) throw new ArgumentNullException(nameof(expression));
         if (closeParenToken.Kind() != SyntaxKind.CloseParenToken) throw new ArgumentException(nameof(closeParenToken));
         if (statement == null) throw new ArgumentNullException(nameof(statement));
-        return (ForEachStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.ForEachStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken?)awaitKeyword.Node, (Syntax.InternalSyntax.SyntaxToken)forEachKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, (Syntax.InternalSyntax.TypeSyntax)type.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.SyntaxToken)inKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)expression.Green, (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
+        return (ForEachStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.ForEachStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken?)awaitKeyword.Node, (Syntax.InternalSyntax.SyntaxToken)forEachKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, (Syntax.InternalSyntax.TypeSyntax)type.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.SyntaxToken)inKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)expression.Green, (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), (Syntax.InternalSyntax.StatementSyntax)statement.Green).CreateRed();
     }
 
     /// <summary>Creates a new ForEachStatementSyntax instance.</summary>
-    public static ForEachStatementSyntax ForEachStatement(SyntaxList<AttributeListSyntax> attributeLists, TypeSyntax type, SyntaxToken identifier, ExpressionSyntax expression, StatementSyntax statement)
-        => SyntaxFactory.ForEachStatement(attributeLists, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, identifier, SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+    public static ForEachStatementSyntax ForEachStatement(SyntaxList<AttributeListSyntax> attributeLists, TypeSyntax type, SyntaxToken identifier, ExpressionSyntax expression, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
+        => SyntaxFactory.ForEachStatement(attributeLists, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, identifier, SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), contractClauses, statement);
 
     /// <summary>Creates a new ForEachStatementSyntax instance.</summary>
     public static ForEachStatementSyntax ForEachStatement(TypeSyntax type, SyntaxToken identifier, ExpressionSyntax expression, StatementSyntax statement)
-        => SyntaxFactory.ForEachStatement(default, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, identifier, SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+        => SyntaxFactory.ForEachStatement(default, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, identifier, SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), default, statement);
 
     /// <summary>Creates a new ForEachStatementSyntax instance.</summary>
     public static ForEachStatementSyntax ForEachStatement(TypeSyntax type, string identifier, ExpressionSyntax expression, StatementSyntax statement)
-        => SyntaxFactory.ForEachStatement(default, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, SyntaxFactory.Identifier(identifier), SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), statement);
+        => SyntaxFactory.ForEachStatement(default, default, SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), type, SyntaxFactory.Identifier(identifier), SyntaxFactory.Token(SyntaxKind.InKeyword), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken), default, statement);
 
     /// <summary>Creates a new ForEachVariableStatementSyntax instance.</summary>
     public static ForEachVariableStatementSyntax ForEachVariableStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken awaitKeyword, SyntaxToken forEachKeyword, SyntaxToken openParenToken, ExpressionSyntax variable, SyntaxToken inKeyword, ExpressionSyntax expression, SyntaxToken closeParenToken, StatementSyntax statement)
@@ -5474,7 +5672,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.ExplicitInterfaceSpecifier(name, SyntaxFactory.Token(SyntaxKind.DotToken));
 
     /// <summary>Creates a new MethodDeclarationSyntax instance.</summary>
-    public static MethodDeclarationSyntax MethodDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public static MethodDeclarationSyntax MethodDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
         if (returnType == null) throw new ArgumentNullException(nameof(returnType));
         if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
@@ -5485,20 +5683,20 @@ public static partial class SyntaxFactory
             case SyntaxKind.None: break;
             default: throw new ArgumentException(nameof(semicolonToken));
         }
-        return (MethodDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.MethodDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)returnType.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, typeParameterList == null ? null : (Syntax.InternalSyntax.TypeParameterListSyntax)typeParameterList.Green, (Syntax.InternalSyntax.ParameterListSyntax)parameterList.Green, constraintClauses.Node.ToGreenList<Syntax.InternalSyntax.TypeParameterConstraintClauseSyntax>(), body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+        return (MethodDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.MethodDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)returnType.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, typeParameterList == null ? null : (Syntax.InternalSyntax.TypeParameterListSyntax)typeParameterList.Green, (Syntax.InternalSyntax.ParameterListSyntax)parameterList.Green, constraintClauses.Node.ToGreenList<Syntax.InternalSyntax.TypeParameterConstraintClauseSyntax>(), contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
     }
 
     /// <summary>Creates a new MethodDeclarationSyntax instance.</summary>
-    public static MethodDeclarationSyntax MethodDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
-        => SyntaxFactory.MethodDeclaration(attributeLists, modifiers, returnType, explicitInterfaceSpecifier, identifier, typeParameterList, parameterList, constraintClauses, body, expressionBody, default);
+    public static MethodDeclarationSyntax MethodDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
+        => SyntaxFactory.MethodDeclaration(attributeLists, modifiers, returnType, explicitInterfaceSpecifier, identifier, typeParameterList, parameterList, constraintClauses, contractClauses, body, expressionBody, default);
 
     /// <summary>Creates a new MethodDeclarationSyntax instance.</summary>
     public static MethodDeclarationSyntax MethodDeclaration(TypeSyntax returnType, SyntaxToken identifier)
-        => SyntaxFactory.MethodDeclaration(default, default(SyntaxTokenList), returnType, default, identifier, default, SyntaxFactory.ParameterList(), default, default, default, default);
+        => SyntaxFactory.MethodDeclaration(default, default(SyntaxTokenList), returnType, default, identifier, default, SyntaxFactory.ParameterList(), default, default, default, default, default);
 
     /// <summary>Creates a new MethodDeclarationSyntax instance.</summary>
     public static MethodDeclarationSyntax MethodDeclaration(TypeSyntax returnType, string identifier)
-        => SyntaxFactory.MethodDeclaration(default, default(SyntaxTokenList), returnType, default, SyntaxFactory.Identifier(identifier), default, SyntaxFactory.ParameterList(), default, default, default, default);
+        => SyntaxFactory.MethodDeclaration(default, default(SyntaxTokenList), returnType, default, SyntaxFactory.Identifier(identifier), default, SyntaxFactory.ParameterList(), default, default, default, default, default);
 
     /// <summary>Creates a new OperatorDeclarationSyntax instance.</summary>
     public static OperatorDeclarationSyntax OperatorDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken operatorKeyword, SyntaxToken checkedKeyword, SyntaxToken operatorToken, ParameterListSyntax parameterList, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
@@ -5604,7 +5802,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.ConversionOperatorDeclaration(default, default(SyntaxTokenList), implicitOrExplicitKeyword, default, SyntaxFactory.Token(SyntaxKind.OperatorKeyword), default, type, SyntaxFactory.ParameterList(), default, default, default);
 
     /// <summary>Creates a new ConstructorDeclarationSyntax instance.</summary>
-    public static ConstructorDeclarationSyntax ConstructorDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public static ConstructorDeclarationSyntax ConstructorDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
         if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
         if (parameterList == null) throw new ArgumentNullException(nameof(parameterList));
@@ -5614,20 +5812,20 @@ public static partial class SyntaxFactory
             case SyntaxKind.None: break;
             default: throw new ArgumentException(nameof(semicolonToken));
         }
-        return (ConstructorDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.ConstructorDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.ParameterListSyntax)parameterList.Green, initializer == null ? null : (Syntax.InternalSyntax.ConstructorInitializerSyntax)initializer.Green, body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+        return (ConstructorDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.ConstructorDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.ParameterListSyntax)parameterList.Green, initializer == null ? null : (Syntax.InternalSyntax.ConstructorInitializerSyntax)initializer.Green, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
     }
 
     /// <summary>Creates a new ConstructorDeclarationSyntax instance.</summary>
-    public static ConstructorDeclarationSyntax ConstructorDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
-        => SyntaxFactory.ConstructorDeclaration(attributeLists, modifiers, identifier, parameterList, initializer, body, expressionBody, default);
+    public static ConstructorDeclarationSyntax ConstructorDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
+        => SyntaxFactory.ConstructorDeclaration(attributeLists, modifiers, identifier, parameterList, initializer, contractClauses, body, expressionBody, default);
 
     /// <summary>Creates a new ConstructorDeclarationSyntax instance.</summary>
     public static ConstructorDeclarationSyntax ConstructorDeclaration(SyntaxToken identifier)
-        => SyntaxFactory.ConstructorDeclaration(default, default(SyntaxTokenList), identifier, SyntaxFactory.ParameterList(), default, default, default, default);
+        => SyntaxFactory.ConstructorDeclaration(default, default(SyntaxTokenList), identifier, SyntaxFactory.ParameterList(), default, default, default, default, default);
 
     /// <summary>Creates a new ConstructorDeclarationSyntax instance.</summary>
     public static ConstructorDeclarationSyntax ConstructorDeclaration(string identifier)
-        => SyntaxFactory.ConstructorDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Identifier(identifier), SyntaxFactory.ParameterList(), default, default, default, default);
+        => SyntaxFactory.ConstructorDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Identifier(identifier), SyntaxFactory.ParameterList(), default, default, default, default, default);
 
     /// <summary>Creates a new ConstructorInitializerSyntax instance.</summary>
     public static ConstructorInitializerSyntax ConstructorInitializer(SyntaxKind kind, SyntaxToken colonToken, SyntaxToken thisOrBaseKeyword, ArgumentListSyntax argumentList)
@@ -5689,7 +5887,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.DestructorDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.TildeToken), SyntaxFactory.Identifier(identifier), SyntaxFactory.ParameterList(), default, default, default);
 
     /// <summary>Creates a new PropertyDeclarationSyntax instance.</summary>
-    public static PropertyDeclarationSyntax PropertyDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer, SyntaxToken semicolonToken)
+    public static PropertyDeclarationSyntax PropertyDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer, SyntaxToken semicolonToken)
     {
         if (type == null) throw new ArgumentNullException(nameof(type));
         if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
@@ -5699,20 +5897,20 @@ public static partial class SyntaxFactory
             case SyntaxKind.None: break;
             default: throw new ArgumentException(nameof(semicolonToken));
         }
-        return (PropertyDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.PropertyDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)type.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, accessorList == null ? null : (Syntax.InternalSyntax.AccessorListSyntax)accessorList.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, initializer == null ? null : (Syntax.InternalSyntax.EqualsValueClauseSyntax)initializer.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+        return (PropertyDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.PropertyDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)type.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), accessorList == null ? null : (Syntax.InternalSyntax.AccessorListSyntax)accessorList.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, initializer == null ? null : (Syntax.InternalSyntax.EqualsValueClauseSyntax)initializer.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
     }
 
     /// <summary>Creates a new PropertyDeclarationSyntax instance.</summary>
-    public static PropertyDeclarationSyntax PropertyDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer)
-        => SyntaxFactory.PropertyDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, identifier, accessorList, expressionBody, initializer, default);
+    public static PropertyDeclarationSyntax PropertyDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer)
+        => SyntaxFactory.PropertyDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, identifier, contractClauses, accessorList, expressionBody, initializer, default);
 
     /// <summary>Creates a new PropertyDeclarationSyntax instance.</summary>
     public static PropertyDeclarationSyntax PropertyDeclaration(TypeSyntax type, SyntaxToken identifier)
-        => SyntaxFactory.PropertyDeclaration(default, default(SyntaxTokenList), type, default, identifier, default, default, default, default);
+        => SyntaxFactory.PropertyDeclaration(default, default(SyntaxTokenList), type, default, identifier, default, default, default, default, default);
 
     /// <summary>Creates a new PropertyDeclarationSyntax instance.</summary>
     public static PropertyDeclarationSyntax PropertyDeclaration(TypeSyntax type, string identifier)
-        => SyntaxFactory.PropertyDeclaration(default, default(SyntaxTokenList), type, default, SyntaxFactory.Identifier(identifier), default, default, default, default);
+        => SyntaxFactory.PropertyDeclaration(default, default(SyntaxTokenList), type, default, SyntaxFactory.Identifier(identifier), default, default, default, default, default);
 
     /// <summary>Creates a new ArrowExpressionClauseSyntax instance.</summary>
     public static ArrowExpressionClauseSyntax ArrowExpressionClause(SyntaxToken arrowToken, ExpressionSyntax expression)
@@ -5754,7 +5952,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.EventDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.EventKeyword), type, default, SyntaxFactory.Identifier(identifier), default, default);
 
     /// <summary>Creates a new IndexerDeclarationSyntax instance.</summary>
-    public static IndexerDeclarationSyntax IndexerDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken thisKeyword, BracketedParameterListSyntax parameterList, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public static IndexerDeclarationSyntax IndexerDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken thisKeyword, BracketedParameterListSyntax parameterList, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
         if (type == null) throw new ArgumentNullException(nameof(type));
         if (thisKeyword.Kind() != SyntaxKind.ThisKeyword) throw new ArgumentException(nameof(thisKeyword));
@@ -5765,16 +5963,16 @@ public static partial class SyntaxFactory
             case SyntaxKind.None: break;
             default: throw new ArgumentException(nameof(semicolonToken));
         }
-        return (IndexerDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.IndexerDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)type.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)thisKeyword.Node!, (Syntax.InternalSyntax.BracketedParameterListSyntax)parameterList.Green, accessorList == null ? null : (Syntax.InternalSyntax.AccessorListSyntax)accessorList.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+        return (IndexerDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.IndexerDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.TypeSyntax)type.Green, explicitInterfaceSpecifier == null ? null : (Syntax.InternalSyntax.ExplicitInterfaceSpecifierSyntax)explicitInterfaceSpecifier.Green, (Syntax.InternalSyntax.SyntaxToken)thisKeyword.Node!, (Syntax.InternalSyntax.BracketedParameterListSyntax)parameterList.Green, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), accessorList == null ? null : (Syntax.InternalSyntax.AccessorListSyntax)accessorList.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
     }
 
     /// <summary>Creates a new IndexerDeclarationSyntax instance.</summary>
-    public static IndexerDeclarationSyntax IndexerDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, BracketedParameterListSyntax parameterList, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody)
-        => SyntaxFactory.IndexerDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, SyntaxFactory.Token(SyntaxKind.ThisKeyword), parameterList, accessorList, expressionBody, default);
+    public static IndexerDeclarationSyntax IndexerDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, BracketedParameterListSyntax parameterList, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody)
+        => SyntaxFactory.IndexerDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, SyntaxFactory.Token(SyntaxKind.ThisKeyword), parameterList, contractClauses, accessorList, expressionBody, default);
 
     /// <summary>Creates a new IndexerDeclarationSyntax instance.</summary>
     public static IndexerDeclarationSyntax IndexerDeclaration(TypeSyntax type)
-        => SyntaxFactory.IndexerDeclaration(default, default(SyntaxTokenList), type, default, SyntaxFactory.Token(SyntaxKind.ThisKeyword), SyntaxFactory.BracketedParameterList(), default, default, default);
+        => SyntaxFactory.IndexerDeclaration(default, default(SyntaxTokenList), type, default, SyntaxFactory.Token(SyntaxKind.ThisKeyword), SyntaxFactory.BracketedParameterList(), default, default, default, default);
 
     /// <summary>Creates a new AccessorListSyntax instance.</summary>
     public static AccessorListSyntax AccessorList(SyntaxToken openBraceToken, SyntaxList<AccessorDeclarationSyntax> accessors, SyntaxToken closeBraceToken)
@@ -5789,7 +5987,7 @@ public static partial class SyntaxFactory
         => SyntaxFactory.AccessorList(SyntaxFactory.Token(SyntaxKind.OpenBraceToken), accessors, SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
 
     /// <summary>Creates a new AccessorDeclarationSyntax instance.</summary>
-    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind, SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken keyword, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind, SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken keyword, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
         switch (kind)
         {
@@ -5817,16 +6015,18 @@ public static partial class SyntaxFactory
             case SyntaxKind.None: break;
             default: throw new ArgumentException(nameof(semicolonToken));
         }
-        return (AccessorDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.AccessorDeclaration(kind, attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)keyword.Node!, body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+        return (AccessorDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.AccessorDeclaration(kind, attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)keyword.Node!, contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), body == null ? null : (Syntax.InternalSyntax.BlockSyntax)body.Green, expressionBody == null ? null : (Syntax.InternalSyntax.ArrowExpressionClauseSyntax)expressionBody.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
     }
 
     /// <summary>Creates a new AccessorDeclarationSyntax instance.</summary>
-    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind, SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
-        => SyntaxFactory.AccessorDeclaration(kind, attributeLists, modifiers, SyntaxFactory.Token(GetAccessorDeclarationKeywordKind(kind)), body, expressionBody, default);
+    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind, SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody)
+        => SyntaxFactory.AccessorDeclaration(kind, attributeLists, modifiers, SyntaxFactory.Token(GetAccessorDeclarationKeywordKind(kind)), contractClauses, body, expressionBody, default);
 
+#pragma warning disable RS0027
     /// <summary>Creates a new AccessorDeclarationSyntax instance.</summary>
-    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind)
-        => SyntaxFactory.AccessorDeclaration(kind, default, default(SyntaxTokenList), SyntaxFactory.Token(GetAccessorDeclarationKeywordKind(kind)), default, default, default);
+    public static AccessorDeclarationSyntax AccessorDeclaration(SyntaxKind kind, SyntaxList<ContractClauseSyntax> contractClauses = default)
+        => SyntaxFactory.AccessorDeclaration(kind, default, default(SyntaxTokenList), SyntaxFactory.Token(GetAccessorDeclarationKeywordKind(kind)), contractClauses, default, default, default);
+#pragma warning restore RS0027
 
     private static SyntaxKind GetAccessorDeclarationKeywordKind(SyntaxKind kind)
         => kind switch
@@ -6712,4 +6912,435 @@ public static partial class SyntaxFactory
     /// <summary>Creates a new NullableDirectiveTriviaSyntax instance.</summary>
     public static NullableDirectiveTriviaSyntax NullableDirectiveTrivia(SyntaxToken settingToken, bool isActive)
         => SyntaxFactory.NullableDirectiveTrivia(SyntaxFactory.Token(SyntaxKind.HashToken), SyntaxFactory.Token(SyntaxKind.NullableKeyword), settingToken, default, SyntaxFactory.Token(SyntaxKind.EndOfDirectiveToken), isActive);
+
+    /// <summary>Creates a new RequiresClauseSyntax instance.</summary>
+    public static RequiresClauseSyntax RequiresClause(SyntaxToken requiresKeyword, ExpressionSyntax condition, OtherwiseClauseSyntax? otherwise)
+    {
+        if (requiresKeyword.Kind() != SyntaxKind.RequiresKeyword) throw new ArgumentException(nameof(requiresKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        return (RequiresClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.RequiresClause((Syntax.InternalSyntax.SyntaxToken)requiresKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, otherwise == null ? null : (Syntax.InternalSyntax.OtherwiseClauseSyntax)otherwise.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new RequiresClauseSyntax instance.</summary>
+    public static RequiresClauseSyntax RequiresClause(ExpressionSyntax condition, OtherwiseClauseSyntax? otherwise)
+        => SyntaxFactory.RequiresClause(SyntaxFactory.Token(SyntaxKind.RequiresKeyword), condition, otherwise);
+
+    /// <summary>Creates a new RequiresClauseSyntax instance.</summary>
+    public static RequiresClauseSyntax RequiresClause(ExpressionSyntax condition)
+        => SyntaxFactory.RequiresClause(SyntaxFactory.Token(SyntaxKind.RequiresKeyword), condition, default);
+
+    /// <summary>Creates a new OtherwiseClauseSyntax instance.</summary>
+    public static OtherwiseClauseSyntax OtherwiseClause(SyntaxToken otherwiseKeyword, TypeSyntax type)
+    {
+        if (otherwiseKeyword.Kind() != SyntaxKind.OtherwiseKeyword) throw new ArgumentException(nameof(otherwiseKeyword));
+        if (type == null) throw new ArgumentNullException(nameof(type));
+        return (OtherwiseClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.OtherwiseClause((Syntax.InternalSyntax.SyntaxToken)otherwiseKeyword.Node!, (Syntax.InternalSyntax.TypeSyntax)type.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new OtherwiseClauseSyntax instance.</summary>
+    public static OtherwiseClauseSyntax OtherwiseClause(TypeSyntax type)
+        => SyntaxFactory.OtherwiseClause(SyntaxFactory.Token(SyntaxKind.OtherwiseKeyword), type);
+
+    /// <summary>Creates a new EnsuresClauseSyntax instance.</summary>
+    public static EnsuresClauseSyntax EnsuresClause(SyntaxToken ensuresKeyword, ExpressionSyntax condition)
+    {
+        if (ensuresKeyword.Kind() != SyntaxKind.EnsuresKeyword) throw new ArgumentException(nameof(ensuresKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        return (EnsuresClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.EnsuresClause((Syntax.InternalSyntax.SyntaxToken)ensuresKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new EnsuresClauseSyntax instance.</summary>
+    public static EnsuresClauseSyntax EnsuresClause(ExpressionSyntax condition)
+        => SyntaxFactory.EnsuresClause(SyntaxFactory.Token(SyntaxKind.EnsuresKeyword), condition);
+
+    /// <summary>Creates a new FrameClauseSyntax instance.</summary>
+    public static FrameClauseSyntax FrameClause(SyntaxKind kind, SyntaxToken keyword, SeparatedSyntaxList<ExpressionSyntax> expressions)
+    {
+        switch (kind)
+        {
+            case SyntaxKind.ModifiesClause:
+            case SyntaxKind.ReadsClause: break;
+            default: throw new ArgumentException(nameof(kind));
+        }
+        switch (keyword.Kind())
+        {
+            case SyntaxKind.ModifiesKeyword:
+            case SyntaxKind.ReadsKeyword: break;
+            default: throw new ArgumentException(nameof(keyword));
+        }
+        return (FrameClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.FrameClause(kind, (Syntax.InternalSyntax.SyntaxToken)keyword.Node!, expressions.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>()).CreateRed();
+    }
+
+    /// <summary>Creates a new FrameClauseSyntax instance.</summary>
+    public static FrameClauseSyntax FrameClause(SyntaxKind kind, SeparatedSyntaxList<ExpressionSyntax> expressions = default)
+        => SyntaxFactory.FrameClause(kind, SyntaxFactory.Token(GetFrameClauseKeywordKind(kind)), expressions);
+
+    private static SyntaxKind GetFrameClauseKeywordKind(SyntaxKind kind)
+        => kind switch
+        {
+            SyntaxKind.ModifiesClause => SyntaxKind.ModifiesKeyword,
+            SyntaxKind.ReadsClause => SyntaxKind.ReadsKeyword,
+            _ => throw new ArgumentOutOfRangeException(),
+        };
+
+    /// <summary>Creates a new DecreasesClauseSyntax instance.</summary>
+    public static DecreasesClauseSyntax DecreasesClause(SyntaxToken decreasesKeyword, SyntaxToken asteriskToken, SeparatedSyntaxList<ExpressionSyntax> expressions)
+    {
+        if (decreasesKeyword.Kind() != SyntaxKind.DecreasesKeyword) throw new ArgumentException(nameof(decreasesKeyword));
+        switch (asteriskToken.Kind())
+        {
+            case SyntaxKind.AsteriskToken:
+            case SyntaxKind.None: break;
+            default: throw new ArgumentException(nameof(asteriskToken));
+        }
+        return (DecreasesClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.DecreasesClause((Syntax.InternalSyntax.SyntaxToken)decreasesKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken?)asteriskToken.Node, expressions.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>()).CreateRed();
+    }
+
+    /// <summary>Creates a new DecreasesClauseSyntax instance.</summary>
+    public static DecreasesClauseSyntax DecreasesClause(SeparatedSyntaxList<ExpressionSyntax> expressions = default)
+        => SyntaxFactory.DecreasesClause(SyntaxFactory.Token(SyntaxKind.DecreasesKeyword), default, expressions);
+
+    /// <summary>Creates a new ThrowsClauseSyntax instance.</summary>
+    public static ThrowsClauseSyntax ThrowsClause(SyntaxToken throwsKeyword, TypeSyntax type, EnsuresClauseSyntax? ensures)
+    {
+        if (throwsKeyword.Kind() != SyntaxKind.ThrowsKeyword) throw new ArgumentException(nameof(throwsKeyword));
+        if (type == null) throw new ArgumentNullException(nameof(type));
+        return (ThrowsClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.ThrowsClause((Syntax.InternalSyntax.SyntaxToken)throwsKeyword.Node!, (Syntax.InternalSyntax.TypeSyntax)type.Green, ensures == null ? null : (Syntax.InternalSyntax.EnsuresClauseSyntax)ensures.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new ThrowsClauseSyntax instance.</summary>
+    public static ThrowsClauseSyntax ThrowsClause(TypeSyntax type, EnsuresClauseSyntax? ensures)
+        => SyntaxFactory.ThrowsClause(SyntaxFactory.Token(SyntaxKind.ThrowsKeyword), type, ensures);
+
+    /// <summary>Creates a new ThrowsClauseSyntax instance.</summary>
+    public static ThrowsClauseSyntax ThrowsClause(TypeSyntax type)
+        => SyntaxFactory.ThrowsClause(SyntaxFactory.Token(SyntaxKind.ThrowsKeyword), type, default);
+
+    /// <summary>Creates a new InvariantClauseSyntax instance.</summary>
+    public static InvariantClauseSyntax InvariantClause(SyntaxToken invariantKeyword, ExpressionSyntax condition)
+    {
+        if (invariantKeyword.Kind() != SyntaxKind.InvariantKeyword) throw new ArgumentException(nameof(invariantKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        return (InvariantClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.InvariantClause((Syntax.InternalSyntax.SyntaxToken)invariantKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new InvariantClauseSyntax instance.</summary>
+    public static InvariantClauseSyntax InvariantClause(ExpressionSyntax condition)
+        => SyntaxFactory.InvariantClause(SyntaxFactory.Token(SyntaxKind.InvariantKeyword), condition);
+
+    /// <summary>Creates a new GhostIndexClauseSyntax instance.</summary>
+    public static GhostIndexClauseSyntax GhostIndexClause(SyntaxToken ghostKeyword, SyntaxToken indexKeyword, SyntaxToken identifier)
+    {
+        if (ghostKeyword.Kind() != SyntaxKind.GhostKeyword) throw new ArgumentException(nameof(ghostKeyword));
+        if (indexKeyword.Kind() != SyntaxKind.IndexKeyword) throw new ArgumentException(nameof(indexKeyword));
+        if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
+        return (GhostIndexClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.GhostIndexClause((Syntax.InternalSyntax.SyntaxToken)ghostKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)indexKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new GhostIndexClauseSyntax instance.</summary>
+    public static GhostIndexClauseSyntax GhostIndexClause(SyntaxToken identifier)
+        => SyntaxFactory.GhostIndexClause(SyntaxFactory.Token(SyntaxKind.GhostKeyword), SyntaxFactory.Token(SyntaxKind.IndexKeyword), identifier);
+
+    /// <summary>Creates a new GhostIndexClauseSyntax instance.</summary>
+    public static GhostIndexClauseSyntax GhostIndexClause(string identifier)
+        => SyntaxFactory.GhostIndexClause(SyntaxFactory.Token(SyntaxKind.GhostKeyword), SyntaxFactory.Token(SyntaxKind.IndexKeyword), SyntaxFactory.Identifier(identifier));
+
+    /// <summary>Creates a new QuantifierExpressionSyntax instance.</summary>
+    public static QuantifierExpressionSyntax QuantifierExpression(SyntaxKind kind, SyntaxToken keyword, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<TriggerClauseSyntax> triggers, SyntaxToken arrowToken, ExpressionSyntax body)
+    {
+        switch (kind)
+        {
+            case SyntaxKind.ForAllExpression:
+            case SyntaxKind.ExistsExpression:
+            case SyntaxKind.SumExpression:
+            case SyntaxKind.CountExpression:
+            case SyntaxKind.MinExpression:
+            case SyntaxKind.MaxExpression: break;
+            default: throw new ArgumentException(nameof(kind));
+        }
+        switch (keyword.Kind())
+        {
+            case SyntaxKind.ForAllKeyword:
+            case SyntaxKind.ExistsKeyword:
+            case SyntaxKind.SumKeyword:
+            case SyntaxKind.CountKeyword:
+            case SyntaxKind.MinKeyword:
+            case SyntaxKind.MaxKeyword: break;
+            default: throw new ArgumentException(nameof(keyword));
+        }
+        if (arrowToken.Kind() != SyntaxKind.EqualsGreaterThanToken) throw new ArgumentException(nameof(arrowToken));
+        if (body == null) throw new ArgumentNullException(nameof(body));
+        return (QuantifierExpressionSyntax)Syntax.InternalSyntax.SyntaxFactory.QuantifierExpression(kind, (Syntax.InternalSyntax.SyntaxToken)keyword.Node!, variables.Node.ToGreenSeparatedList<Syntax.InternalSyntax.QuantifierVariableSyntax>(), triggers.Node.ToGreenList<Syntax.InternalSyntax.TriggerClauseSyntax>(), (Syntax.InternalSyntax.SyntaxToken)arrowToken.Node!, (Syntax.InternalSyntax.ExpressionSyntax)body.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new QuantifierExpressionSyntax instance.</summary>
+    public static QuantifierExpressionSyntax QuantifierExpression(SyntaxKind kind, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<TriggerClauseSyntax> triggers, ExpressionSyntax body)
+        => SyntaxFactory.QuantifierExpression(kind, SyntaxFactory.Token(GetQuantifierExpressionKeywordKind(kind)), variables, triggers, SyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), body);
+
+    /// <summary>Creates a new QuantifierExpressionSyntax instance.</summary>
+    public static QuantifierExpressionSyntax QuantifierExpression(SyntaxKind kind, ExpressionSyntax body)
+        => SyntaxFactory.QuantifierExpression(kind, SyntaxFactory.Token(GetQuantifierExpressionKeywordKind(kind)), default, default, SyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), body);
+
+    private static SyntaxKind GetQuantifierExpressionKeywordKind(SyntaxKind kind)
+        => kind switch
+        {
+            SyntaxKind.ForAllExpression => SyntaxKind.ForAllKeyword,
+            SyntaxKind.ExistsExpression => SyntaxKind.ExistsKeyword,
+            SyntaxKind.SumExpression => SyntaxKind.SumKeyword,
+            SyntaxKind.CountExpression => SyntaxKind.CountKeyword,
+            SyntaxKind.MinExpression => SyntaxKind.MinKeyword,
+            SyntaxKind.MaxExpression => SyntaxKind.MaxKeyword,
+            _ => throw new ArgumentOutOfRangeException(),
+        };
+
+    /// <summary>Creates a new QuantifierVariableSyntax instance.</summary>
+    public static QuantifierVariableSyntax QuantifierVariable(TypeSyntax? type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax? collection)
+    {
+        if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
+        switch (inKeyword.Kind())
+        {
+            case SyntaxKind.InKeyword:
+            case SyntaxKind.None: break;
+            default: throw new ArgumentException(nameof(inKeyword));
+        }
+        return (QuantifierVariableSyntax)Syntax.InternalSyntax.SyntaxFactory.QuantifierVariable(type == null ? null : (Syntax.InternalSyntax.TypeSyntax)type.Green, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.SyntaxToken?)inKeyword.Node, collection == null ? null : (Syntax.InternalSyntax.ExpressionSyntax)collection.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new QuantifierVariableSyntax instance.</summary>
+    public static QuantifierVariableSyntax QuantifierVariable(TypeSyntax? type, SyntaxToken identifier, ExpressionSyntax? collection)
+        => SyntaxFactory.QuantifierVariable(type, identifier, default, collection);
+
+    /// <summary>Creates a new QuantifierVariableSyntax instance.</summary>
+    public static QuantifierVariableSyntax QuantifierVariable(SyntaxToken identifier)
+        => SyntaxFactory.QuantifierVariable(default, identifier, default, default);
+
+    /// <summary>Creates a new QuantifierVariableSyntax instance.</summary>
+    public static QuantifierVariableSyntax QuantifierVariable(string identifier)
+        => SyntaxFactory.QuantifierVariable(default, SyntaxFactory.Identifier(identifier), default, default);
+
+    /// <summary>Creates a new TriggerClauseSyntax instance.</summary>
+    public static TriggerClauseSyntax TriggerClause(SyntaxToken openBracketToken, SyntaxToken triggerKeyword, SeparatedSyntaxList<ExpressionSyntax> expressions, SyntaxToken closeBracketToken)
+    {
+        if (openBracketToken.Kind() != SyntaxKind.OpenBracketToken) throw new ArgumentException(nameof(openBracketToken));
+        if (triggerKeyword.Kind() != SyntaxKind.TriggerKeyword) throw new ArgumentException(nameof(triggerKeyword));
+        if (closeBracketToken.Kind() != SyntaxKind.CloseBracketToken) throw new ArgumentException(nameof(closeBracketToken));
+        return (TriggerClauseSyntax)Syntax.InternalSyntax.SyntaxFactory.TriggerClause((Syntax.InternalSyntax.SyntaxToken)openBracketToken.Node!, (Syntax.InternalSyntax.SyntaxToken)triggerKeyword.Node!, expressions.Node.ToGreenSeparatedList<Syntax.InternalSyntax.ExpressionSyntax>(), (Syntax.InternalSyntax.SyntaxToken)closeBracketToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new TriggerClauseSyntax instance.</summary>
+    public static TriggerClauseSyntax TriggerClause(SeparatedSyntaxList<ExpressionSyntax> expressions = default)
+        => SyntaxFactory.TriggerClause(SyntaxFactory.Token(SyntaxKind.OpenBracketToken), SyntaxFactory.Token(SyntaxKind.TriggerKeyword), expressions, SyntaxFactory.Token(SyntaxKind.CloseBracketToken));
+
+    /// <summary>Creates a new OldExpressionSyntax instance.</summary>
+    public static OldExpressionSyntax OldExpression(SyntaxToken oldKeyword, SyntaxToken label, SyntaxToken openParenToken, ExpressionSyntax expression, SyntaxToken closeParenToken)
+    {
+        if (oldKeyword.Kind() != SyntaxKind.OldKeyword) throw new ArgumentException(nameof(oldKeyword));
+        switch (label.Kind())
+        {
+            case SyntaxKind.IdentifierToken:
+            case SyntaxKind.None: break;
+            default: throw new ArgumentException(nameof(label));
+        }
+        if (openParenToken.Kind() != SyntaxKind.OpenParenToken) throw new ArgumentException(nameof(openParenToken));
+        if (expression == null) throw new ArgumentNullException(nameof(expression));
+        if (closeParenToken.Kind() != SyntaxKind.CloseParenToken) throw new ArgumentException(nameof(closeParenToken));
+        return (OldExpressionSyntax)Syntax.InternalSyntax.SyntaxFactory.OldExpression((Syntax.InternalSyntax.SyntaxToken)oldKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken?)label.Node, (Syntax.InternalSyntax.SyntaxToken)openParenToken.Node!, (Syntax.InternalSyntax.ExpressionSyntax)expression.Green, (Syntax.InternalSyntax.SyntaxToken)closeParenToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new OldExpressionSyntax instance.</summary>
+    public static OldExpressionSyntax OldExpression(SyntaxToken label, ExpressionSyntax expression)
+        => SyntaxFactory.OldExpression(SyntaxFactory.Token(SyntaxKind.OldKeyword), label, SyntaxFactory.Token(SyntaxKind.OpenParenToken), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken));
+
+    /// <summary>Creates a new OldExpressionSyntax instance.</summary>
+    public static OldExpressionSyntax OldExpression(ExpressionSyntax expression)
+        => SyntaxFactory.OldExpression(SyntaxFactory.Token(SyntaxKind.OldKeyword), default, SyntaxFactory.Token(SyntaxKind.OpenParenToken), expression, SyntaxFactory.Token(SyntaxKind.CloseParenToken));
+
+    /// <summary>Creates a new AssertStatementSyntax instance.</summary>
+    public static AssertStatementSyntax AssertStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken assertKeyword, ExpressionSyntax condition, SyntaxToken byKeyword, BlockSyntax? proof, SyntaxToken semicolonToken)
+    {
+        if (assertKeyword.Kind() != SyntaxKind.AssertKeyword) throw new ArgumentException(nameof(assertKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        switch (byKeyword.Kind())
+        {
+            case SyntaxKind.ByKeyword:
+            case SyntaxKind.None: break;
+            default: throw new ArgumentException(nameof(byKeyword));
+        }
+        switch (semicolonToken.Kind())
+        {
+            case SyntaxKind.SemicolonToken:
+            case SyntaxKind.None: break;
+            default: throw new ArgumentException(nameof(semicolonToken));
+        }
+        return (AssertStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.AssertStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)assertKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken?)byKeyword.Node, proof == null ? null : (Syntax.InternalSyntax.BlockSyntax)proof.Green, (Syntax.InternalSyntax.SyntaxToken?)semicolonToken.Node).CreateRed();
+    }
+
+    /// <summary>Creates a new AssertStatementSyntax instance.</summary>
+    public static AssertStatementSyntax AssertStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax condition, BlockSyntax? proof)
+        => SyntaxFactory.AssertStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.AssertKeyword), condition, default, proof, default);
+
+    /// <summary>Creates a new AssertStatementSyntax instance.</summary>
+    public static AssertStatementSyntax AssertStatement(ExpressionSyntax condition)
+        => SyntaxFactory.AssertStatement(default, SyntaxFactory.Token(SyntaxKind.AssertKeyword), condition, default, default, default);
+
+    /// <summary>Creates a new AssumeStatementSyntax instance.</summary>
+    public static AssumeStatementSyntax AssumeStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken assumeKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (assumeKeyword.Kind() != SyntaxKind.AssumeKeyword) throw new ArgumentException(nameof(assumeKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        return (AssumeStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.AssumeStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)assumeKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new AssumeStatementSyntax instance.</summary>
+    public static AssumeStatementSyntax AssumeStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax condition)
+        => SyntaxFactory.AssumeStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.AssumeKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new AssumeStatementSyntax instance.</summary>
+    public static AssumeStatementSyntax AssumeStatement(ExpressionSyntax condition)
+        => SyntaxFactory.AssumeStatement(default, SyntaxFactory.Token(SyntaxKind.AssumeKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new RevealStatementSyntax instance.</summary>
+    public static RevealStatementSyntax RevealStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken revealKeyword, ExpressionSyntax function, SyntaxToken semicolonToken)
+    {
+        if (revealKeyword.Kind() != SyntaxKind.RevealKeyword) throw new ArgumentException(nameof(revealKeyword));
+        if (function == null) throw new ArgumentNullException(nameof(function));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        return (RevealStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.RevealStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)revealKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)function.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new RevealStatementSyntax instance.</summary>
+    public static RevealStatementSyntax RevealStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax function)
+        => SyntaxFactory.RevealStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.RevealKeyword), function, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new RevealStatementSyntax instance.</summary>
+    public static RevealStatementSyntax RevealStatement(ExpressionSyntax function)
+        => SyntaxFactory.RevealStatement(default, SyntaxFactory.Token(SyntaxKind.RevealKeyword), function, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new CalcStatementSyntax instance.</summary>
+    public static CalcStatementSyntax CalcStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken calcKeyword, SyntaxToken openBraceToken, ExpressionSyntax first, SyntaxToken semicolonToken, SyntaxList<CalcStepSyntax> steps, SyntaxToken closeBraceToken)
+    {
+        if (calcKeyword.Kind() != SyntaxKind.CalcKeyword) throw new ArgumentException(nameof(calcKeyword));
+        if (openBraceToken.Kind() != SyntaxKind.OpenBraceToken) throw new ArgumentException(nameof(openBraceToken));
+        if (first == null) throw new ArgumentNullException(nameof(first));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        if (closeBraceToken.Kind() != SyntaxKind.CloseBraceToken) throw new ArgumentException(nameof(closeBraceToken));
+        return (CalcStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.CalcStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)calcKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)openBraceToken.Node!, (Syntax.InternalSyntax.ExpressionSyntax)first.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!, steps.Node.ToGreenList<Syntax.InternalSyntax.CalcStepSyntax>(), (Syntax.InternalSyntax.SyntaxToken)closeBraceToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new CalcStatementSyntax instance.</summary>
+    public static CalcStatementSyntax CalcStatement(SyntaxList<AttributeListSyntax> attributeLists, ExpressionSyntax first, SyntaxList<CalcStepSyntax> steps)
+        => SyntaxFactory.CalcStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.CalcKeyword), SyntaxFactory.Token(SyntaxKind.OpenBraceToken), first, SyntaxFactory.Token(SyntaxKind.SemicolonToken), steps, SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+    /// <summary>Creates a new CalcStatementSyntax instance.</summary>
+    public static CalcStatementSyntax CalcStatement(ExpressionSyntax first)
+        => SyntaxFactory.CalcStatement(default, SyntaxFactory.Token(SyntaxKind.CalcKeyword), SyntaxFactory.Token(SyntaxKind.OpenBraceToken), first, SyntaxFactory.Token(SyntaxKind.SemicolonToken), default, SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+    /// <summary>Creates a new CalcStepSyntax instance.</summary>
+    public static CalcStepSyntax CalcStep(SyntaxToken operatorToken, BlockSyntax? hint, ExpressionSyntax expression, SyntaxToken semicolonToken)
+    {
+        switch (operatorToken.Kind())
+        {
+            case SyntaxKind.EqualsEqualsToken:
+            case SyntaxKind.ExclamationEqualsToken:
+            case SyntaxKind.LessThanToken:
+            case SyntaxKind.LessThanEqualsToken:
+            case SyntaxKind.GreaterThanToken:
+            case SyntaxKind.GreaterThanEqualsToken:
+            case SyntaxKind.EqualsEqualsGreaterThanToken:
+            case SyntaxKind.LessThanEqualsEqualsGreaterThanToken: break;
+            default: throw new ArgumentException(nameof(operatorToken));
+        }
+        if (expression == null) throw new ArgumentNullException(nameof(expression));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        return (CalcStepSyntax)Syntax.InternalSyntax.SyntaxFactory.CalcStep((Syntax.InternalSyntax.SyntaxToken)operatorToken.Node!, hint == null ? null : (Syntax.InternalSyntax.BlockSyntax)hint.Green, (Syntax.InternalSyntax.ExpressionSyntax)expression.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new CalcStepSyntax instance.</summary>
+    public static CalcStepSyntax CalcStep(SyntaxToken operatorToken, BlockSyntax? hint, ExpressionSyntax expression)
+        => SyntaxFactory.CalcStep(operatorToken, hint, expression, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new CalcStepSyntax instance.</summary>
+    public static CalcStepSyntax CalcStep(SyntaxToken operatorToken, ExpressionSyntax expression)
+        => SyntaxFactory.CalcStep(operatorToken, default, expression, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new ForAllStatementSyntax instance.</summary>
+    public static ForAllStatementSyntax ForAllStatement(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forAllKeyword, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax block)
+    {
+        if (forAllKeyword.Kind() != SyntaxKind.ForAllKeyword) throw new ArgumentException(nameof(forAllKeyword));
+        if (block == null) throw new ArgumentNullException(nameof(block));
+        return (ForAllStatementSyntax)Syntax.InternalSyntax.SyntaxFactory.ForAllStatement(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), (Syntax.InternalSyntax.SyntaxToken)forAllKeyword.Node!, variables.Node.ToGreenSeparatedList<Syntax.InternalSyntax.QuantifierVariableSyntax>(), contractClauses.Node.ToGreenList<Syntax.InternalSyntax.ContractClauseSyntax>(), (Syntax.InternalSyntax.BlockSyntax)block.Green).CreateRed();
+    }
+
+    /// <summary>Creates a new ForAllStatementSyntax instance.</summary>
+    public static ForAllStatementSyntax ForAllStatement(SyntaxList<AttributeListSyntax> attributeLists, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax block)
+        => SyntaxFactory.ForAllStatement(attributeLists, SyntaxFactory.Token(SyntaxKind.ForAllKeyword), variables, contractClauses, block);
+
+#pragma warning disable RS0027
+    /// <summary>Creates a new ForAllStatementSyntax instance.</summary>
+    public static ForAllStatementSyntax ForAllStatement(BlockSyntax? block = default)
+        => SyntaxFactory.ForAllStatement(default, SyntaxFactory.Token(SyntaxKind.ForAllKeyword), default, default, block ?? SyntaxFactory.Block());
+#pragma warning restore RS0027
+
+    /// <summary>Creates a new InvariantDeclarationSyntax instance.</summary>
+    public static InvariantDeclarationSyntax InvariantDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken invariantKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (invariantKeyword.Kind() != SyntaxKind.InvariantKeyword) throw new ArgumentException(nameof(invariantKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        return (InvariantDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.InvariantDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)invariantKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new InvariantDeclarationSyntax instance.</summary>
+    public static InvariantDeclarationSyntax InvariantDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, ExpressionSyntax condition)
+        => SyntaxFactory.InvariantDeclaration(attributeLists, modifiers, SyntaxFactory.Token(SyntaxKind.InvariantKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new InvariantDeclarationSyntax instance.</summary>
+    public static InvariantDeclarationSyntax InvariantDeclaration(ExpressionSyntax condition)
+        => SyntaxFactory.InvariantDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.InvariantKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new ContractsForDeclarationSyntax instance.</summary>
+    public static ContractsForDeclarationSyntax ContractsForDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken contractsKeyword, SyntaxToken forKeyword, TypeSyntax type, SyntaxToken openBraceToken, SyntaxList<MemberDeclarationSyntax> members, SyntaxToken closeBraceToken)
+    {
+        if (contractsKeyword.Kind() != SyntaxKind.ContractsKeyword) throw new ArgumentException(nameof(contractsKeyword));
+        if (forKeyword.Kind() != SyntaxKind.ForKeyword) throw new ArgumentException(nameof(forKeyword));
+        if (type == null) throw new ArgumentNullException(nameof(type));
+        if (openBraceToken.Kind() != SyntaxKind.OpenBraceToken) throw new ArgumentException(nameof(openBraceToken));
+        if (closeBraceToken.Kind() != SyntaxKind.CloseBraceToken) throw new ArgumentException(nameof(closeBraceToken));
+        return (ContractsForDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.ContractsForDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)contractsKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)forKeyword.Node!, (Syntax.InternalSyntax.TypeSyntax)type.Green, (Syntax.InternalSyntax.SyntaxToken)openBraceToken.Node!, members.Node.ToGreenList<Syntax.InternalSyntax.MemberDeclarationSyntax>(), (Syntax.InternalSyntax.SyntaxToken)closeBraceToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new ContractsForDeclarationSyntax instance.</summary>
+    public static ContractsForDeclarationSyntax ContractsForDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, SyntaxList<MemberDeclarationSyntax> members)
+        => SyntaxFactory.ContractsForDeclaration(attributeLists, modifiers, SyntaxFactory.Token(SyntaxKind.ContractsKeyword), SyntaxFactory.Token(SyntaxKind.ForKeyword), type, SyntaxFactory.Token(SyntaxKind.OpenBraceToken), members, SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+    /// <summary>Creates a new ContractsForDeclarationSyntax instance.</summary>
+    public static ContractsForDeclarationSyntax ContractsForDeclaration(TypeSyntax type)
+        => SyntaxFactory.ContractsForDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.ContractsKeyword), SyntaxFactory.Token(SyntaxKind.ForKeyword), type, SyntaxFactory.Token(SyntaxKind.OpenBraceToken), default, SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+    /// <summary>Creates a new SubsetTypeDeclarationSyntax instance.</summary>
+    public static SubsetTypeDeclarationSyntax SubsetTypeDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken typeKeyword, SyntaxToken identifier, SyntaxToken equalsToken, TypeSyntax baseType, SyntaxToken valueIdentifier, SyntaxToken whereKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (typeKeyword.Kind() != SyntaxKind.TypeKeyword) throw new ArgumentException(nameof(typeKeyword));
+        if (identifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(identifier));
+        if (equalsToken.Kind() != SyntaxKind.EqualsToken) throw new ArgumentException(nameof(equalsToken));
+        if (baseType == null) throw new ArgumentNullException(nameof(baseType));
+        if (valueIdentifier.Kind() != SyntaxKind.IdentifierToken) throw new ArgumentException(nameof(valueIdentifier));
+        if (whereKeyword.Kind() != SyntaxKind.WhereKeyword) throw new ArgumentException(nameof(whereKeyword));
+        if (condition == null) throw new ArgumentNullException(nameof(condition));
+        if (semicolonToken.Kind() != SyntaxKind.SemicolonToken) throw new ArgumentException(nameof(semicolonToken));
+        return (SubsetTypeDeclarationSyntax)Syntax.InternalSyntax.SyntaxFactory.SubsetTypeDeclaration(attributeLists.Node.ToGreenList<Syntax.InternalSyntax.AttributeListSyntax>(), modifiers.Node.ToGreenList<Syntax.InternalSyntax.SyntaxToken>(), (Syntax.InternalSyntax.SyntaxToken)typeKeyword.Node!, (Syntax.InternalSyntax.SyntaxToken)identifier.Node!, (Syntax.InternalSyntax.SyntaxToken)equalsToken.Node!, (Syntax.InternalSyntax.TypeSyntax)baseType.Green, (Syntax.InternalSyntax.SyntaxToken)valueIdentifier.Node!, (Syntax.InternalSyntax.SyntaxToken)whereKeyword.Node!, (Syntax.InternalSyntax.ExpressionSyntax)condition.Green, (Syntax.InternalSyntax.SyntaxToken)semicolonToken.Node!).CreateRed();
+    }
+
+    /// <summary>Creates a new SubsetTypeDeclarationSyntax instance.</summary>
+    public static SubsetTypeDeclarationSyntax SubsetTypeDeclaration(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, TypeSyntax baseType, SyntaxToken valueIdentifier, ExpressionSyntax condition)
+        => SyntaxFactory.SubsetTypeDeclaration(attributeLists, modifiers, SyntaxFactory.Token(SyntaxKind.TypeKeyword), identifier, SyntaxFactory.Token(SyntaxKind.EqualsToken), baseType, valueIdentifier, SyntaxFactory.Token(SyntaxKind.WhereKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new SubsetTypeDeclarationSyntax instance.</summary>
+    public static SubsetTypeDeclarationSyntax SubsetTypeDeclaration(SyntaxToken identifier, TypeSyntax baseType, SyntaxToken valueIdentifier, ExpressionSyntax condition)
+        => SyntaxFactory.SubsetTypeDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.TypeKeyword), identifier, SyntaxFactory.Token(SyntaxKind.EqualsToken), baseType, valueIdentifier, SyntaxFactory.Token(SyntaxKind.WhereKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+    /// <summary>Creates a new SubsetTypeDeclarationSyntax instance.</summary>
+    public static SubsetTypeDeclarationSyntax SubsetTypeDeclaration(string identifier, TypeSyntax baseType, string valueIdentifier, ExpressionSyntax condition)
+        => SyntaxFactory.SubsetTypeDeclaration(default, default(SyntaxTokenList), SyntaxFactory.Token(SyntaxKind.TypeKeyword), SyntaxFactory.Identifier(identifier), SyntaxFactory.Token(SyntaxKind.EqualsToken), baseType, SyntaxFactory.Identifier(valueIdentifier), SyntaxFactory.Token(SyntaxKind.WhereKeyword), condition, SyntaxFactory.Token(SyntaxKind.SemicolonToken));
 }

@@ -79,10 +79,13 @@ member_declaration
   | base_namespace_declaration
   | base_property_declaration
   | base_type_declaration
+  | contracts_for_declaration
   | delegate_declaration
   | enum_member_declaration
   | global_statement
   | incomplete_member
+  | invariant_declaration
+  | subset_type_declaration
   ;
 
 base_field_declaration
@@ -154,7 +157,7 @@ base_method_declaration
   ;
 
 constructor_declaration
-  : attribute_list* modifier* identifier_token parameter_list constructor_initializer? (block | (arrow_expression_clause ';'))
+  : attribute_list* modifier* identifier_token parameter_list constructor_initializer? contract_clause* (block | (arrow_expression_clause ';'))
   ;
 
 parameter_list
@@ -171,6 +174,49 @@ constructor_initializer
 
 argument_list
   : '(' (argument (',' argument)*)? ')'
+  ;
+
+contract_clause
+  : decreases_clause
+  | ensures_clause
+  | frame_clause
+  | ghost_index_clause
+  | invariant_clause
+  | requires_clause
+  | throws_clause
+  ;
+
+decreases_clause
+  : 'decreases' '*'? (expression (',' expression)*)?
+  ;
+
+ensures_clause
+  : 'ensures' expression
+  ;
+
+frame_clause
+  : 'modifies' expression (',' expression)*
+  | 'reads' expression (',' expression)*
+  ;
+
+ghost_index_clause
+  : 'ghost' 'index' identifier_token
+  ;
+
+invariant_clause
+  : 'invariant' expression
+  ;
+
+requires_clause
+  : 'requires' expression otherwise_clause?
+  ;
+
+otherwise_clause
+  : 'otherwise' type
+  ;
+
+throws_clause
+  : 'throws' type ensures_clause?
   ;
 
 block
@@ -194,7 +240,7 @@ destructor_declaration
   ;
 
 method_declaration
-  : attribute_list* modifier* type explicit_interface_specifier? identifier_token type_parameter_list? parameter_list type_parameter_constraint_clause* (block | (arrow_expression_clause ';'))
+  : attribute_list* modifier* type explicit_interface_specifier? identifier_token type_parameter_list? parameter_list type_parameter_constraint_clause* contract_clause* (block | (arrow_expression_clause ';'))
   ;
 
 type_parameter_list
@@ -278,11 +324,11 @@ accessor_list
   ;
 
 accessor_declaration
-  : attribute_list* modifier* ('get' | 'set' | 'init' | 'add' | 'remove' | identifier_token) (block | (arrow_expression_clause ';'))
+  : attribute_list* modifier* ('get' | 'set' | 'init' | 'add' | 'remove' | identifier_token) contract_clause* (block | (arrow_expression_clause ';'))
   ;
 
 indexer_declaration
-  : attribute_list* modifier* type explicit_interface_specifier? 'this' bracketed_parameter_list (accessor_list | (arrow_expression_clause ';'))
+  : attribute_list* modifier* type explicit_interface_specifier? 'this' bracketed_parameter_list contract_clause* (accessor_list | (arrow_expression_clause ';'))
   ;
 
 bracketed_parameter_list
@@ -290,7 +336,7 @@ bracketed_parameter_list
   ;
 
 property_declaration
-  : attribute_list* modifier* type explicit_interface_specifier? identifier_token (accessor_list | ((arrow_expression_clause | equals_value_clause) ';'))
+  : attribute_list* modifier* type explicit_interface_specifier? identifier_token contract_clause* (accessor_list | ((arrow_expression_clause | equals_value_clause) ';'))
   ;
 
 base_type_declaration
@@ -356,6 +402,10 @@ union_declaration
   : attribute_list* modifier* 'union' identifier_token type_parameter_list? parameter_list? base_list? type_parameter_constraint_clause* '{'? member_declaration* '}'? ';'?
   ;
 
+contracts_for_declaration
+  : attribute_list* modifier* 'contracts' 'for' type '{' member_declaration* '}'
+  ;
+
 delegate_declaration
   : attribute_list* modifier* 'delegate' type identifier_token type_parameter_list? parameter_list type_parameter_constraint_clause* ';'
   ;
@@ -366,6 +416,14 @@ global_statement
 
 incomplete_member
   : attribute_list* modifier* type?
+  ;
+
+invariant_declaration
+  : attribute_list* modifier* 'invariant' expression ';'
+  ;
+
+subset_type_declaration
+  : attribute_list* modifier* 'type' identifier_token '=' type identifier_token 'where' expression ';'
   ;
 
 type
@@ -462,8 +520,11 @@ tuple_element
   ;
 
 statement
-  : block
+  : assert_statement
+  | assume_statement
+  | block
   | break_statement
+  | calc_statement
   | checked_statement
   | common_for_each_statement
   | continue_statement
@@ -471,6 +532,7 @@ statement
   | empty_statement
   | expression_statement
   | fixed_statement
+  | for_all_statement
   | for_statement
   | goto_statement
   | if_statement
@@ -479,6 +541,7 @@ statement
   | local_function_statement
   | lock_statement
   | return_statement
+  | reveal_statement
   | switch_statement
   | throw_statement
   | try_statement
@@ -488,8 +551,31 @@ statement
   | yield_statement
   ;
 
+assert_statement
+  : attribute_list* 'assert' expression 'by'? block? ';'?
+  ;
+
+assume_statement
+  : attribute_list* 'assume' expression ';'
+  ;
+
 break_statement
   : attribute_list* 'break' identifier_name? ';'
+  ;
+
+calc_statement
+  : attribute_list* 'calc' '{' expression ';' calc_step* '}'
+  ;
+
+calc_step
+  : '!=' block? expression ';'
+  | '<' block? expression ';'
+  | '<=' block? expression ';'
+  | '<==>' block? expression ';'
+  | '==' block? expression ';'
+  | '==>' block? expression ';'
+  | '>' block? expression ';'
+  | '>=' block? expression ';'
   ;
 
 checked_statement
@@ -502,7 +588,7 @@ common_for_each_statement
   ;
 
 for_each_statement
-  : attribute_list* 'await'? 'foreach' '(' type identifier_token 'in' expression ')' statement
+  : attribute_list* 'await'? 'foreach' '(' type identifier_token 'in' expression ')' contract_clause* statement
   ;
 
 for_each_variable_statement
@@ -529,8 +615,16 @@ fixed_statement
   : attribute_list* 'fixed' '(' variable_declaration ')' statement
   ;
 
+for_all_statement
+  : attribute_list* 'forall' quantifier_variable (',' quantifier_variable)* contract_clause* block
+  ;
+
+quantifier_variable
+  : type? identifier_token 'in'? expression?
+  ;
+
 for_statement
-  : attribute_list* 'for' '(' (variable_declaration? | (expression (',' expression)*)?) ';' expression? ';' (expression (',' expression)*)? ')' statement
+  : attribute_list* 'for' '(' (variable_declaration? | (expression (',' expression)*)?) ';' expression? ';' (expression (',' expression)*)? ')' contract_clause* statement
   ;
 
 goto_statement
@@ -563,6 +657,10 @@ lock_statement
 
 return_statement
   : attribute_list* 'return' expression? ';'
+  ;
+
+reveal_statement
+  : attribute_list* 'reveal' expression ';'
   ;
 
 switch_statement
@@ -735,7 +833,7 @@ using_statement
   ;
 
 while_statement
-  : attribute_list* 'while' '(' expression ')' statement
+  : attribute_list* 'while' '(' expression ')' contract_clause* statement
   ;
 
 yield_statement
@@ -772,10 +870,12 @@ expression
   | make_ref_expression
   | member_access_expression
   | member_binding_expression
+  | old_expression
   | omitted_array_size_expression
   | parenthesized_expression
   | postfix_unary_expression
   | prefix_unary_expression
+  | quantifier_expression
   | query_expression
   | range_expression
   | ref_expression
@@ -852,7 +952,7 @@ object_creation_expression
   ;
 
 binary_expression
-  : expression ('+' | '-' | '*' | '/' | '%' | '<<' | '>>' | '>>>' | '||' | '&&' | '|' | '&' | '^' | '==' | '!=' | '<' | '<=' | '>' | '>=' | 'is' | 'as' | '??') expression
+  : expression ('+' | '-' | '*' | '/' | '%' | '<<' | '>>' | '>>>' | '||' | '&&' | '|' | '&' | '^' | '==' | '!=' | '<' | '<=' | '>' | '>=' | 'is' | 'as' | '??' | '==>' | '<==>' | 'in') expression
   ;
 
 cast_expression
@@ -1027,6 +1127,10 @@ member_binding_expression
   : '.' simple_name
   ;
 
+old_expression
+  : 'old' identifier_token? '(' expression ')'
+  ;
+
 omitted_array_size_expression
   : /* epsilon */
   ;
@@ -1049,6 +1153,19 @@ prefix_unary_expression
   | '--' expression
   | '^' expression
   | '~' expression
+  ;
+
+quantifier_expression
+  : 'count' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  | 'exists' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  | 'forall' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  | 'max' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  | 'min' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  | 'sum' quantifier_variable (',' quantifier_variable)* trigger_clause* '=>' expression
+  ;
+
+trigger_clause
+  : '[' 'trigger' expression (',' expression)* ']'
   ;
 
 query_expression

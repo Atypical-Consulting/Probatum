@@ -395,16 +395,16 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => InternalSyntaxFactory.YieldStatement(SyntaxKind.YieldReturnStatement, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.YieldKeyword), InternalSyntaxFactory.Token(SyntaxKind.ReturnKeyword), null, InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
 
         private static Syntax.InternalSyntax.WhileStatementSyntax GenerateWhileStatement()
-            => InternalSyntaxFactory.WhileStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.WhileKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => InternalSyntaxFactory.WhileStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.WhileKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), GenerateBlock());
 
         private static Syntax.InternalSyntax.DoStatementSyntax GenerateDoStatement()
             => InternalSyntaxFactory.DoStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.DoKeyword), GenerateBlock(), InternalSyntaxFactory.Token(SyntaxKind.WhileKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
 
         private static Syntax.InternalSyntax.ForStatementSyntax GenerateForStatement()
-            => InternalSyntaxFactory.ForStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.ForKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), null, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken), null, InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => InternalSyntaxFactory.ForStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.ForKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), null, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken), null, InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), GenerateBlock());
 
         private static Syntax.InternalSyntax.ForEachStatementSyntax GenerateForEachStatement()
-            => InternalSyntaxFactory.ForEachStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), null, InternalSyntaxFactory.Token(SyntaxKind.ForEachKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Identifier("Identifier"), InternalSyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => InternalSyntaxFactory.ForEachStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), null, InternalSyntaxFactory.Token(SyntaxKind.ForEachKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Identifier("Identifier"), InternalSyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), GenerateBlock());
 
         private static Syntax.InternalSyntax.ForEachVariableStatementSyntax GenerateForEachVariableStatement()
             => InternalSyntaxFactory.ForEachVariableStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), null, InternalSyntaxFactory.Token(SyntaxKind.ForEachKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
@@ -572,7 +572,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => InternalSyntaxFactory.ExplicitInterfaceSpecifier(GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.DotToken));
 
         private static Syntax.InternalSyntax.MethodDeclarationSyntax GenerateMethodDeclaration()
-            => InternalSyntaxFactory.MethodDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Identifier("Identifier"), null, GenerateParameterList(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.TypeParameterConstraintClauseSyntax>(), null, null, null);
+            => InternalSyntaxFactory.MethodDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Identifier("Identifier"), null, GenerateParameterList(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.TypeParameterConstraintClauseSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), null, null, null);
 
         private static Syntax.InternalSyntax.OperatorDeclarationSyntax GenerateOperatorDeclaration()
             => InternalSyntaxFactory.OperatorDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Token(SyntaxKind.OperatorKeyword), null, InternalSyntaxFactory.Token(SyntaxKind.PlusToken), GenerateParameterList(), null, null, null);
@@ -581,7 +581,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => InternalSyntaxFactory.ConversionOperatorDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.ImplicitKeyword), null, InternalSyntaxFactory.Token(SyntaxKind.OperatorKeyword), null, GenerateIdentifierName(), GenerateParameterList(), null, null, null);
 
         private static Syntax.InternalSyntax.ConstructorDeclarationSyntax GenerateConstructorDeclaration()
-            => InternalSyntaxFactory.ConstructorDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Identifier("Identifier"), GenerateParameterList(), null, null, null, null);
+            => InternalSyntaxFactory.ConstructorDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Identifier("Identifier"), GenerateParameterList(), null, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), null, null, null);
 
         private static Syntax.InternalSyntax.ConstructorInitializerSyntax GenerateConstructorInitializer()
             => InternalSyntaxFactory.ConstructorInitializer(SyntaxKind.BaseConstructorInitializer, InternalSyntaxFactory.Token(SyntaxKind.ColonToken), InternalSyntaxFactory.Token(SyntaxKind.BaseKeyword), GenerateArgumentList());
@@ -590,7 +590,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => InternalSyntaxFactory.DestructorDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.TildeToken), InternalSyntaxFactory.Identifier("Identifier"), GenerateParameterList(), null, null, null);
 
         private static Syntax.InternalSyntax.PropertyDeclarationSyntax GeneratePropertyDeclaration()
-            => InternalSyntaxFactory.PropertyDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Identifier("Identifier"), null, null, null, null);
+            => InternalSyntaxFactory.PropertyDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Identifier("Identifier"), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), null, null, null, null);
 
         private static Syntax.InternalSyntax.ArrowExpressionClauseSyntax GenerateArrowExpressionClause()
             => InternalSyntaxFactory.ArrowExpressionClause(InternalSyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), GenerateIdentifierName());
@@ -599,13 +599,13 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => InternalSyntaxFactory.EventDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.EventKeyword), GenerateIdentifierName(), null, InternalSyntaxFactory.Identifier("Identifier"), null, null);
 
         private static Syntax.InternalSyntax.IndexerDeclarationSyntax GenerateIndexerDeclaration()
-            => InternalSyntaxFactory.IndexerDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Token(SyntaxKind.ThisKeyword), GenerateBracketedParameterList(), null, null, null);
+            => InternalSyntaxFactory.IndexerDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), GenerateIdentifierName(), null, InternalSyntaxFactory.Token(SyntaxKind.ThisKeyword), GenerateBracketedParameterList(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), null, null, null);
 
         private static Syntax.InternalSyntax.AccessorListSyntax GenerateAccessorList()
             => InternalSyntaxFactory.AccessorList(InternalSyntaxFactory.Token(SyntaxKind.OpenBraceToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AccessorDeclarationSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseBraceToken));
 
         private static Syntax.InternalSyntax.AccessorDeclarationSyntax GenerateAccessorDeclaration()
-            => InternalSyntaxFactory.AccessorDeclaration(SyntaxKind.GetAccessorDeclaration, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.GetKeyword), null, null, null);
+            => InternalSyntaxFactory.AccessorDeclaration(SyntaxKind.GetAccessorDeclaration, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.GetKeyword), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), null, null, null);
 
         private static Syntax.InternalSyntax.ParameterListSyntax GenerateParameterList()
             => InternalSyntaxFactory.ParameterList(InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ParameterSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken));
@@ -759,6 +759,69 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
 
         private static Syntax.InternalSyntax.NullableDirectiveTriviaSyntax GenerateNullableDirectiveTrivia()
             => InternalSyntaxFactory.NullableDirectiveTrivia(InternalSyntaxFactory.Token(SyntaxKind.HashToken), InternalSyntaxFactory.Token(SyntaxKind.NullableKeyword), InternalSyntaxFactory.Token(SyntaxKind.EnableKeyword), null, InternalSyntaxFactory.Token(SyntaxKind.EndOfDirectiveToken), new bool());
+
+        private static Syntax.InternalSyntax.RequiresClauseSyntax GenerateRequiresClause()
+            => InternalSyntaxFactory.RequiresClause(InternalSyntaxFactory.Token(SyntaxKind.RequiresKeyword), GenerateIdentifierName(), null);
+
+        private static Syntax.InternalSyntax.OtherwiseClauseSyntax GenerateOtherwiseClause()
+            => InternalSyntaxFactory.OtherwiseClause(InternalSyntaxFactory.Token(SyntaxKind.OtherwiseKeyword), GenerateIdentifierName());
+
+        private static Syntax.InternalSyntax.EnsuresClauseSyntax GenerateEnsuresClause()
+            => InternalSyntaxFactory.EnsuresClause(InternalSyntaxFactory.Token(SyntaxKind.EnsuresKeyword), GenerateIdentifierName());
+
+        private static Syntax.InternalSyntax.FrameClauseSyntax GenerateFrameClause()
+            => InternalSyntaxFactory.FrameClause(SyntaxKind.ModifiesClause, InternalSyntaxFactory.Token(SyntaxKind.ModifiesKeyword), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>());
+
+        private static Syntax.InternalSyntax.DecreasesClauseSyntax GenerateDecreasesClause()
+            => InternalSyntaxFactory.DecreasesClause(InternalSyntaxFactory.Token(SyntaxKind.DecreasesKeyword), null, new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>());
+
+        private static Syntax.InternalSyntax.ThrowsClauseSyntax GenerateThrowsClause()
+            => InternalSyntaxFactory.ThrowsClause(InternalSyntaxFactory.Token(SyntaxKind.ThrowsKeyword), GenerateIdentifierName(), null);
+
+        private static Syntax.InternalSyntax.InvariantClauseSyntax GenerateInvariantClause()
+            => InternalSyntaxFactory.InvariantClause(InternalSyntaxFactory.Token(SyntaxKind.InvariantKeyword), GenerateIdentifierName());
+
+        private static Syntax.InternalSyntax.GhostIndexClauseSyntax GenerateGhostIndexClause()
+            => InternalSyntaxFactory.GhostIndexClause(InternalSyntaxFactory.Token(SyntaxKind.GhostKeyword), InternalSyntaxFactory.Token(SyntaxKind.IndexKeyword), InternalSyntaxFactory.Identifier("Identifier"));
+
+        private static Syntax.InternalSyntax.QuantifierExpressionSyntax GenerateQuantifierExpression()
+            => InternalSyntaxFactory.QuantifierExpression(SyntaxKind.ForAllExpression, InternalSyntaxFactory.Token(SyntaxKind.ForAllKeyword), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.QuantifierVariableSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.TriggerClauseSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), GenerateIdentifierName());
+
+        private static Syntax.InternalSyntax.QuantifierVariableSyntax GenerateQuantifierVariable()
+            => InternalSyntaxFactory.QuantifierVariable(null, InternalSyntaxFactory.Identifier("Identifier"), null, null);
+
+        private static Syntax.InternalSyntax.TriggerClauseSyntax GenerateTriggerClause()
+            => InternalSyntaxFactory.TriggerClause(InternalSyntaxFactory.Token(SyntaxKind.OpenBracketToken), InternalSyntaxFactory.Token(SyntaxKind.TriggerKeyword), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.ExpressionSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseBracketToken));
+
+        private static Syntax.InternalSyntax.OldExpressionSyntax GenerateOldExpression()
+            => InternalSyntaxFactory.OldExpression(InternalSyntaxFactory.Token(SyntaxKind.OldKeyword), null, InternalSyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.CloseParenToken));
+
+        private static Syntax.InternalSyntax.AssertStatementSyntax GenerateAssertStatement()
+            => InternalSyntaxFactory.AssertStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.AssertKeyword), GenerateIdentifierName(), null, null, null);
+
+        private static Syntax.InternalSyntax.AssumeStatementSyntax GenerateAssumeStatement()
+            => InternalSyntaxFactory.AssumeStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.AssumeKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static Syntax.InternalSyntax.RevealStatementSyntax GenerateRevealStatement()
+            => InternalSyntaxFactory.RevealStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.RevealKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static Syntax.InternalSyntax.CalcStatementSyntax GenerateCalcStatement()
+            => InternalSyntaxFactory.CalcStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CalcKeyword), InternalSyntaxFactory.Token(SyntaxKind.OpenBraceToken), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.CalcStepSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+        private static Syntax.InternalSyntax.CalcStepSyntax GenerateCalcStep()
+            => InternalSyntaxFactory.CalcStep(InternalSyntaxFactory.Token(SyntaxKind.EqualsEqualsToken), null, GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static Syntax.InternalSyntax.ForAllStatementSyntax GenerateForAllStatement()
+            => InternalSyntaxFactory.ForAllStatement(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.ForAllKeyword), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SeparatedSyntaxList<Syntax.InternalSyntax.QuantifierVariableSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.ContractClauseSyntax>(), GenerateBlock());
+
+        private static Syntax.InternalSyntax.InvariantDeclarationSyntax GenerateInvariantDeclaration()
+            => InternalSyntaxFactory.InvariantDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.InvariantKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static Syntax.InternalSyntax.ContractsForDeclarationSyntax GenerateContractsForDeclaration()
+            => InternalSyntaxFactory.ContractsForDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.ContractsKeyword), InternalSyntaxFactory.Token(SyntaxKind.ForKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.OpenBraceToken), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.MemberDeclarationSyntax>(), InternalSyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+        private static Syntax.InternalSyntax.SubsetTypeDeclarationSyntax GenerateSubsetTypeDeclaration()
+            => InternalSyntaxFactory.SubsetTypeDeclaration(new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.AttributeListSyntax>(), new Microsoft.CodeAnalysis.Syntax.InternalSyntax.SyntaxList<Syntax.InternalSyntax.SyntaxToken>(), InternalSyntaxFactory.Token(SyntaxKind.TypeKeyword), InternalSyntaxFactory.Identifier("Identifier"), InternalSyntaxFactory.Token(SyntaxKind.EqualsToken), GenerateIdentifierName(), InternalSyntaxFactory.Identifier("ValueIdentifier"), InternalSyntaxFactory.Token(SyntaxKind.WhereKeyword), GenerateIdentifierName(), InternalSyntaxFactory.Token(SyntaxKind.SemicolonToken));
         #endregion Green Generators
 
         #region Green Factory and Property Tests
@@ -2296,6 +2359,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.OpenParenToken, node.OpenParenToken.Kind);
             Assert.NotNull(node.Condition);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind);
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
 
             AttachAndCheckDiagnostics(node);
@@ -2333,6 +2397,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.SemicolonToken, node.SecondSemicolonToken.Kind);
             Assert.Equal(default, node.Incrementors);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind);
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
 
             AttachAndCheckDiagnostics(node);
@@ -2352,6 +2417,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.InKeyword, node.InKeyword.Kind);
             Assert.NotNull(node.Expression);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind);
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
 
             AttachAndCheckDiagnostics(node);
@@ -3136,6 +3202,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Null(node.TypeParameterList);
             Assert.NotNull(node.ParameterList);
             Assert.Equal(default, node.ConstraintClauses);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.SemicolonToken);
@@ -3193,6 +3260,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind);
             Assert.NotNull(node.ParameterList);
             Assert.Null(node.Initializer);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.SemicolonToken);
@@ -3239,6 +3307,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.NotNull(node.Type);
             Assert.Null(node.ExplicitInterfaceSpecifier);
             Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.AccessorList);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.Initializer);
@@ -3286,6 +3355,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Null(node.ExplicitInterfaceSpecifier);
             Assert.Equal(SyntaxKind.ThisKeyword, node.ThisKeyword.Kind);
             Assert.NotNull(node.ParameterList);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.AccessorList);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.SemicolonToken);
@@ -3313,6 +3383,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(default, node.AttributeLists);
             Assert.Equal(default, node.Modifiers);
             Assert.Equal(SyntaxKind.GetKeyword, node.Keyword.Kind);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.SemicolonToken);
@@ -3984,6 +4055,286 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Null(node.TargetToken);
             Assert.Equal(SyntaxKind.EndOfDirectiveToken, node.EndOfDirectiveToken.Kind);
             Assert.Equal(new bool(), node.IsActive);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestRequiresClauseFactoryAndProperties()
+        {
+            var node = GenerateRequiresClause();
+
+            Assert.Equal(SyntaxKind.RequiresKeyword, node.RequiresKeyword.Kind);
+            Assert.NotNull(node.Condition);
+            Assert.Null(node.Otherwise);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseFactoryAndProperties()
+        {
+            var node = GenerateOtherwiseClause();
+
+            Assert.Equal(SyntaxKind.OtherwiseKeyword, node.OtherwiseKeyword.Kind);
+            Assert.NotNull(node.Type);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestEnsuresClauseFactoryAndProperties()
+        {
+            var node = GenerateEnsuresClause();
+
+            Assert.Equal(SyntaxKind.EnsuresKeyword, node.EnsuresKeyword.Kind);
+            Assert.NotNull(node.Condition);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestFrameClauseFactoryAndProperties()
+        {
+            var node = GenerateFrameClause();
+
+            Assert.Equal(SyntaxKind.ModifiesKeyword, node.Keyword.Kind);
+            Assert.Equal(default, node.Expressions);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestDecreasesClauseFactoryAndProperties()
+        {
+            var node = GenerateDecreasesClause();
+
+            Assert.Equal(SyntaxKind.DecreasesKeyword, node.DecreasesKeyword.Kind);
+            Assert.Null(node.AsteriskToken);
+            Assert.Equal(default, node.Expressions);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestThrowsClauseFactoryAndProperties()
+        {
+            var node = GenerateThrowsClause();
+
+            Assert.Equal(SyntaxKind.ThrowsKeyword, node.ThrowsKeyword.Kind);
+            Assert.NotNull(node.Type);
+            Assert.Null(node.Ensures);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestInvariantClauseFactoryAndProperties()
+        {
+            var node = GenerateInvariantClause();
+
+            Assert.Equal(SyntaxKind.InvariantKeyword, node.InvariantKeyword.Kind);
+            Assert.NotNull(node.Condition);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseFactoryAndProperties()
+        {
+            var node = GenerateGhostIndexClause();
+
+            Assert.Equal(SyntaxKind.GhostKeyword, node.GhostKeyword.Kind);
+            Assert.Equal(SyntaxKind.IndexKeyword, node.IndexKeyword.Kind);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionFactoryAndProperties()
+        {
+            var node = GenerateQuantifierExpression();
+
+            Assert.Equal(SyntaxKind.ForAllKeyword, node.Keyword.Kind);
+            Assert.Equal(default, node.Variables);
+            Assert.Equal(default, node.Triggers);
+            Assert.Equal(SyntaxKind.EqualsGreaterThanToken, node.ArrowToken.Kind);
+            Assert.NotNull(node.Body);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestQuantifierVariableFactoryAndProperties()
+        {
+            var node = GenerateQuantifierVariable();
+
+            Assert.Null(node.Type);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind);
+            Assert.Null(node.InKeyword);
+            Assert.Null(node.Collection);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestTriggerClauseFactoryAndProperties()
+        {
+            var node = GenerateTriggerClause();
+
+            Assert.Equal(SyntaxKind.OpenBracketToken, node.OpenBracketToken.Kind);
+            Assert.Equal(SyntaxKind.TriggerKeyword, node.TriggerKeyword.Kind);
+            Assert.Equal(default, node.Expressions);
+            Assert.Equal(SyntaxKind.CloseBracketToken, node.CloseBracketToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestOldExpressionFactoryAndProperties()
+        {
+            var node = GenerateOldExpression();
+
+            Assert.Equal(SyntaxKind.OldKeyword, node.OldKeyword.Kind);
+            Assert.Null(node.Label);
+            Assert.Equal(SyntaxKind.OpenParenToken, node.OpenParenToken.Kind);
+            Assert.NotNull(node.Expression);
+            Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestAssertStatementFactoryAndProperties()
+        {
+            var node = GenerateAssertStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.AssertKeyword, node.AssertKeyword.Kind);
+            Assert.NotNull(node.Condition);
+            Assert.Null(node.ByKeyword);
+            Assert.Null(node.Proof);
+            Assert.Null(node.SemicolonToken);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestAssumeStatementFactoryAndProperties()
+        {
+            var node = GenerateAssumeStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.AssumeKeyword, node.AssumeKeyword.Kind);
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestRevealStatementFactoryAndProperties()
+        {
+            var node = GenerateRevealStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.RevealKeyword, node.RevealKeyword.Kind);
+            Assert.NotNull(node.Function);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestCalcStatementFactoryAndProperties()
+        {
+            var node = GenerateCalcStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.CalcKeyword, node.CalcKeyword.Kind);
+            Assert.Equal(SyntaxKind.OpenBraceToken, node.OpenBraceToken.Kind);
+            Assert.NotNull(node.First);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
+            Assert.Equal(default, node.Steps);
+            Assert.Equal(SyntaxKind.CloseBraceToken, node.CloseBraceToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestCalcStepFactoryAndProperties()
+        {
+            var node = GenerateCalcStep();
+
+            Assert.Equal(SyntaxKind.EqualsEqualsToken, node.OperatorToken.Kind);
+            Assert.Null(node.Hint);
+            Assert.NotNull(node.Expression);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestForAllStatementFactoryAndProperties()
+        {
+            var node = GenerateForAllStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.ForAllKeyword, node.ForAllKeyword.Kind);
+            Assert.Equal(default, node.Variables);
+            Assert.Equal(default, node.ContractClauses);
+            Assert.NotNull(node.Block);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationFactoryAndProperties()
+        {
+            var node = GenerateInvariantDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.InvariantKeyword, node.InvariantKeyword.Kind);
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationFactoryAndProperties()
+        {
+            var node = GenerateContractsForDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.ContractsKeyword, node.ContractsKeyword.Kind);
+            Assert.Equal(SyntaxKind.ForKeyword, node.ForKeyword.Kind);
+            Assert.NotNull(node.Type);
+            Assert.Equal(SyntaxKind.OpenBraceToken, node.OpenBraceToken.Kind);
+            Assert.Equal(default, node.Members);
+            Assert.Equal(SyntaxKind.CloseBraceToken, node.CloseBraceToken.Kind);
+
+            AttachAndCheckDiagnostics(node);
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationFactoryAndProperties()
+        {
+            var node = GenerateSubsetTypeDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.TypeKeyword, node.TypeKeyword.Kind);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind);
+            Assert.Equal(SyntaxKind.EqualsToken, node.EqualsToken.Kind);
+            Assert.NotNull(node.BaseType);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.ValueIdentifier.Kind);
+            Assert.Equal(SyntaxKind.WhereKeyword, node.WhereKeyword.Kind);
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind);
 
             AttachAndCheckDiagnostics(node);
         }
@@ -10489,6 +10840,552 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
 
             Assert.Same(oldNode, newNode);
         }
+
+        [Fact]
+        public void TestRequiresClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateRequiresClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestRequiresClauseIdentityRewriter()
+        {
+            var oldNode = GenerateRequiresClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateOtherwiseClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseIdentityRewriter()
+        {
+            var oldNode = GenerateOtherwiseClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestEnsuresClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateEnsuresClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestEnsuresClauseIdentityRewriter()
+        {
+            var oldNode = GenerateEnsuresClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestFrameClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateFrameClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestFrameClauseIdentityRewriter()
+        {
+            var oldNode = GenerateFrameClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestDecreasesClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateDecreasesClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestDecreasesClauseIdentityRewriter()
+        {
+            var oldNode = GenerateDecreasesClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestThrowsClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateThrowsClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestThrowsClauseIdentityRewriter()
+        {
+            var oldNode = GenerateThrowsClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestInvariantClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateInvariantClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestInvariantClauseIdentityRewriter()
+        {
+            var oldNode = GenerateInvariantClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateGhostIndexClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseIdentityRewriter()
+        {
+            var oldNode = GenerateGhostIndexClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionTokenDeleteRewriter()
+        {
+            var oldNode = GenerateQuantifierExpression();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionIdentityRewriter()
+        {
+            var oldNode = GenerateQuantifierExpression();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestQuantifierVariableTokenDeleteRewriter()
+        {
+            var oldNode = GenerateQuantifierVariable();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestQuantifierVariableIdentityRewriter()
+        {
+            var oldNode = GenerateQuantifierVariable();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestTriggerClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateTriggerClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestTriggerClauseIdentityRewriter()
+        {
+            var oldNode = GenerateTriggerClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestOldExpressionTokenDeleteRewriter()
+        {
+            var oldNode = GenerateOldExpression();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestOldExpressionIdentityRewriter()
+        {
+            var oldNode = GenerateOldExpression();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestAssertStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateAssertStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestAssertStatementIdentityRewriter()
+        {
+            var oldNode = GenerateAssertStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestAssumeStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateAssumeStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestAssumeStatementIdentityRewriter()
+        {
+            var oldNode = GenerateAssumeStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestRevealStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateRevealStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestRevealStatementIdentityRewriter()
+        {
+            var oldNode = GenerateRevealStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestCalcStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateCalcStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestCalcStatementIdentityRewriter()
+        {
+            var oldNode = GenerateCalcStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestCalcStepTokenDeleteRewriter()
+        {
+            var oldNode = GenerateCalcStep();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestCalcStepIdentityRewriter()
+        {
+            var oldNode = GenerateCalcStep();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestForAllStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateForAllStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestForAllStatementIdentityRewriter()
+        {
+            var oldNode = GenerateForAllStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateInvariantDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateInvariantDeclaration();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateContractsForDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateContractsForDeclaration();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateSubsetTypeDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateSubsetTypeDeclaration();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
         #endregion Green Rewriters
     }
 
@@ -10880,16 +11777,16 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => SyntaxFactory.YieldStatement(SyntaxKind.YieldReturnStatement, new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.YieldKeyword), SyntaxFactory.Token(SyntaxKind.ReturnKeyword), default(ExpressionSyntax), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
 
         private static WhileStatementSyntax GenerateWhileStatement()
-            => SyntaxFactory.WhileStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => SyntaxFactory.WhileStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), new SyntaxList<ContractClauseSyntax>(), GenerateBlock());
 
         private static DoStatementSyntax GenerateDoStatement()
             => SyntaxFactory.DoStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.DoKeyword), GenerateBlock(), SyntaxFactory.Token(SyntaxKind.WhileKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
 
         private static ForStatementSyntax GenerateForStatement()
-            => SyntaxFactory.ForStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), default(VariableDeclarationSyntax), new SeparatedSyntaxList<ExpressionSyntax>(), SyntaxFactory.Token(SyntaxKind.SemicolonToken), default(ExpressionSyntax), SyntaxFactory.Token(SyntaxKind.SemicolonToken), new SeparatedSyntaxList<ExpressionSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => SyntaxFactory.ForStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.ForKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), default(VariableDeclarationSyntax), new SeparatedSyntaxList<ExpressionSyntax>(), SyntaxFactory.Token(SyntaxKind.SemicolonToken), default(ExpressionSyntax), SyntaxFactory.Token(SyntaxKind.SemicolonToken), new SeparatedSyntaxList<ExpressionSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), new SyntaxList<ContractClauseSyntax>(), GenerateBlock());
 
         private static ForEachStatementSyntax GenerateForEachStatement()
-            => SyntaxFactory.ForEachStatement(new SyntaxList<AttributeListSyntax>(), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Identifier("Identifier"), SyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
+            => SyntaxFactory.ForEachStatement(new SyntaxList<AttributeListSyntax>(), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Identifier("Identifier"), SyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), new SyntaxList<ContractClauseSyntax>(), GenerateBlock());
 
         private static ForEachVariableStatementSyntax GenerateForEachVariableStatement()
             => SyntaxFactory.ForEachVariableStatement(new SyntaxList<AttributeListSyntax>(), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.ForEachKeyword), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.InKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken), GenerateBlock());
@@ -11057,7 +11954,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => SyntaxFactory.ExplicitInterfaceSpecifier(GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.DotToken));
 
         private static MethodDeclarationSyntax GenerateMethodDeclaration()
-            => SyntaxFactory.MethodDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Identifier("Identifier"), default(TypeParameterListSyntax), GenerateParameterList(), new SyntaxList<TypeParameterConstraintClauseSyntax>(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
+            => SyntaxFactory.MethodDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Identifier("Identifier"), default(TypeParameterListSyntax), GenerateParameterList(), new SyntaxList<TypeParameterConstraintClauseSyntax>(), new SyntaxList<ContractClauseSyntax>(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static OperatorDeclarationSyntax GenerateOperatorDeclaration()
             => SyntaxFactory.OperatorDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Token(SyntaxKind.OperatorKeyword), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.PlusToken), GenerateParameterList(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
@@ -11066,7 +11963,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => SyntaxFactory.ConversionOperatorDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.ImplicitKeyword), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Token(SyntaxKind.OperatorKeyword), default(SyntaxToken), GenerateIdentifierName(), GenerateParameterList(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static ConstructorDeclarationSyntax GenerateConstructorDeclaration()
-            => SyntaxFactory.ConstructorDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Identifier("Identifier"), GenerateParameterList(), default(ConstructorInitializerSyntax), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
+            => SyntaxFactory.ConstructorDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Identifier("Identifier"), GenerateParameterList(), default(ConstructorInitializerSyntax), new SyntaxList<ContractClauseSyntax>(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static ConstructorInitializerSyntax GenerateConstructorInitializer()
             => SyntaxFactory.ConstructorInitializer(SyntaxKind.BaseConstructorInitializer, SyntaxFactory.Token(SyntaxKind.ColonToken), SyntaxFactory.Token(SyntaxKind.BaseKeyword), GenerateArgumentList());
@@ -11075,7 +11972,7 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => SyntaxFactory.DestructorDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.TildeToken), SyntaxFactory.Identifier("Identifier"), GenerateParameterList(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static PropertyDeclarationSyntax GeneratePropertyDeclaration()
-            => SyntaxFactory.PropertyDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Identifier("Identifier"), default(AccessorListSyntax), default(ArrowExpressionClauseSyntax), default(EqualsValueClauseSyntax), default(SyntaxToken));
+            => SyntaxFactory.PropertyDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Identifier("Identifier"), new SyntaxList<ContractClauseSyntax>(), default(AccessorListSyntax), default(ArrowExpressionClauseSyntax), default(EqualsValueClauseSyntax), default(SyntaxToken));
 
         private static ArrowExpressionClauseSyntax GenerateArrowExpressionClause()
             => SyntaxFactory.ArrowExpressionClause(SyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), GenerateIdentifierName());
@@ -11084,13 +11981,13 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             => SyntaxFactory.EventDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.EventKeyword), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Identifier("Identifier"), default(AccessorListSyntax), default(SyntaxToken));
 
         private static IndexerDeclarationSyntax GenerateIndexerDeclaration()
-            => SyntaxFactory.IndexerDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Token(SyntaxKind.ThisKeyword), GenerateBracketedParameterList(), default(AccessorListSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
+            => SyntaxFactory.IndexerDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), GenerateIdentifierName(), default(ExplicitInterfaceSpecifierSyntax), SyntaxFactory.Token(SyntaxKind.ThisKeyword), GenerateBracketedParameterList(), new SyntaxList<ContractClauseSyntax>(), default(AccessorListSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static AccessorListSyntax GenerateAccessorList()
             => SyntaxFactory.AccessorList(SyntaxFactory.Token(SyntaxKind.OpenBraceToken), new SyntaxList<AccessorDeclarationSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
 
         private static AccessorDeclarationSyntax GenerateAccessorDeclaration()
-            => SyntaxFactory.AccessorDeclaration(SyntaxKind.GetAccessorDeclaration, new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.GetKeyword), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
+            => SyntaxFactory.AccessorDeclaration(SyntaxKind.GetAccessorDeclaration, new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.GetKeyword), new SyntaxList<ContractClauseSyntax>(), default(BlockSyntax), default(ArrowExpressionClauseSyntax), default(SyntaxToken));
 
         private static ParameterListSyntax GenerateParameterList()
             => SyntaxFactory.ParameterList(SyntaxFactory.Token(SyntaxKind.OpenParenToken), new SeparatedSyntaxList<ParameterSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseParenToken));
@@ -11244,6 +12141,69 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
 
         private static NullableDirectiveTriviaSyntax GenerateNullableDirectiveTrivia()
             => SyntaxFactory.NullableDirectiveTrivia(SyntaxFactory.Token(SyntaxKind.HashToken), SyntaxFactory.Token(SyntaxKind.NullableKeyword), SyntaxFactory.Token(SyntaxKind.EnableKeyword), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.EndOfDirectiveToken), new bool());
+
+        private static RequiresClauseSyntax GenerateRequiresClause()
+            => SyntaxFactory.RequiresClause(SyntaxFactory.Token(SyntaxKind.RequiresKeyword), GenerateIdentifierName(), default(OtherwiseClauseSyntax));
+
+        private static OtherwiseClauseSyntax GenerateOtherwiseClause()
+            => SyntaxFactory.OtherwiseClause(SyntaxFactory.Token(SyntaxKind.OtherwiseKeyword), GenerateIdentifierName());
+
+        private static EnsuresClauseSyntax GenerateEnsuresClause()
+            => SyntaxFactory.EnsuresClause(SyntaxFactory.Token(SyntaxKind.EnsuresKeyword), GenerateIdentifierName());
+
+        private static FrameClauseSyntax GenerateFrameClause()
+            => SyntaxFactory.FrameClause(SyntaxKind.ModifiesClause, SyntaxFactory.Token(SyntaxKind.ModifiesKeyword), new SeparatedSyntaxList<ExpressionSyntax>());
+
+        private static DecreasesClauseSyntax GenerateDecreasesClause()
+            => SyntaxFactory.DecreasesClause(SyntaxFactory.Token(SyntaxKind.DecreasesKeyword), default(SyntaxToken), new SeparatedSyntaxList<ExpressionSyntax>());
+
+        private static ThrowsClauseSyntax GenerateThrowsClause()
+            => SyntaxFactory.ThrowsClause(SyntaxFactory.Token(SyntaxKind.ThrowsKeyword), GenerateIdentifierName(), default(EnsuresClauseSyntax));
+
+        private static InvariantClauseSyntax GenerateInvariantClause()
+            => SyntaxFactory.InvariantClause(SyntaxFactory.Token(SyntaxKind.InvariantKeyword), GenerateIdentifierName());
+
+        private static GhostIndexClauseSyntax GenerateGhostIndexClause()
+            => SyntaxFactory.GhostIndexClause(SyntaxFactory.Token(SyntaxKind.GhostKeyword), SyntaxFactory.Token(SyntaxKind.IndexKeyword), SyntaxFactory.Identifier("Identifier"));
+
+        private static QuantifierExpressionSyntax GenerateQuantifierExpression()
+            => SyntaxFactory.QuantifierExpression(SyntaxKind.ForAllExpression, SyntaxFactory.Token(SyntaxKind.ForAllKeyword), new SeparatedSyntaxList<QuantifierVariableSyntax>(), new SyntaxList<TriggerClauseSyntax>(), SyntaxFactory.Token(SyntaxKind.EqualsGreaterThanToken), GenerateIdentifierName());
+
+        private static QuantifierVariableSyntax GenerateQuantifierVariable()
+            => SyntaxFactory.QuantifierVariable(default(TypeSyntax), SyntaxFactory.Identifier("Identifier"), default(SyntaxToken), default(ExpressionSyntax));
+
+        private static TriggerClauseSyntax GenerateTriggerClause()
+            => SyntaxFactory.TriggerClause(SyntaxFactory.Token(SyntaxKind.OpenBracketToken), SyntaxFactory.Token(SyntaxKind.TriggerKeyword), new SeparatedSyntaxList<ExpressionSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseBracketToken));
+
+        private static OldExpressionSyntax GenerateOldExpression()
+            => SyntaxFactory.OldExpression(SyntaxFactory.Token(SyntaxKind.OldKeyword), default(SyntaxToken), SyntaxFactory.Token(SyntaxKind.OpenParenToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.CloseParenToken));
+
+        private static AssertStatementSyntax GenerateAssertStatement()
+            => SyntaxFactory.AssertStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.AssertKeyword), GenerateIdentifierName(), default(SyntaxToken), default(BlockSyntax), default(SyntaxToken));
+
+        private static AssumeStatementSyntax GenerateAssumeStatement()
+            => SyntaxFactory.AssumeStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.AssumeKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static RevealStatementSyntax GenerateRevealStatement()
+            => SyntaxFactory.RevealStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.RevealKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static CalcStatementSyntax GenerateCalcStatement()
+            => SyntaxFactory.CalcStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.CalcKeyword), SyntaxFactory.Token(SyntaxKind.OpenBraceToken), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken), new SyntaxList<CalcStepSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+        private static CalcStepSyntax GenerateCalcStep()
+            => SyntaxFactory.CalcStep(SyntaxFactory.Token(SyntaxKind.EqualsEqualsToken), default(BlockSyntax), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static ForAllStatementSyntax GenerateForAllStatement()
+            => SyntaxFactory.ForAllStatement(new SyntaxList<AttributeListSyntax>(), SyntaxFactory.Token(SyntaxKind.ForAllKeyword), new SeparatedSyntaxList<QuantifierVariableSyntax>(), new SyntaxList<ContractClauseSyntax>(), GenerateBlock());
+
+        private static InvariantDeclarationSyntax GenerateInvariantDeclaration()
+            => SyntaxFactory.InvariantDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.InvariantKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
+
+        private static ContractsForDeclarationSyntax GenerateContractsForDeclaration()
+            => SyntaxFactory.ContractsForDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.ContractsKeyword), SyntaxFactory.Token(SyntaxKind.ForKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.OpenBraceToken), new SyntaxList<MemberDeclarationSyntax>(), SyntaxFactory.Token(SyntaxKind.CloseBraceToken));
+
+        private static SubsetTypeDeclarationSyntax GenerateSubsetTypeDeclaration()
+            => SyntaxFactory.SubsetTypeDeclaration(new SyntaxList<AttributeListSyntax>(), new SyntaxTokenList(), SyntaxFactory.Token(SyntaxKind.TypeKeyword), SyntaxFactory.Identifier("Identifier"), SyntaxFactory.Token(SyntaxKind.EqualsToken), GenerateIdentifierName(), SyntaxFactory.Identifier("ValueIdentifier"), SyntaxFactory.Token(SyntaxKind.WhereKeyword), GenerateIdentifierName(), SyntaxFactory.Token(SyntaxKind.SemicolonToken));
         #endregion Red Generators
 
         #region Red Factory and Property Tests
@@ -12909,8 +13869,9 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.OpenParenToken, node.OpenParenToken.Kind());
             Assert.NotNull(node.Condition);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind());
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithWhileKeyword(node.WhileKeyword).WithOpenParenToken(node.OpenParenToken).WithCondition(node.Condition).WithCloseParenToken(node.CloseParenToken).WithStatement(node.Statement);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithWhileKeyword(node.WhileKeyword).WithOpenParenToken(node.OpenParenToken).WithCondition(node.Condition).WithCloseParenToken(node.CloseParenToken).WithContractClauses(node.ContractClauses).WithStatement(node.Statement);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -12948,8 +13909,9 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.SemicolonToken, node.SecondSemicolonToken.Kind());
             Assert.Equal(default, node.Incrementors);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind());
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithForKeyword(node.ForKeyword).WithOpenParenToken(node.OpenParenToken).WithDeclaration(node.Declaration).WithInitializers(node.Initializers).WithFirstSemicolonToken(node.FirstSemicolonToken).WithCondition(node.Condition).WithSecondSemicolonToken(node.SecondSemicolonToken).WithIncrementors(node.Incrementors).WithCloseParenToken(node.CloseParenToken).WithStatement(node.Statement);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithForKeyword(node.ForKeyword).WithOpenParenToken(node.OpenParenToken).WithDeclaration(node.Declaration).WithInitializers(node.Initializers).WithFirstSemicolonToken(node.FirstSemicolonToken).WithCondition(node.Condition).WithSecondSemicolonToken(node.SecondSemicolonToken).WithIncrementors(node.Incrementors).WithCloseParenToken(node.CloseParenToken).WithContractClauses(node.ContractClauses).WithStatement(node.Statement);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -12968,8 +13930,9 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.InKeyword, node.InKeyword.Kind());
             Assert.NotNull(node.Expression);
             Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind());
+            Assert.Equal(default, node.ContractClauses);
             Assert.NotNull(node.Statement);
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithAwaitKeyword(node.AwaitKeyword).WithForEachKeyword(node.ForEachKeyword).WithOpenParenToken(node.OpenParenToken).WithType(node.Type).WithIdentifier(node.Identifier).WithInKeyword(node.InKeyword).WithExpression(node.Expression).WithCloseParenToken(node.CloseParenToken).WithStatement(node.Statement);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithAwaitKeyword(node.AwaitKeyword).WithForEachKeyword(node.ForEachKeyword).WithOpenParenToken(node.OpenParenToken).WithType(node.Type).WithIdentifier(node.Identifier).WithInKeyword(node.InKeyword).WithExpression(node.Expression).WithCloseParenToken(node.CloseParenToken).WithContractClauses(node.ContractClauses).WithStatement(node.Statement);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -13808,10 +14771,11 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Null(node.TypeParameterList);
             Assert.NotNull(node.ParameterList);
             Assert.Equal(default, node.ConstraintClauses);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithReturnType(node.ReturnType).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithIdentifier(node.Identifier).WithTypeParameterList(node.TypeParameterList).WithParameterList(node.ParameterList).WithConstraintClauses(node.ConstraintClauses).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithReturnType(node.ReturnType).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithIdentifier(node.Identifier).WithTypeParameterList(node.TypeParameterList).WithParameterList(node.ParameterList).WithConstraintClauses(node.ConstraintClauses).WithContractClauses(node.ContractClauses).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -13868,10 +14832,11 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind());
             Assert.NotNull(node.ParameterList);
             Assert.Null(node.Initializer);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithIdentifier(node.Identifier).WithParameterList(node.ParameterList).WithInitializer(node.Initializer).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithIdentifier(node.Identifier).WithParameterList(node.ParameterList).WithInitializer(node.Initializer).WithContractClauses(node.ContractClauses).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -13917,11 +14882,12 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.NotNull(node.Type);
             Assert.Null(node.ExplicitInterfaceSpecifier);
             Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind());
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.AccessorList);
             Assert.Null(node.ExpressionBody);
             Assert.Null(node.Initializer);
             Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithType(node.Type).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithIdentifier(node.Identifier).WithAccessorList(node.AccessorList).WithExpressionBody(node.ExpressionBody).WithInitializer(node.Initializer).WithSemicolonToken(node.SemicolonToken);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithType(node.Type).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithIdentifier(node.Identifier).WithContractClauses(node.ContractClauses).WithAccessorList(node.AccessorList).WithExpressionBody(node.ExpressionBody).WithInitializer(node.Initializer).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -13967,10 +14933,11 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Null(node.ExplicitInterfaceSpecifier);
             Assert.Equal(SyntaxKind.ThisKeyword, node.ThisKeyword.Kind());
             Assert.NotNull(node.ParameterList);
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.AccessorList);
             Assert.Null(node.ExpressionBody);
             Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithType(node.Type).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithThisKeyword(node.ThisKeyword).WithParameterList(node.ParameterList).WithAccessorList(node.AccessorList).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithType(node.Type).WithExplicitInterfaceSpecifier(node.ExplicitInterfaceSpecifier).WithThisKeyword(node.ThisKeyword).WithParameterList(node.ParameterList).WithContractClauses(node.ContractClauses).WithAccessorList(node.AccessorList).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -13996,10 +14963,11 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(default, node.AttributeLists);
             Assert.Equal(default, node.Modifiers);
             Assert.Equal(SyntaxKind.GetKeyword, node.Keyword.Kind());
+            Assert.Equal(default, node.ContractClauses);
             Assert.Null(node.Body);
             Assert.Null(node.ExpressionBody);
             Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
-            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithKeyword(node.Keyword).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithKeyword(node.Keyword).WithContractClauses(node.ContractClauses).WithBody(node.Body).WithExpressionBody(node.ExpressionBody).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -14719,6 +15687,307 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             Assert.Equal(SyntaxKind.EndOfDirectiveToken, node.EndOfDirectiveToken.Kind());
             Assert.Equal(new bool(), node.IsActive);
             var newNode = node.WithHashToken(node.HashToken).WithNullableKeyword(node.NullableKeyword).WithSettingToken(node.SettingToken).WithTargetToken(node.TargetToken).WithEndOfDirectiveToken(node.EndOfDirectiveToken).WithIsActive(node.IsActive);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestRequiresClauseFactoryAndProperties()
+        {
+            var node = GenerateRequiresClause();
+
+            Assert.Equal(SyntaxKind.RequiresKeyword, node.RequiresKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            Assert.Null(node.Otherwise);
+            var newNode = node.WithRequiresKeyword(node.RequiresKeyword).WithCondition(node.Condition).WithOtherwise(node.Otherwise);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseFactoryAndProperties()
+        {
+            var node = GenerateOtherwiseClause();
+
+            Assert.Equal(SyntaxKind.OtherwiseKeyword, node.OtherwiseKeyword.Kind());
+            Assert.NotNull(node.Type);
+            var newNode = node.WithOtherwiseKeyword(node.OtherwiseKeyword).WithType(node.Type);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestEnsuresClauseFactoryAndProperties()
+        {
+            var node = GenerateEnsuresClause();
+
+            Assert.Equal(SyntaxKind.EnsuresKeyword, node.EnsuresKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            var newNode = node.WithEnsuresKeyword(node.EnsuresKeyword).WithCondition(node.Condition);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestFrameClauseFactoryAndProperties()
+        {
+            var node = GenerateFrameClause();
+
+            Assert.Equal(SyntaxKind.ModifiesKeyword, node.Keyword.Kind());
+            Assert.Equal(default, node.Expressions);
+            var newNode = node.WithKeyword(node.Keyword).WithExpressions(node.Expressions);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestDecreasesClauseFactoryAndProperties()
+        {
+            var node = GenerateDecreasesClause();
+
+            Assert.Equal(SyntaxKind.DecreasesKeyword, node.DecreasesKeyword.Kind());
+            Assert.Equal(SyntaxKind.None, node.AsteriskToken.Kind());
+            Assert.Equal(default, node.Expressions);
+            var newNode = node.WithDecreasesKeyword(node.DecreasesKeyword).WithAsteriskToken(node.AsteriskToken).WithExpressions(node.Expressions);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestThrowsClauseFactoryAndProperties()
+        {
+            var node = GenerateThrowsClause();
+
+            Assert.Equal(SyntaxKind.ThrowsKeyword, node.ThrowsKeyword.Kind());
+            Assert.NotNull(node.Type);
+            Assert.Null(node.Ensures);
+            var newNode = node.WithThrowsKeyword(node.ThrowsKeyword).WithType(node.Type).WithEnsures(node.Ensures);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestInvariantClauseFactoryAndProperties()
+        {
+            var node = GenerateInvariantClause();
+
+            Assert.Equal(SyntaxKind.InvariantKeyword, node.InvariantKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            var newNode = node.WithInvariantKeyword(node.InvariantKeyword).WithCondition(node.Condition);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseFactoryAndProperties()
+        {
+            var node = GenerateGhostIndexClause();
+
+            Assert.Equal(SyntaxKind.GhostKeyword, node.GhostKeyword.Kind());
+            Assert.Equal(SyntaxKind.IndexKeyword, node.IndexKeyword.Kind());
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind());
+            var newNode = node.WithGhostKeyword(node.GhostKeyword).WithIndexKeyword(node.IndexKeyword).WithIdentifier(node.Identifier);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionFactoryAndProperties()
+        {
+            var node = GenerateQuantifierExpression();
+
+            Assert.Equal(SyntaxKind.ForAllKeyword, node.Keyword.Kind());
+            Assert.Equal(default, node.Variables);
+            Assert.Equal(default, node.Triggers);
+            Assert.Equal(SyntaxKind.EqualsGreaterThanToken, node.ArrowToken.Kind());
+            Assert.NotNull(node.Body);
+            var newNode = node.WithKeyword(node.Keyword).WithVariables(node.Variables).WithTriggers(node.Triggers).WithArrowToken(node.ArrowToken).WithBody(node.Body);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestQuantifierVariableFactoryAndProperties()
+        {
+            var node = GenerateQuantifierVariable();
+
+            Assert.Null(node.Type);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind());
+            Assert.Equal(SyntaxKind.None, node.InKeyword.Kind());
+            Assert.Null(node.Collection);
+            var newNode = node.WithType(node.Type).WithIdentifier(node.Identifier).WithInKeyword(node.InKeyword).WithCollection(node.Collection);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestTriggerClauseFactoryAndProperties()
+        {
+            var node = GenerateTriggerClause();
+
+            Assert.Equal(SyntaxKind.OpenBracketToken, node.OpenBracketToken.Kind());
+            Assert.Equal(SyntaxKind.TriggerKeyword, node.TriggerKeyword.Kind());
+            Assert.Equal(default, node.Expressions);
+            Assert.Equal(SyntaxKind.CloseBracketToken, node.CloseBracketToken.Kind());
+            var newNode = node.WithOpenBracketToken(node.OpenBracketToken).WithTriggerKeyword(node.TriggerKeyword).WithExpressions(node.Expressions).WithCloseBracketToken(node.CloseBracketToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestOldExpressionFactoryAndProperties()
+        {
+            var node = GenerateOldExpression();
+
+            Assert.Equal(SyntaxKind.OldKeyword, node.OldKeyword.Kind());
+            Assert.Equal(SyntaxKind.None, node.Label.Kind());
+            Assert.Equal(SyntaxKind.OpenParenToken, node.OpenParenToken.Kind());
+            Assert.NotNull(node.Expression);
+            Assert.Equal(SyntaxKind.CloseParenToken, node.CloseParenToken.Kind());
+            var newNode = node.WithOldKeyword(node.OldKeyword).WithLabel(node.Label).WithOpenParenToken(node.OpenParenToken).WithExpression(node.Expression).WithCloseParenToken(node.CloseParenToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestAssertStatementFactoryAndProperties()
+        {
+            var node = GenerateAssertStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.AssertKeyword, node.AssertKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.None, node.ByKeyword.Kind());
+            Assert.Null(node.Proof);
+            Assert.Equal(SyntaxKind.None, node.SemicolonToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithAssertKeyword(node.AssertKeyword).WithCondition(node.Condition).WithByKeyword(node.ByKeyword).WithProof(node.Proof).WithSemicolonToken(node.SemicolonToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestAssumeStatementFactoryAndProperties()
+        {
+            var node = GenerateAssumeStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.AssumeKeyword, node.AssumeKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithAssumeKeyword(node.AssumeKeyword).WithCondition(node.Condition).WithSemicolonToken(node.SemicolonToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestRevealStatementFactoryAndProperties()
+        {
+            var node = GenerateRevealStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.RevealKeyword, node.RevealKeyword.Kind());
+            Assert.NotNull(node.Function);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithRevealKeyword(node.RevealKeyword).WithFunction(node.Function).WithSemicolonToken(node.SemicolonToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestCalcStatementFactoryAndProperties()
+        {
+            var node = GenerateCalcStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.CalcKeyword, node.CalcKeyword.Kind());
+            Assert.Equal(SyntaxKind.OpenBraceToken, node.OpenBraceToken.Kind());
+            Assert.NotNull(node.First);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            Assert.Equal(default, node.Steps);
+            Assert.Equal(SyntaxKind.CloseBraceToken, node.CloseBraceToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithCalcKeyword(node.CalcKeyword).WithOpenBraceToken(node.OpenBraceToken).WithFirst(node.First).WithSemicolonToken(node.SemicolonToken).WithSteps(node.Steps).WithCloseBraceToken(node.CloseBraceToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestCalcStepFactoryAndProperties()
+        {
+            var node = GenerateCalcStep();
+
+            Assert.Equal(SyntaxKind.EqualsEqualsToken, node.OperatorToken.Kind());
+            Assert.Null(node.Hint);
+            Assert.NotNull(node.Expression);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            var newNode = node.WithOperatorToken(node.OperatorToken).WithHint(node.Hint).WithExpression(node.Expression).WithSemicolonToken(node.SemicolonToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestForAllStatementFactoryAndProperties()
+        {
+            var node = GenerateForAllStatement();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(SyntaxKind.ForAllKeyword, node.ForAllKeyword.Kind());
+            Assert.Equal(default, node.Variables);
+            Assert.Equal(default, node.ContractClauses);
+            Assert.NotNull(node.Block);
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithForAllKeyword(node.ForAllKeyword).WithVariables(node.Variables).WithContractClauses(node.ContractClauses).WithBlock(node.Block);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationFactoryAndProperties()
+        {
+            var node = GenerateInvariantDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.InvariantKeyword, node.InvariantKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithInvariantKeyword(node.InvariantKeyword).WithCondition(node.Condition).WithSemicolonToken(node.SemicolonToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationFactoryAndProperties()
+        {
+            var node = GenerateContractsForDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.ContractsKeyword, node.ContractsKeyword.Kind());
+            Assert.Equal(SyntaxKind.ForKeyword, node.ForKeyword.Kind());
+            Assert.NotNull(node.Type);
+            Assert.Equal(SyntaxKind.OpenBraceToken, node.OpenBraceToken.Kind());
+            Assert.Equal(default, node.Members);
+            Assert.Equal(SyntaxKind.CloseBraceToken, node.CloseBraceToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithContractsKeyword(node.ContractsKeyword).WithForKeyword(node.ForKeyword).WithType(node.Type).WithOpenBraceToken(node.OpenBraceToken).WithMembers(node.Members).WithCloseBraceToken(node.CloseBraceToken);
+            Assert.Equal(node, newNode);
+            AssertTokenPropertiesAreChildren(node);
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationFactoryAndProperties()
+        {
+            var node = GenerateSubsetTypeDeclaration();
+
+            Assert.Equal(default, node.AttributeLists);
+            Assert.Equal(default, node.Modifiers);
+            Assert.Equal(SyntaxKind.TypeKeyword, node.TypeKeyword.Kind());
+            Assert.Equal(SyntaxKind.IdentifierToken, node.Identifier.Kind());
+            Assert.Equal(SyntaxKind.EqualsToken, node.EqualsToken.Kind());
+            Assert.NotNull(node.BaseType);
+            Assert.Equal(SyntaxKind.IdentifierToken, node.ValueIdentifier.Kind());
+            Assert.Equal(SyntaxKind.WhereKeyword, node.WhereKeyword.Kind());
+            Assert.NotNull(node.Condition);
+            Assert.Equal(SyntaxKind.SemicolonToken, node.SemicolonToken.Kind());
+            var newNode = node.WithAttributeLists(node.AttributeLists).WithModifiers(node.Modifiers).WithTypeKeyword(node.TypeKeyword).WithIdentifier(node.Identifier).WithEqualsToken(node.EqualsToken).WithBaseType(node.BaseType).WithValueIdentifier(node.ValueIdentifier).WithWhereKeyword(node.WhereKeyword).WithCondition(node.Condition).WithSemicolonToken(node.SemicolonToken);
             Assert.Equal(node, newNode);
             AssertTokenPropertiesAreChildren(node);
         }
@@ -21240,6 +22509,552 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
         public void TestNullableDirectiveTriviaIdentityRewriter()
         {
             var oldNode = GenerateNullableDirectiveTrivia();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestRequiresClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateRequiresClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestRequiresClauseIdentityRewriter()
+        {
+            var oldNode = GenerateRequiresClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateOtherwiseClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestOtherwiseClauseIdentityRewriter()
+        {
+            var oldNode = GenerateOtherwiseClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestEnsuresClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateEnsuresClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestEnsuresClauseIdentityRewriter()
+        {
+            var oldNode = GenerateEnsuresClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestFrameClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateFrameClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestFrameClauseIdentityRewriter()
+        {
+            var oldNode = GenerateFrameClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestDecreasesClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateDecreasesClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestDecreasesClauseIdentityRewriter()
+        {
+            var oldNode = GenerateDecreasesClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestThrowsClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateThrowsClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestThrowsClauseIdentityRewriter()
+        {
+            var oldNode = GenerateThrowsClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestInvariantClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateInvariantClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestInvariantClauseIdentityRewriter()
+        {
+            var oldNode = GenerateInvariantClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateGhostIndexClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestGhostIndexClauseIdentityRewriter()
+        {
+            var oldNode = GenerateGhostIndexClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionTokenDeleteRewriter()
+        {
+            var oldNode = GenerateQuantifierExpression();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestQuantifierExpressionIdentityRewriter()
+        {
+            var oldNode = GenerateQuantifierExpression();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestQuantifierVariableTokenDeleteRewriter()
+        {
+            var oldNode = GenerateQuantifierVariable();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestQuantifierVariableIdentityRewriter()
+        {
+            var oldNode = GenerateQuantifierVariable();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestTriggerClauseTokenDeleteRewriter()
+        {
+            var oldNode = GenerateTriggerClause();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestTriggerClauseIdentityRewriter()
+        {
+            var oldNode = GenerateTriggerClause();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestOldExpressionTokenDeleteRewriter()
+        {
+            var oldNode = GenerateOldExpression();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestOldExpressionIdentityRewriter()
+        {
+            var oldNode = GenerateOldExpression();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestAssertStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateAssertStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestAssertStatementIdentityRewriter()
+        {
+            var oldNode = GenerateAssertStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestAssumeStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateAssumeStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestAssumeStatementIdentityRewriter()
+        {
+            var oldNode = GenerateAssumeStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestRevealStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateRevealStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestRevealStatementIdentityRewriter()
+        {
+            var oldNode = GenerateRevealStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestCalcStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateCalcStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestCalcStatementIdentityRewriter()
+        {
+            var oldNode = GenerateCalcStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestCalcStepTokenDeleteRewriter()
+        {
+            var oldNode = GenerateCalcStep();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestCalcStepIdentityRewriter()
+        {
+            var oldNode = GenerateCalcStep();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestForAllStatementTokenDeleteRewriter()
+        {
+            var oldNode = GenerateForAllStatement();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestForAllStatementIdentityRewriter()
+        {
+            var oldNode = GenerateForAllStatement();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateInvariantDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestInvariantDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateInvariantDeclaration();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateContractsForDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestContractsForDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateContractsForDeclaration();
+            var rewriter = new IdentityRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            Assert.Same(oldNode, newNode);
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationTokenDeleteRewriter()
+        {
+            var oldNode = GenerateSubsetTypeDeclaration();
+            var rewriter = new TokenDeleteRewriter();
+            var newNode = rewriter.Visit(oldNode);
+
+            if(!oldNode.IsMissing)
+            {
+                Assert.NotEqual(oldNode, newNode);
+            }
+
+            Assert.NotNull(newNode);
+            Assert.True(newNode.IsMissing, "No tokens => missing");
+        }
+
+        [Fact]
+        public void TestSubsetTypeDeclarationIdentityRewriter()
+        {
+            var oldNode = GenerateSubsetTypeDeclaration();
             var rewriter = new IdentityRewriter();
             var newNode = rewriter.Visit(oldNode);
 

@@ -317,6 +317,8 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         IDS_FeatureTypeParameterInferenceFromConstraints = MessageBase + 12865,
         IDS_FeatureUnionCaseAttributes = MessageBase + 12866,
+
+        IDS_FeatureContracts = MessageBase + 12900,
     }
 
     // Message IDs may refer to strings that need to be localized.
@@ -361,6 +363,9 @@ namespace Microsoft.CodeAnalysis.CSharp
             // Check for current experimental features, if any, in the current branch.
             switch (feature)
             {
+                case MessageID.IDS_FeatureContracts:
+                    return Feature.Contracts;
+
                 default:
                     return null;
             }

@@ -137,7 +137,7 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax
             return new MissingTokenWithTrivia(kind, leading, trailing);
         }
 
-        internal const SyntaxKind FirstTokenWithWellKnownText = SyntaxKind.TildeToken;
+        internal const SyntaxKind FirstTokenWithWellKnownText = SyntaxKind.EqualsEqualsGreaterThanToken;
         internal const SyntaxKind LastTokenWithWellKnownText = SyntaxKind.EndOfFileToken;
 
         // TODO: eliminate the blank space before the first interesting element?

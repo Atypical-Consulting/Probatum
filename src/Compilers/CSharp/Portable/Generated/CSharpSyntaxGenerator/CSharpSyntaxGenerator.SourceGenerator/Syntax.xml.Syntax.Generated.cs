@@ -1691,6 +1691,9 @@ public sealed partial class ImplicitElementAccessSyntax : ExpressionSyntax
 /// <item><description><see cref="SyntaxKind.IsExpression"/></description></item>
 /// <item><description><see cref="SyntaxKind.AsExpression"/></description></item>
 /// <item><description><see cref="SyntaxKind.CoalesceExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.ImplicationExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.EquivalenceExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.MembershipExpression"/></description></item>
 /// </list>
 /// </remarks>
 public sealed partial class BinaryExpressionSyntax : ExpressionSyntax
@@ -7547,6 +7550,7 @@ public sealed partial class WhileStatementSyntax : StatementSyntax
 {
     private SyntaxNode? attributeLists;
     private ExpressionSyntax? condition;
+    private SyntaxNode? contractClauses;
     private StatementSyntax? statement;
 
     internal WhileStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
@@ -7564,14 +7568,18 @@ public sealed partial class WhileStatementSyntax : StatementSyntax
 
     public SyntaxToken CloseParenToken => new SyntaxToken(this, ((InternalSyntax.WhileStatementSyntax)this.Green).closeParenToken, GetChildPosition(4), GetChildIndex(4));
 
-    public StatementSyntax Statement => GetRed(ref this.statement, 5)!;
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 5));
+
+    public StatementSyntax Statement => GetRed(ref this.statement, 6)!;
 
     internal override SyntaxNode? GetNodeSlot(int index)
         => index switch
         {
             0 => GetRedAtZero(ref this.attributeLists)!,
             3 => GetRed(ref this.condition, 3)!,
-            5 => GetRed(ref this.statement, 5)!,
+            5 => GetRed(ref this.contractClauses, 5)!,
+            6 => GetRed(ref this.statement, 6)!,
             _ => null,
         };
 
@@ -7580,18 +7588,19 @@ public sealed partial class WhileStatementSyntax : StatementSyntax
         {
             0 => this.attributeLists,
             3 => this.condition,
-            5 => this.statement,
+            5 => this.contractClauses,
+            6 => this.statement,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitWhileStatement(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitWhileStatement(this);
 
-    public WhileStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken whileKeyword, SyntaxToken openParenToken, ExpressionSyntax condition, SyntaxToken closeParenToken, StatementSyntax statement)
+    public WhileStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken whileKeyword, SyntaxToken openParenToken, ExpressionSyntax condition, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
-        if (attributeLists != this.AttributeLists || whileKeyword != this.WhileKeyword || openParenToken != this.OpenParenToken || condition != this.Condition || closeParenToken != this.CloseParenToken || statement != this.Statement)
+        if (attributeLists != this.AttributeLists || whileKeyword != this.WhileKeyword || openParenToken != this.OpenParenToken || condition != this.Condition || closeParenToken != this.CloseParenToken || contractClauses != this.ContractClauses || statement != this.Statement)
         {
-            var newNode = SyntaxFactory.WhileStatement(attributeLists, whileKeyword, openParenToken, condition, closeParenToken, statement);
+            var newNode = SyntaxFactory.WhileStatement(attributeLists, whileKeyword, openParenToken, condition, closeParenToken, contractClauses, statement);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -7600,15 +7609,17 @@ public sealed partial class WhileStatementSyntax : StatementSyntax
     }
 
     internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new WhileStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, this.Statement);
-    public WhileStatementSyntax WithWhileKeyword(SyntaxToken whileKeyword) => Update(this.AttributeLists, whileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, this.Statement);
-    public WhileStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.WhileKeyword, openParenToken, this.Condition, this.CloseParenToken, this.Statement);
-    public WhileStatementSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, condition, this.CloseParenToken, this.Statement);
-    public WhileStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, closeParenToken, this.Statement);
-    public WhileStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, statement);
+    public new WhileStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public WhileStatementSyntax WithWhileKeyword(SyntaxToken whileKeyword) => Update(this.AttributeLists, whileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public WhileStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.WhileKeyword, openParenToken, this.Condition, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public WhileStatementSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, condition, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public WhileStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, closeParenToken, this.ContractClauses, this.Statement);
+    public WhileStatementSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, contractClauses, this.Statement);
+    public WhileStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.WhileKeyword, this.OpenParenToken, this.Condition, this.CloseParenToken, this.ContractClauses, statement);
 
     internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new WhileStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    public WhileStatementSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
 }
 
 /// <remarks>
@@ -7704,6 +7715,7 @@ public sealed partial class ForStatementSyntax : StatementSyntax
     private SyntaxNode? initializers;
     private ExpressionSyntax? condition;
     private SyntaxNode? incrementors;
+    private SyntaxNode? contractClauses;
     private StatementSyntax? statement;
 
     internal ForStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
@@ -7745,7 +7757,10 @@ public sealed partial class ForStatementSyntax : StatementSyntax
 
     public SyntaxToken CloseParenToken => new SyntaxToken(this, ((InternalSyntax.ForStatementSyntax)this.Green).closeParenToken, GetChildPosition(9), GetChildIndex(9));
 
-    public StatementSyntax Statement => GetRed(ref this.statement, 10)!;
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 10));
+
+    public StatementSyntax Statement => GetRed(ref this.statement, 11)!;
 
     internal override SyntaxNode? GetNodeSlot(int index)
         => index switch
@@ -7755,7 +7770,8 @@ public sealed partial class ForStatementSyntax : StatementSyntax
             4 => GetRed(ref this.initializers, 4)!,
             6 => GetRed(ref this.condition, 6),
             8 => GetRed(ref this.incrementors, 8)!,
-            10 => GetRed(ref this.statement, 10)!,
+            10 => GetRed(ref this.contractClauses, 10)!,
+            11 => GetRed(ref this.statement, 11)!,
             _ => null,
         };
 
@@ -7767,18 +7783,19 @@ public sealed partial class ForStatementSyntax : StatementSyntax
             4 => this.initializers,
             6 => this.condition,
             8 => this.incrementors,
-            10 => this.statement,
+            10 => this.contractClauses,
+            11 => this.statement,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitForStatement(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitForStatement(this);
 
-    public ForStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forKeyword, SyntaxToken openParenToken, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, SyntaxToken firstSemicolonToken, ExpressionSyntax? condition, SyntaxToken secondSemicolonToken, SeparatedSyntaxList<ExpressionSyntax> incrementors, SyntaxToken closeParenToken, StatementSyntax statement)
+    public ForStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forKeyword, SyntaxToken openParenToken, VariableDeclarationSyntax? declaration, SeparatedSyntaxList<ExpressionSyntax> initializers, SyntaxToken firstSemicolonToken, ExpressionSyntax? condition, SyntaxToken secondSemicolonToken, SeparatedSyntaxList<ExpressionSyntax> incrementors, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
-        if (attributeLists != this.AttributeLists || forKeyword != this.ForKeyword || openParenToken != this.OpenParenToken || declaration != this.Declaration || initializers != this.Initializers || firstSemicolonToken != this.FirstSemicolonToken || condition != this.Condition || secondSemicolonToken != this.SecondSemicolonToken || incrementors != this.Incrementors || closeParenToken != this.CloseParenToken || statement != this.Statement)
+        if (attributeLists != this.AttributeLists || forKeyword != this.ForKeyword || openParenToken != this.OpenParenToken || declaration != this.Declaration || initializers != this.Initializers || firstSemicolonToken != this.FirstSemicolonToken || condition != this.Condition || secondSemicolonToken != this.SecondSemicolonToken || incrementors != this.Incrementors || closeParenToken != this.CloseParenToken || contractClauses != this.ContractClauses || statement != this.Statement)
         {
-            var newNode = SyntaxFactory.ForStatement(attributeLists, forKeyword, openParenToken, declaration, initializers, firstSemicolonToken, condition, secondSemicolonToken, incrementors, closeParenToken, statement);
+            var newNode = SyntaxFactory.ForStatement(attributeLists, forKeyword, openParenToken, declaration, initializers, firstSemicolonToken, condition, secondSemicolonToken, incrementors, closeParenToken, contractClauses, statement);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -7787,22 +7804,24 @@ public sealed partial class ForStatementSyntax : StatementSyntax
     }
 
     internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new ForStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithForKeyword(SyntaxToken forKeyword) => Update(this.AttributeLists, forKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.ForKeyword, openParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithDeclaration(VariableDeclarationSyntax? declaration) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithInitializers(SeparatedSyntaxList<ExpressionSyntax> initializers) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithFirstSemicolonToken(SyntaxToken firstSemicolonToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, firstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithCondition(ExpressionSyntax? condition) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithSecondSemicolonToken(SyntaxToken secondSemicolonToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, secondSemicolonToken, this.Incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithIncrementors(SeparatedSyntaxList<ExpressionSyntax> incrementors) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, incrementors, this.CloseParenToken, this.Statement);
-    public ForStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, closeParenToken, this.Statement);
-    public ForStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, statement);
+    public new ForStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithForKeyword(SyntaxToken forKeyword) => Update(this.AttributeLists, forKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.ForKeyword, openParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithDeclaration(VariableDeclarationSyntax? declaration) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithInitializers(SeparatedSyntaxList<ExpressionSyntax> initializers) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithFirstSemicolonToken(SyntaxToken firstSemicolonToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, firstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithCondition(ExpressionSyntax? condition) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithSecondSemicolonToken(SyntaxToken secondSemicolonToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, secondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithIncrementors(SeparatedSyntaxList<ExpressionSyntax> incrementors) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, incrementors, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, closeParenToken, this.ContractClauses, this.Statement);
+    public ForStatementSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, contractClauses, this.Statement);
+    public ForStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.ForKeyword, this.OpenParenToken, this.Declaration, this.Initializers, this.FirstSemicolonToken, this.Condition, this.SecondSemicolonToken, this.Incrementors, this.CloseParenToken, this.ContractClauses, statement);
 
     internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new ForStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
     public ForStatementSyntax AddInitializers(params ExpressionSyntax[] items) => WithInitializers(this.Initializers.AddRange(items));
     public ForStatementSyntax AddIncrementors(params ExpressionSyntax[] items) => WithIncrementors(this.Incrementors.AddRange(items));
+    public ForStatementSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
 }
 
 public abstract partial class CommonForEachStatementSyntax : StatementSyntax
@@ -7856,6 +7875,7 @@ public sealed partial class ForEachStatementSyntax : CommonForEachStatementSynta
     private SyntaxNode? attributeLists;
     private TypeSyntax? type;
     private ExpressionSyntax? expression;
+    private SyntaxNode? contractClauses;
     private StatementSyntax? statement;
 
     internal ForEachStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
@@ -7889,7 +7909,10 @@ public sealed partial class ForEachStatementSyntax : CommonForEachStatementSynta
 
     public override SyntaxToken CloseParenToken => new SyntaxToken(this, ((InternalSyntax.ForEachStatementSyntax)this.Green).closeParenToken, GetChildPosition(8), GetChildIndex(8));
 
-    public override StatementSyntax Statement => GetRed(ref this.statement, 9)!;
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 9));
+
+    public override StatementSyntax Statement => GetRed(ref this.statement, 10)!;
 
     internal override SyntaxNode? GetNodeSlot(int index)
         => index switch
@@ -7897,7 +7920,8 @@ public sealed partial class ForEachStatementSyntax : CommonForEachStatementSynta
             0 => GetRedAtZero(ref this.attributeLists)!,
             4 => GetRed(ref this.type, 4)!,
             7 => GetRed(ref this.expression, 7)!,
-            9 => GetRed(ref this.statement, 9)!,
+            9 => GetRed(ref this.contractClauses, 9)!,
+            10 => GetRed(ref this.statement, 10)!,
             _ => null,
         };
 
@@ -7907,18 +7931,19 @@ public sealed partial class ForEachStatementSyntax : CommonForEachStatementSynta
             0 => this.attributeLists,
             4 => this.type,
             7 => this.expression,
-            9 => this.statement,
+            9 => this.contractClauses,
+            10 => this.statement,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitForEachStatement(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitForEachStatement(this);
 
-    public ForEachStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken awaitKeyword, SyntaxToken forEachKeyword, SyntaxToken openParenToken, TypeSyntax type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax expression, SyntaxToken closeParenToken, StatementSyntax statement)
+    public ForEachStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken awaitKeyword, SyntaxToken forEachKeyword, SyntaxToken openParenToken, TypeSyntax type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax expression, SyntaxToken closeParenToken, SyntaxList<ContractClauseSyntax> contractClauses, StatementSyntax statement)
     {
-        if (attributeLists != this.AttributeLists || awaitKeyword != this.AwaitKeyword || forEachKeyword != this.ForEachKeyword || openParenToken != this.OpenParenToken || type != this.Type || identifier != this.Identifier || inKeyword != this.InKeyword || expression != this.Expression || closeParenToken != this.CloseParenToken || statement != this.Statement)
+        if (attributeLists != this.AttributeLists || awaitKeyword != this.AwaitKeyword || forEachKeyword != this.ForEachKeyword || openParenToken != this.OpenParenToken || type != this.Type || identifier != this.Identifier || inKeyword != this.InKeyword || expression != this.Expression || closeParenToken != this.CloseParenToken || contractClauses != this.ContractClauses || statement != this.Statement)
         {
-            var newNode = SyntaxFactory.ForEachStatement(attributeLists, awaitKeyword, forEachKeyword, openParenToken, type, identifier, inKeyword, expression, closeParenToken, statement);
+            var newNode = SyntaxFactory.ForEachStatement(attributeLists, awaitKeyword, forEachKeyword, openParenToken, type, identifier, inKeyword, expression, closeParenToken, contractClauses, statement);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -7927,26 +7952,28 @@ public sealed partial class ForEachStatementSyntax : CommonForEachStatementSynta
     }
 
     internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new ForEachStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithAwaitKeywordCore(SyntaxToken awaitKeyword) => WithAwaitKeyword(awaitKeyword);
-    public new ForEachStatementSyntax WithAwaitKeyword(SyntaxToken awaitKeyword) => Update(this.AttributeLists, awaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithAwaitKeyword(SyntaxToken awaitKeyword) => Update(this.AttributeLists, awaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithForEachKeywordCore(SyntaxToken forEachKeyword) => WithForEachKeyword(forEachKeyword);
-    public new ForEachStatementSyntax WithForEachKeyword(SyntaxToken forEachKeyword) => Update(this.AttributeLists, this.AwaitKeyword, forEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithForEachKeyword(SyntaxToken forEachKeyword) => Update(this.AttributeLists, this.AwaitKeyword, forEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithOpenParenTokenCore(SyntaxToken openParenToken) => WithOpenParenToken(openParenToken);
-    public new ForEachStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, openParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
-    public ForEachStatementSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
-    public ForEachStatementSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, openParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForEachStatementSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
+    public ForEachStatementSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithInKeywordCore(SyntaxToken inKeyword) => WithInKeyword(inKeyword);
-    public new ForEachStatementSyntax WithInKeyword(SyntaxToken inKeyword) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, inKeyword, this.Expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithInKeyword(SyntaxToken inKeyword) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, inKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithExpressionCore(ExpressionSyntax expression) => WithExpression(expression);
-    public new ForEachStatementSyntax WithExpression(ExpressionSyntax expression) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, expression, this.CloseParenToken, this.Statement);
+    public new ForEachStatementSyntax WithExpression(ExpressionSyntax expression) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, expression, this.CloseParenToken, this.ContractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithCloseParenTokenCore(SyntaxToken closeParenToken) => WithCloseParenToken(closeParenToken);
-    public new ForEachStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, closeParenToken, this.Statement);
+    public new ForEachStatementSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, closeParenToken, this.ContractClauses, this.Statement);
+    public ForEachStatementSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, contractClauses, this.Statement);
     internal override CommonForEachStatementSyntax WithStatementCore(StatementSyntax statement) => WithStatement(statement);
-    public new ForEachStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, statement);
+    public new ForEachStatementSyntax WithStatement(StatementSyntax statement) => Update(this.AttributeLists, this.AwaitKeyword, this.ForEachKeyword, this.OpenParenToken, this.Type, this.Identifier, this.InKeyword, this.Expression, this.CloseParenToken, this.ContractClauses, statement);
 
     internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new ForEachStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    public ForEachStatementSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
 }
 
 /// <remarks>
@@ -12580,6 +12607,7 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
     private TypeParameterListSyntax? typeParameterList;
     private ParameterListSyntax? parameterList;
     private SyntaxNode? constraintClauses;
+    private SyntaxNode? contractClauses;
     private BlockSyntax? body;
     private ArrowExpressionClauseSyntax? expressionBody;
 
@@ -12614,9 +12642,12 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
     /// <summary>Gets the constraint clause list.</summary>
     public SyntaxList<TypeParameterConstraintClauseSyntax> ConstraintClauses => new SyntaxList<TypeParameterConstraintClauseSyntax>(GetRed(ref this.constraintClauses, 7));
 
-    public override BlockSyntax? Body => GetRed(ref this.body, 8);
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 8));
 
-    public override ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 9);
+    public override BlockSyntax? Body => GetRed(ref this.body, 9);
+
+    public override ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 10);
 
     /// <summary>Gets the optional semicolon token.</summary>
     public override SyntaxToken SemicolonToken
@@ -12624,7 +12655,7 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
         get
         {
             var slot = ((Syntax.InternalSyntax.MethodDeclarationSyntax)this.Green).semicolonToken;
-            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(10), GetChildIndex(10)) : default;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(11), GetChildIndex(11)) : default;
         }
     }
 
@@ -12637,8 +12668,9 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
             5 => GetRed(ref this.typeParameterList, 5),
             6 => GetRed(ref this.parameterList, 6)!,
             7 => GetRed(ref this.constraintClauses, 7)!,
-            8 => GetRed(ref this.body, 8),
-            9 => GetRed(ref this.expressionBody, 9),
+            8 => GetRed(ref this.contractClauses, 8)!,
+            9 => GetRed(ref this.body, 9),
+            10 => GetRed(ref this.expressionBody, 10),
             _ => null,
         };
 
@@ -12651,19 +12683,20 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
             5 => this.typeParameterList,
             6 => this.parameterList,
             7 => this.constraintClauses,
-            8 => this.body,
-            9 => this.expressionBody,
+            8 => this.contractClauses,
+            9 => this.body,
+            10 => this.expressionBody,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitMethodDeclaration(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMethodDeclaration(this);
 
-    public MethodDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public MethodDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax returnType, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, TypeParameterListSyntax? typeParameterList, ParameterListSyntax parameterList, SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
-        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || returnType != this.ReturnType || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || identifier != this.Identifier || typeParameterList != this.TypeParameterList || parameterList != this.ParameterList || constraintClauses != this.ConstraintClauses || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || returnType != this.ReturnType || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || identifier != this.Identifier || typeParameterList != this.TypeParameterList || parameterList != this.ParameterList || constraintClauses != this.ConstraintClauses || contractClauses != this.ContractClauses || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
         {
-            var newNode = SyntaxFactory.MethodDeclaration(attributeLists, modifiers, returnType, explicitInterfaceSpecifier, identifier, typeParameterList, parameterList, constraintClauses, body, expressionBody, semicolonToken);
+            var newNode = SyntaxFactory.MethodDeclaration(attributeLists, modifiers, returnType, explicitInterfaceSpecifier, identifier, typeParameterList, parameterList, constraintClauses, contractClauses, body, expressionBody, semicolonToken);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -12672,22 +12705,23 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
     }
 
     internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new MethodDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new MethodDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
-    public new MethodDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public MethodDeclarationSyntax WithReturnType(TypeSyntax returnType) => Update(this.AttributeLists, this.Modifiers, returnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public MethodDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, explicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public MethodDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public MethodDeclarationSyntax WithTypeParameterList(TypeParameterListSyntax? typeParameterList) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, typeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new MethodDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithReturnType(TypeSyntax returnType) => Update(this.AttributeLists, this.Modifiers, returnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, explicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithTypeParameterList(TypeParameterListSyntax? typeParameterList) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, typeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithParameterListCore(ParameterListSyntax parameterList) => WithParameterList(parameterList);
-    public new MethodDeclarationSyntax WithParameterList(ParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, parameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public MethodDeclarationSyntax WithConstraintClauses(SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, constraintClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new MethodDeclarationSyntax WithParameterList(ParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, parameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithConstraintClauses(SyntaxList<TypeParameterConstraintClauseSyntax> constraintClauses) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, constraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public MethodDeclarationSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, contractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithBodyCore(BlockSyntax? body) => WithBody(body);
-    public new MethodDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, body, this.ExpressionBody, this.SemicolonToken);
+    public new MethodDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithExpressionBodyCore(ArrowExpressionClauseSyntax? expressionBody) => WithExpressionBody(expressionBody);
-    public new MethodDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, expressionBody, this.SemicolonToken);
+    public new MethodDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, expressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithSemicolonTokenCore(SyntaxToken semicolonToken) => WithSemicolonToken(semicolonToken);
-    public new MethodDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.Body, this.ExpressionBody, semicolonToken);
+    public new MethodDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.ReturnType, this.ExplicitInterfaceSpecifier, this.Identifier, this.TypeParameterList, this.ParameterList, this.ConstraintClauses, this.ContractClauses, this.Body, this.ExpressionBody, semicolonToken);
 
     internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new MethodDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
@@ -12701,6 +12735,7 @@ public sealed partial class MethodDeclarationSyntax : BaseMethodDeclarationSynta
     internal override BaseMethodDeclarationSyntax AddParameterListParametersCore(params ParameterSyntax[] items) => AddParameterListParameters(items);
     public new MethodDeclarationSyntax AddParameterListParameters(params ParameterSyntax[] items) => WithParameterList(this.ParameterList.WithParameters(this.ParameterList.Parameters.AddRange(items)));
     public MethodDeclarationSyntax AddConstraintClauses(params TypeParameterConstraintClauseSyntax[] items) => WithConstraintClauses(this.ConstraintClauses.AddRange(items));
+    public MethodDeclarationSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
     internal override BaseMethodDeclarationSyntax AddBodyAttributeListsCore(params AttributeListSyntax[] items) => AddBodyAttributeLists(items);
     public new MethodDeclarationSyntax AddBodyAttributeLists(params AttributeListSyntax[] items)
     {
@@ -13019,6 +13054,7 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
     private SyntaxNode? attributeLists;
     private ParameterListSyntax? parameterList;
     private ConstructorInitializerSyntax? initializer;
+    private SyntaxNode? contractClauses;
     private BlockSyntax? body;
     private ArrowExpressionClauseSyntax? expressionBody;
 
@@ -13045,9 +13081,12 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
 
     public ConstructorInitializerSyntax? Initializer => GetRed(ref this.initializer, 4);
 
-    public override BlockSyntax? Body => GetRed(ref this.body, 5);
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 5));
 
-    public override ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 6);
+    public override BlockSyntax? Body => GetRed(ref this.body, 6);
+
+    public override ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 7);
 
     /// <summary>Gets the optional semicolon token.</summary>
     public override SyntaxToken SemicolonToken
@@ -13055,7 +13094,7 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
         get
         {
             var slot = ((Syntax.InternalSyntax.ConstructorDeclarationSyntax)this.Green).semicolonToken;
-            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(7), GetChildIndex(7)) : default;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(8), GetChildIndex(8)) : default;
         }
     }
 
@@ -13065,8 +13104,9 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
             0 => GetRedAtZero(ref this.attributeLists)!,
             3 => GetRed(ref this.parameterList, 3)!,
             4 => GetRed(ref this.initializer, 4),
-            5 => GetRed(ref this.body, 5),
-            6 => GetRed(ref this.expressionBody, 6),
+            5 => GetRed(ref this.contractClauses, 5)!,
+            6 => GetRed(ref this.body, 6),
+            7 => GetRed(ref this.expressionBody, 7),
             _ => null,
         };
 
@@ -13076,19 +13116,20 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
             0 => this.attributeLists,
             3 => this.parameterList,
             4 => this.initializer,
-            5 => this.body,
-            6 => this.expressionBody,
+            5 => this.contractClauses,
+            6 => this.body,
+            7 => this.expressionBody,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitConstructorDeclaration(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitConstructorDeclaration(this);
 
-    public ConstructorDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public ConstructorDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken identifier, ParameterListSyntax parameterList, ConstructorInitializerSyntax? initializer, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
-        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || identifier != this.Identifier || parameterList != this.ParameterList || initializer != this.Initializer || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || identifier != this.Identifier || parameterList != this.ParameterList || initializer != this.Initializer || contractClauses != this.ContractClauses || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
         {
-            var newNode = SyntaxFactory.ConstructorDeclaration(attributeLists, modifiers, identifier, parameterList, initializer, body, expressionBody, semicolonToken);
+            var newNode = SyntaxFactory.ConstructorDeclaration(attributeLists, modifiers, identifier, parameterList, initializer, contractClauses, body, expressionBody, semicolonToken);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -13097,19 +13138,20 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
     }
 
     internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new ConstructorDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new ConstructorDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
-    public new ConstructorDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Identifier, this.ParameterList, this.Initializer, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public ConstructorDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, identifier, this.ParameterList, this.Initializer, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new ConstructorDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Identifier, this.ParameterList, this.Initializer, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public ConstructorDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, identifier, this.ParameterList, this.Initializer, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithParameterListCore(ParameterListSyntax parameterList) => WithParameterList(parameterList);
-    public new ConstructorDeclarationSyntax WithParameterList(ParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.Identifier, parameterList, this.Initializer, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public ConstructorDeclarationSyntax WithInitializer(ConstructorInitializerSyntax? initializer) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, initializer, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public new ConstructorDeclarationSyntax WithParameterList(ParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.Identifier, parameterList, this.Initializer, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public ConstructorDeclarationSyntax WithInitializer(ConstructorInitializerSyntax? initializer) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, initializer, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public ConstructorDeclarationSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, contractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithBodyCore(BlockSyntax? body) => WithBody(body);
-    public new ConstructorDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, body, this.ExpressionBody, this.SemicolonToken);
+    public new ConstructorDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.ContractClauses, body, this.ExpressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithExpressionBodyCore(ArrowExpressionClauseSyntax? expressionBody) => WithExpressionBody(expressionBody);
-    public new ConstructorDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.Body, expressionBody, this.SemicolonToken);
+    public new ConstructorDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.ContractClauses, this.Body, expressionBody, this.SemicolonToken);
     internal override BaseMethodDeclarationSyntax WithSemicolonTokenCore(SyntaxToken semicolonToken) => WithSemicolonToken(semicolonToken);
-    public new ConstructorDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.Body, this.ExpressionBody, semicolonToken);
+    public new ConstructorDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Identifier, this.ParameterList, this.Initializer, this.ContractClauses, this.Body, this.ExpressionBody, semicolonToken);
 
     internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new ConstructorDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
@@ -13117,6 +13159,7 @@ public sealed partial class ConstructorDeclarationSyntax : BaseMethodDeclaration
     public new ConstructorDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
     internal override BaseMethodDeclarationSyntax AddParameterListParametersCore(params ParameterSyntax[] items) => AddParameterListParameters(items);
     public new ConstructorDeclarationSyntax AddParameterListParameters(params ParameterSyntax[] items) => WithParameterList(this.ParameterList.WithParameters(this.ParameterList.Parameters.AddRange(items)));
+    public ConstructorDeclarationSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
     internal override BaseMethodDeclarationSyntax AddBodyAttributeListsCore(params AttributeListSyntax[] items) => AddBodyAttributeLists(items);
     public new ConstructorDeclarationSyntax AddBodyAttributeLists(params AttributeListSyntax[] items)
     {
@@ -13348,6 +13391,7 @@ public sealed partial class PropertyDeclarationSyntax : BasePropertyDeclarationS
     private SyntaxNode? attributeLists;
     private TypeSyntax? type;
     private ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier;
+    private SyntaxNode? contractClauses;
     private AccessorListSyntax? accessorList;
     private ArrowExpressionClauseSyntax? expressionBody;
     private EqualsValueClauseSyntax? initializer;
@@ -13375,18 +13419,21 @@ public sealed partial class PropertyDeclarationSyntax : BasePropertyDeclarationS
     /// <summary>Gets the identifier.</summary>
     public SyntaxToken Identifier => new SyntaxToken(this, ((InternalSyntax.PropertyDeclarationSyntax)this.Green).identifier, GetChildPosition(4), GetChildIndex(4));
 
-    public override AccessorListSyntax? AccessorList => GetRed(ref this.accessorList, 5);
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 5));
 
-    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 6);
+    public override AccessorListSyntax? AccessorList => GetRed(ref this.accessorList, 6);
 
-    public EqualsValueClauseSyntax? Initializer => GetRed(ref this.initializer, 7);
+    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 7);
+
+    public EqualsValueClauseSyntax? Initializer => GetRed(ref this.initializer, 8);
 
     public SyntaxToken SemicolonToken
     {
         get
         {
             var slot = ((Syntax.InternalSyntax.PropertyDeclarationSyntax)this.Green).semicolonToken;
-            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(8), GetChildIndex(8)) : default;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(9), GetChildIndex(9)) : default;
         }
     }
 
@@ -13396,9 +13443,10 @@ public sealed partial class PropertyDeclarationSyntax : BasePropertyDeclarationS
             0 => GetRedAtZero(ref this.attributeLists)!,
             2 => GetRed(ref this.type, 2)!,
             3 => GetRed(ref this.explicitInterfaceSpecifier, 3),
-            5 => GetRed(ref this.accessorList, 5),
-            6 => GetRed(ref this.expressionBody, 6),
-            7 => GetRed(ref this.initializer, 7),
+            5 => GetRed(ref this.contractClauses, 5)!,
+            6 => GetRed(ref this.accessorList, 6),
+            7 => GetRed(ref this.expressionBody, 7),
+            8 => GetRed(ref this.initializer, 8),
             _ => null,
         };
 
@@ -13408,20 +13456,21 @@ public sealed partial class PropertyDeclarationSyntax : BasePropertyDeclarationS
             0 => this.attributeLists,
             2 => this.type,
             3 => this.explicitInterfaceSpecifier,
-            5 => this.accessorList,
-            6 => this.expressionBody,
-            7 => this.initializer,
+            5 => this.contractClauses,
+            6 => this.accessorList,
+            7 => this.expressionBody,
+            8 => this.initializer,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitPropertyDeclaration(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitPropertyDeclaration(this);
 
-    public PropertyDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer, SyntaxToken semicolonToken)
+    public PropertyDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken identifier, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, EqualsValueClauseSyntax? initializer, SyntaxToken semicolonToken)
     {
-        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || type != this.Type || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || identifier != this.Identifier || accessorList != this.AccessorList || expressionBody != this.ExpressionBody || initializer != this.Initializer || semicolonToken != this.SemicolonToken)
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || type != this.Type || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || identifier != this.Identifier || contractClauses != this.ContractClauses || accessorList != this.AccessorList || expressionBody != this.ExpressionBody || initializer != this.Initializer || semicolonToken != this.SemicolonToken)
         {
-            var newNode = SyntaxFactory.PropertyDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, identifier, accessorList, expressionBody, initializer, semicolonToken);
+            var newNode = SyntaxFactory.PropertyDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, identifier, contractClauses, accessorList, expressionBody, initializer, semicolonToken);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -13430,24 +13479,26 @@ public sealed partial class PropertyDeclarationSyntax : BasePropertyDeclarationS
     }
 
     internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new PropertyDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public new PropertyDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
     internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
-    public new PropertyDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public new PropertyDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithTypeCore(TypeSyntax type) => WithType(type);
-    public new PropertyDeclarationSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.Modifiers, type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public new PropertyDeclarationSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.Modifiers, type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithExplicitInterfaceSpecifierCore(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => WithExplicitInterfaceSpecifier(explicitInterfaceSpecifier);
-    public new PropertyDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.Type, explicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
-    public PropertyDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, identifier, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public new PropertyDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.Type, explicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public PropertyDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public PropertyDeclarationSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, contractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithAccessorListCore(AccessorListSyntax? accessorList) => WithAccessorList(accessorList);
-    public new PropertyDeclarationSyntax WithAccessorList(AccessorListSyntax? accessorList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, accessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
-    public PropertyDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, expressionBody, this.Initializer, this.SemicolonToken);
-    public PropertyDeclarationSyntax WithInitializer(EqualsValueClauseSyntax? initializer) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, initializer, this.SemicolonToken);
-    public PropertyDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.AccessorList, this.ExpressionBody, this.Initializer, semicolonToken);
+    public new PropertyDeclarationSyntax WithAccessorList(AccessorListSyntax? accessorList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, accessorList, this.ExpressionBody, this.Initializer, this.SemicolonToken);
+    public PropertyDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, expressionBody, this.Initializer, this.SemicolonToken);
+    public PropertyDeclarationSyntax WithInitializer(EqualsValueClauseSyntax? initializer) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, initializer, this.SemicolonToken);
+    public PropertyDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.Identifier, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.Initializer, semicolonToken);
 
     internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new PropertyDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
     internal override MemberDeclarationSyntax AddModifiersCore(params SyntaxToken[] items) => AddModifiers(items);
     public new PropertyDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
+    public PropertyDeclarationSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
     internal override BasePropertyDeclarationSyntax AddAccessorListAccessorsCore(params AccessorDeclarationSyntax[] items) => AddAccessorListAccessors(items);
     public new PropertyDeclarationSyntax AddAccessorListAccessors(params AccessorDeclarationSyntax[] items)
     {
@@ -13621,6 +13672,7 @@ public sealed partial class IndexerDeclarationSyntax : BasePropertyDeclarationSy
     private TypeSyntax? type;
     private ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier;
     private BracketedParameterListSyntax? parameterList;
+    private SyntaxNode? contractClauses;
     private AccessorListSyntax? accessorList;
     private ArrowExpressionClauseSyntax? expressionBody;
 
@@ -13649,16 +13701,19 @@ public sealed partial class IndexerDeclarationSyntax : BasePropertyDeclarationSy
     /// <summary>Gets the parameter list.</summary>
     public BracketedParameterListSyntax ParameterList => GetRed(ref this.parameterList, 5)!;
 
-    public override AccessorListSyntax? AccessorList => GetRed(ref this.accessorList, 6);
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 6));
 
-    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 7);
+    public override AccessorListSyntax? AccessorList => GetRed(ref this.accessorList, 7);
+
+    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 8);
 
     public SyntaxToken SemicolonToken
     {
         get
         {
             var slot = ((Syntax.InternalSyntax.IndexerDeclarationSyntax)this.Green).semicolonToken;
-            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(8), GetChildIndex(8)) : default;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(9), GetChildIndex(9)) : default;
         }
     }
 
@@ -13669,8 +13724,9 @@ public sealed partial class IndexerDeclarationSyntax : BasePropertyDeclarationSy
             2 => GetRed(ref this.type, 2)!,
             3 => GetRed(ref this.explicitInterfaceSpecifier, 3),
             5 => GetRed(ref this.parameterList, 5)!,
-            6 => GetRed(ref this.accessorList, 6),
-            7 => GetRed(ref this.expressionBody, 7),
+            6 => GetRed(ref this.contractClauses, 6)!,
+            7 => GetRed(ref this.accessorList, 7),
+            8 => GetRed(ref this.expressionBody, 8),
             _ => null,
         };
 
@@ -13681,19 +13737,20 @@ public sealed partial class IndexerDeclarationSyntax : BasePropertyDeclarationSy
             2 => this.type,
             3 => this.explicitInterfaceSpecifier,
             5 => this.parameterList,
-            6 => this.accessorList,
-            7 => this.expressionBody,
+            6 => this.contractClauses,
+            7 => this.accessorList,
+            8 => this.expressionBody,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitIndexerDeclaration(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitIndexerDeclaration(this);
 
-    public IndexerDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken thisKeyword, BracketedParameterListSyntax parameterList, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public IndexerDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, TypeSyntax type, ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier, SyntaxToken thisKeyword, BracketedParameterListSyntax parameterList, SyntaxList<ContractClauseSyntax> contractClauses, AccessorListSyntax? accessorList, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
-        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || type != this.Type || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || thisKeyword != this.ThisKeyword || parameterList != this.ParameterList || accessorList != this.AccessorList || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || type != this.Type || explicitInterfaceSpecifier != this.ExplicitInterfaceSpecifier || thisKeyword != this.ThisKeyword || parameterList != this.ParameterList || contractClauses != this.ContractClauses || accessorList != this.AccessorList || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
         {
-            var newNode = SyntaxFactory.IndexerDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, thisKeyword, parameterList, accessorList, expressionBody, semicolonToken);
+            var newNode = SyntaxFactory.IndexerDeclaration(attributeLists, modifiers, type, explicitInterfaceSpecifier, thisKeyword, parameterList, contractClauses, accessorList, expressionBody, semicolonToken);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -13702,25 +13759,27 @@ public sealed partial class IndexerDeclarationSyntax : BasePropertyDeclarationSy
     }
 
     internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
-    public new IndexerDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public new IndexerDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
     internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
-    public new IndexerDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public new IndexerDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithTypeCore(TypeSyntax type) => WithType(type);
-    public new IndexerDeclarationSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.Modifiers, type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public new IndexerDeclarationSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.Modifiers, type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithExplicitInterfaceSpecifierCore(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => WithExplicitInterfaceSpecifier(explicitInterfaceSpecifier);
-    public new IndexerDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.Type, explicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
-    public IndexerDeclarationSyntax WithThisKeyword(SyntaxToken thisKeyword) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, thisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
-    public IndexerDeclarationSyntax WithParameterList(BracketedParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, parameterList, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public new IndexerDeclarationSyntax WithExplicitInterfaceSpecifier(ExplicitInterfaceSpecifierSyntax? explicitInterfaceSpecifier) => Update(this.AttributeLists, this.Modifiers, this.Type, explicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public IndexerDeclarationSyntax WithThisKeyword(SyntaxToken thisKeyword) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, thisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public IndexerDeclarationSyntax WithParameterList(BracketedParameterListSyntax parameterList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, parameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
+    public IndexerDeclarationSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, contractClauses, this.AccessorList, this.ExpressionBody, this.SemicolonToken);
     internal override BasePropertyDeclarationSyntax WithAccessorListCore(AccessorListSyntax? accessorList) => WithAccessorList(accessorList);
-    public new IndexerDeclarationSyntax WithAccessorList(AccessorListSyntax? accessorList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, accessorList, this.ExpressionBody, this.SemicolonToken);
-    public IndexerDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, expressionBody, this.SemicolonToken);
-    public IndexerDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.AccessorList, this.ExpressionBody, semicolonToken);
+    public new IndexerDeclarationSyntax WithAccessorList(AccessorListSyntax? accessorList) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, accessorList, this.ExpressionBody, this.SemicolonToken);
+    public IndexerDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, expressionBody, this.SemicolonToken);
+    public IndexerDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Type, this.ExplicitInterfaceSpecifier, this.ThisKeyword, this.ParameterList, this.ContractClauses, this.AccessorList, this.ExpressionBody, semicolonToken);
 
     internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
     public new IndexerDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
     internal override MemberDeclarationSyntax AddModifiersCore(params SyntaxToken[] items) => AddModifiers(items);
     public new IndexerDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
     public IndexerDeclarationSyntax AddParameterListParameters(params ParameterSyntax[] items) => WithParameterList(this.ParameterList.WithParameters(this.ParameterList.Parameters.AddRange(items)));
+    public IndexerDeclarationSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
     internal override BasePropertyDeclarationSyntax AddAccessorListAccessorsCore(params AccessorDeclarationSyntax[] items) => AddAccessorListAccessors(items);
     public new IndexerDeclarationSyntax AddAccessorListAccessors(params AccessorDeclarationSyntax[] items)
     {
@@ -13790,6 +13849,7 @@ public sealed partial class AccessorListSyntax : CSharpSyntaxNode
 public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
 {
     private SyntaxNode? attributeLists;
+    private SyntaxNode? contractClauses;
     private BlockSyntax? body;
     private ArrowExpressionClauseSyntax? expressionBody;
 
@@ -13814,11 +13874,14 @@ public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
     /// <summary>Gets the keyword token, or identifier if an erroneous accessor declaration.</summary>
     public SyntaxToken Keyword => new SyntaxToken(this, ((InternalSyntax.AccessorDeclarationSyntax)this.Green).keyword, GetChildPosition(2), GetChildIndex(2));
 
+    /// <summary>Gets the contract clauses; empty unless contracts are enabled.</summary>
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 3));
+
     /// <summary>Gets the optional body block which may be empty, but it is null if there are no braces.</summary>
-    public BlockSyntax? Body => GetRed(ref this.body, 3);
+    public BlockSyntax? Body => GetRed(ref this.body, 4);
 
     /// <summary>Gets the optional expression body.</summary>
-    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 4);
+    public ArrowExpressionClauseSyntax? ExpressionBody => GetRed(ref this.expressionBody, 5);
 
     /// <summary>Gets the optional semicolon token.</summary>
     public SyntaxToken SemicolonToken
@@ -13826,7 +13889,7 @@ public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
         get
         {
             var slot = ((Syntax.InternalSyntax.AccessorDeclarationSyntax)this.Green).semicolonToken;
-            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(5), GetChildIndex(5)) : default;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(6), GetChildIndex(6)) : default;
         }
     }
 
@@ -13834,8 +13897,9 @@ public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
         => index switch
         {
             0 => GetRedAtZero(ref this.attributeLists)!,
-            3 => GetRed(ref this.body, 3),
-            4 => GetRed(ref this.expressionBody, 4),
+            3 => GetRed(ref this.contractClauses, 3)!,
+            4 => GetRed(ref this.body, 4),
+            5 => GetRed(ref this.expressionBody, 5),
             _ => null,
         };
 
@@ -13843,19 +13907,20 @@ public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
         => index switch
         {
             0 => this.attributeLists,
-            3 => this.body,
-            4 => this.expressionBody,
+            3 => this.contractClauses,
+            4 => this.body,
+            5 => this.expressionBody,
             _ => null,
         };
 
     public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitAccessorDeclaration(this);
     public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitAccessorDeclaration(this);
 
-    public AccessorDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken keyword, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
+    public AccessorDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken keyword, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, SyntaxToken semicolonToken)
     {
-        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || keyword != this.Keyword || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || keyword != this.Keyword || contractClauses != this.ContractClauses || body != this.Body || expressionBody != this.ExpressionBody || semicolonToken != this.SemicolonToken)
         {
-            var newNode = SyntaxFactory.AccessorDeclaration(this.Kind(), attributeLists, modifiers, keyword, body, expressionBody, semicolonToken);
+            var newNode = SyntaxFactory.AccessorDeclaration(this.Kind(), attributeLists, modifiers, keyword, contractClauses, body, expressionBody, semicolonToken);
             var annotations = GetAnnotations();
             return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
         }
@@ -13863,15 +13928,17 @@ public sealed partial class AccessorDeclarationSyntax : CSharpSyntaxNode
         return this;
     }
 
-    public AccessorDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Keyword, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public AccessorDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Keyword, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public AccessorDeclarationSyntax WithKeyword(SyntaxToken keyword) => Update(this.AttributeLists, this.Modifiers, keyword, this.Body, this.ExpressionBody, this.SemicolonToken);
-    public AccessorDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.Keyword, body, this.ExpressionBody, this.SemicolonToken);
-    public AccessorDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Keyword, this.Body, expressionBody, this.SemicolonToken);
-    public AccessorDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Keyword, this.Body, this.ExpressionBody, semicolonToken);
+    public AccessorDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.Keyword, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.Keyword, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithKeyword(SyntaxToken keyword) => Update(this.AttributeLists, this.Modifiers, keyword, this.ContractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.Modifiers, this.Keyword, contractClauses, this.Body, this.ExpressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithBody(BlockSyntax? body) => Update(this.AttributeLists, this.Modifiers, this.Keyword, this.ContractClauses, body, this.ExpressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithExpressionBody(ArrowExpressionClauseSyntax? expressionBody) => Update(this.AttributeLists, this.Modifiers, this.Keyword, this.ContractClauses, this.Body, expressionBody, this.SemicolonToken);
+    public AccessorDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.Keyword, this.ContractClauses, this.Body, this.ExpressionBody, semicolonToken);
 
     public AccessorDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
     public AccessorDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
+    public AccessorDeclarationSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
     public AccessorDeclarationSyntax AddBodyAttributeLists(params AttributeListSyntax[] items)
     {
         var body = this.Body ?? SyntaxFactory.Block();
@@ -17069,4 +17136,1426 @@ public sealed partial class NullableDirectiveTriviaSyntax : DirectiveTriviaSynta
     internal override DirectiveTriviaSyntax WithEndOfDirectiveTokenCore(SyntaxToken endOfDirectiveToken) => WithEndOfDirectiveToken(endOfDirectiveToken);
     public new NullableDirectiveTriviaSyntax WithEndOfDirectiveToken(SyntaxToken endOfDirectiveToken) => Update(this.HashToken, this.NullableKeyword, this.SettingToken, this.TargetToken, endOfDirectiveToken, this.IsActive);
     public NullableDirectiveTriviaSyntax WithIsActive(bool isActive) => Update(this.HashToken, this.NullableKeyword, this.SettingToken, this.TargetToken, this.EndOfDirectiveToken, isActive);
+}
+
+/// <summary>Base class of the specification clauses placed between a signature or a loop header and its body.</summary>
+public abstract partial class ContractClauseSyntax : CSharpSyntaxNode
+{
+    internal ContractClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+}
+
+/// <summary>Precondition: <c>requires P otherwise E</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.RequiresClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class RequiresClauseSyntax : ContractClauseSyntax
+{
+    private ExpressionSyntax? condition;
+    private OtherwiseClauseSyntax? otherwise;
+
+    internal RequiresClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken RequiresKeyword => new SyntaxToken(this, ((InternalSyntax.RequiresClauseSyntax)this.Green).requiresKeyword, Position, 0);
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 1)!;
+
+    public OtherwiseClauseSyntax? Otherwise => GetRed(ref this.otherwise, 2);
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            1 => GetRed(ref this.condition, 1)!,
+            2 => GetRed(ref this.otherwise, 2),
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            1 => this.condition,
+            2 => this.otherwise,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitRequiresClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitRequiresClause(this);
+
+    public RequiresClauseSyntax Update(SyntaxToken requiresKeyword, ExpressionSyntax condition, OtherwiseClauseSyntax? otherwise)
+    {
+        if (requiresKeyword != this.RequiresKeyword || condition != this.Condition || otherwise != this.Otherwise)
+        {
+            var newNode = SyntaxFactory.RequiresClause(requiresKeyword, condition, otherwise);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public RequiresClauseSyntax WithRequiresKeyword(SyntaxToken requiresKeyword) => Update(requiresKeyword, this.Condition, this.Otherwise);
+    public RequiresClauseSyntax WithCondition(ExpressionSyntax condition) => Update(this.RequiresKeyword, condition, this.Otherwise);
+    public RequiresClauseSyntax WithOtherwise(OtherwiseClauseSyntax? otherwise) => Update(this.RequiresKeyword, this.Condition, otherwise);
+}
+
+/// <summary>Exception thrown at run time when the precondition does not hold.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.OtherwiseClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class OtherwiseClauseSyntax : CSharpSyntaxNode
+{
+    private TypeSyntax? type;
+
+    internal OtherwiseClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken OtherwiseKeyword => new SyntaxToken(this, ((InternalSyntax.OtherwiseClauseSyntax)this.Green).otherwiseKeyword, Position, 0);
+
+    public TypeSyntax Type => GetRed(ref this.type, 1)!;
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 1 ? GetRed(ref this.type, 1)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 1 ? this.type : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitOtherwiseClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitOtherwiseClause(this);
+
+    public OtherwiseClauseSyntax Update(SyntaxToken otherwiseKeyword, TypeSyntax type)
+    {
+        if (otherwiseKeyword != this.OtherwiseKeyword || type != this.Type)
+        {
+            var newNode = SyntaxFactory.OtherwiseClause(otherwiseKeyword, type);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public OtherwiseClauseSyntax WithOtherwiseKeyword(SyntaxToken otherwiseKeyword) => Update(otherwiseKeyword, this.Type);
+    public OtherwiseClauseSyntax WithType(TypeSyntax type) => Update(this.OtherwiseKeyword, type);
+}
+
+/// <summary>Postcondition: <c>ensures P</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.EnsuresClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class EnsuresClauseSyntax : ContractClauseSyntax
+{
+    private ExpressionSyntax? condition;
+
+    internal EnsuresClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken EnsuresKeyword => new SyntaxToken(this, ((InternalSyntax.EnsuresClauseSyntax)this.Green).ensuresKeyword, Position, 0);
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 1)!;
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 1 ? GetRed(ref this.condition, 1)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 1 ? this.condition : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitEnsuresClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitEnsuresClause(this);
+
+    public EnsuresClauseSyntax Update(SyntaxToken ensuresKeyword, ExpressionSyntax condition)
+    {
+        if (ensuresKeyword != this.EnsuresKeyword || condition != this.Condition)
+        {
+            var newNode = SyntaxFactory.EnsuresClause(ensuresKeyword, condition);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public EnsuresClauseSyntax WithEnsuresKeyword(SyntaxToken ensuresKeyword) => Update(ensuresKeyword, this.Condition);
+    public EnsuresClauseSyntax WithCondition(ExpressionSyntax condition) => Update(this.EnsuresKeyword, condition);
+}
+
+/// <summary>Frame: <c>modifies S</c> or <c>reads S</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.ModifiesClause"/></description></item>
+/// <item><description><see cref="SyntaxKind.ReadsClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class FrameClauseSyntax : ContractClauseSyntax
+{
+    private SyntaxNode? expressions;
+
+    internal FrameClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken Keyword => new SyntaxToken(this, ((InternalSyntax.FrameClauseSyntax)this.Green).keyword, Position, 0);
+
+    public SeparatedSyntaxList<ExpressionSyntax> Expressions
+    {
+        get
+        {
+            var red = GetRed(ref this.expressions, 1);
+            return red != null ? new SeparatedSyntaxList<ExpressionSyntax>(red, GetChildIndex(1)) : default;
+        }
+    }
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 1 ? GetRed(ref this.expressions, 1)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 1 ? this.expressions : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitFrameClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitFrameClause(this);
+
+    public FrameClauseSyntax Update(SyntaxToken keyword, SeparatedSyntaxList<ExpressionSyntax> expressions)
+    {
+        if (keyword != this.Keyword || expressions != this.Expressions)
+        {
+            var newNode = SyntaxFactory.FrameClause(this.Kind(), keyword, expressions);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public FrameClauseSyntax WithKeyword(SyntaxToken keyword) => Update(keyword, this.Expressions);
+    public FrameClauseSyntax WithExpressions(SeparatedSyntaxList<ExpressionSyntax> expressions) => Update(this.Keyword, expressions);
+
+    public FrameClauseSyntax AddExpressions(params ExpressionSyntax[] items) => WithExpressions(this.Expressions.AddRange(items));
+}
+
+/// <summary>Termination measure: <c>decreases m, n</c> or <c>decreases *</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.DecreasesClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class DecreasesClauseSyntax : ContractClauseSyntax
+{
+    private SyntaxNode? expressions;
+
+    internal DecreasesClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken DecreasesKeyword => new SyntaxToken(this, ((InternalSyntax.DecreasesClauseSyntax)this.Green).decreasesKeyword, Position, 0);
+
+    public SyntaxToken AsteriskToken
+    {
+        get
+        {
+            var slot = ((Syntax.InternalSyntax.DecreasesClauseSyntax)this.Green).asteriskToken;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(1), GetChildIndex(1)) : default;
+        }
+    }
+
+    public SeparatedSyntaxList<ExpressionSyntax> Expressions
+    {
+        get
+        {
+            var red = GetRed(ref this.expressions, 2);
+            return red != null ? new SeparatedSyntaxList<ExpressionSyntax>(red, GetChildIndex(2)) : default;
+        }
+    }
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 2 ? GetRed(ref this.expressions, 2)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 2 ? this.expressions : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitDecreasesClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitDecreasesClause(this);
+
+    public DecreasesClauseSyntax Update(SyntaxToken decreasesKeyword, SyntaxToken asteriskToken, SeparatedSyntaxList<ExpressionSyntax> expressions)
+    {
+        if (decreasesKeyword != this.DecreasesKeyword || asteriskToken != this.AsteriskToken || expressions != this.Expressions)
+        {
+            var newNode = SyntaxFactory.DecreasesClause(decreasesKeyword, asteriskToken, expressions);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public DecreasesClauseSyntax WithDecreasesKeyword(SyntaxToken decreasesKeyword) => Update(decreasesKeyword, this.AsteriskToken, this.Expressions);
+    public DecreasesClauseSyntax WithAsteriskToken(SyntaxToken asteriskToken) => Update(this.DecreasesKeyword, asteriskToken, this.Expressions);
+    public DecreasesClauseSyntax WithExpressions(SeparatedSyntaxList<ExpressionSyntax> expressions) => Update(this.DecreasesKeyword, this.AsteriskToken, expressions);
+
+    public DecreasesClauseSyntax AddExpressions(params ExpressionSyntax[] items) => WithExpressions(this.Expressions.AddRange(items));
+}
+
+/// <summary>Declared exception: <c>throws E ensures Q</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.ThrowsClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class ThrowsClauseSyntax : ContractClauseSyntax
+{
+    private TypeSyntax? type;
+    private EnsuresClauseSyntax? ensures;
+
+    internal ThrowsClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken ThrowsKeyword => new SyntaxToken(this, ((InternalSyntax.ThrowsClauseSyntax)this.Green).throwsKeyword, Position, 0);
+
+    public TypeSyntax Type => GetRed(ref this.type, 1)!;
+
+    public EnsuresClauseSyntax? Ensures => GetRed(ref this.ensures, 2);
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            1 => GetRed(ref this.type, 1)!,
+            2 => GetRed(ref this.ensures, 2),
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            1 => this.type,
+            2 => this.ensures,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitThrowsClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitThrowsClause(this);
+
+    public ThrowsClauseSyntax Update(SyntaxToken throwsKeyword, TypeSyntax type, EnsuresClauseSyntax? ensures)
+    {
+        if (throwsKeyword != this.ThrowsKeyword || type != this.Type || ensures != this.Ensures)
+        {
+            var newNode = SyntaxFactory.ThrowsClause(throwsKeyword, type, ensures);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public ThrowsClauseSyntax WithThrowsKeyword(SyntaxToken throwsKeyword) => Update(throwsKeyword, this.Type, this.Ensures);
+    public ThrowsClauseSyntax WithType(TypeSyntax type) => Update(this.ThrowsKeyword, type, this.Ensures);
+    public ThrowsClauseSyntax WithEnsures(EnsuresClauseSyntax? ensures) => Update(this.ThrowsKeyword, this.Type, ensures);
+}
+
+/// <summary>Loop invariant: <c>invariant P</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.InvariantClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class InvariantClauseSyntax : ContractClauseSyntax
+{
+    private ExpressionSyntax? condition;
+
+    internal InvariantClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken InvariantKeyword => new SyntaxToken(this, ((InternalSyntax.InvariantClauseSyntax)this.Green).invariantKeyword, Position, 0);
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 1)!;
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 1 ? GetRed(ref this.condition, 1)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 1 ? this.condition : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitInvariantClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitInvariantClause(this);
+
+    public InvariantClauseSyntax Update(SyntaxToken invariantKeyword, ExpressionSyntax condition)
+    {
+        if (invariantKeyword != this.InvariantKeyword || condition != this.Condition)
+        {
+            var newNode = SyntaxFactory.InvariantClause(invariantKeyword, condition);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public InvariantClauseSyntax WithInvariantKeyword(SyntaxToken invariantKeyword) => Update(invariantKeyword, this.Condition);
+    public InvariantClauseSyntax WithCondition(ExpressionSyntax condition) => Update(this.InvariantKeyword, condition);
+}
+
+/// <summary>Number of completed <c>foreach</c> iterations: <c>ghost index i</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.GhostIndexClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class GhostIndexClauseSyntax : ContractClauseSyntax
+{
+
+    internal GhostIndexClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken GhostKeyword => new SyntaxToken(this, ((InternalSyntax.GhostIndexClauseSyntax)this.Green).ghostKeyword, Position, 0);
+
+    public SyntaxToken IndexKeyword => new SyntaxToken(this, ((InternalSyntax.GhostIndexClauseSyntax)this.Green).indexKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public SyntaxToken Identifier => new SyntaxToken(this, ((InternalSyntax.GhostIndexClauseSyntax)this.Green).identifier, GetChildPosition(2), GetChildIndex(2));
+
+    internal override SyntaxNode? GetNodeSlot(int index) => null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitGhostIndexClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitGhostIndexClause(this);
+
+    public GhostIndexClauseSyntax Update(SyntaxToken ghostKeyword, SyntaxToken indexKeyword, SyntaxToken identifier)
+    {
+        if (ghostKeyword != this.GhostKeyword || indexKeyword != this.IndexKeyword || identifier != this.Identifier)
+        {
+            var newNode = SyntaxFactory.GhostIndexClause(ghostKeyword, indexKeyword, identifier);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public GhostIndexClauseSyntax WithGhostKeyword(SyntaxToken ghostKeyword) => Update(ghostKeyword, this.IndexKeyword, this.Identifier);
+    public GhostIndexClauseSyntax WithIndexKeyword(SyntaxToken indexKeyword) => Update(this.GhostKeyword, indexKeyword, this.Identifier);
+    public GhostIndexClauseSyntax WithIdentifier(SyntaxToken identifier) => Update(this.GhostKeyword, this.IndexKeyword, identifier);
+}
+
+/// <summary>Quantifier or comprehension: <c>forall k in 0..n =&gt; P</c>, <c>sum k in 0..n =&gt; e</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.ForAllExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.ExistsExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.SumExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.CountExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.MinExpression"/></description></item>
+/// <item><description><see cref="SyntaxKind.MaxExpression"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class QuantifierExpressionSyntax : ExpressionSyntax
+{
+    private SyntaxNode? variables;
+    private SyntaxNode? triggers;
+    private ExpressionSyntax? body;
+
+    internal QuantifierExpressionSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken Keyword => new SyntaxToken(this, ((InternalSyntax.QuantifierExpressionSyntax)this.Green).keyword, Position, 0);
+
+    public SeparatedSyntaxList<QuantifierVariableSyntax> Variables
+    {
+        get
+        {
+            var red = GetRed(ref this.variables, 1);
+            return red != null ? new SeparatedSyntaxList<QuantifierVariableSyntax>(red, GetChildIndex(1)) : default;
+        }
+    }
+
+    public SyntaxList<TriggerClauseSyntax> Triggers => new SyntaxList<TriggerClauseSyntax>(GetRed(ref this.triggers, 2));
+
+    public SyntaxToken ArrowToken => new SyntaxToken(this, ((InternalSyntax.QuantifierExpressionSyntax)this.Green).arrowToken, GetChildPosition(3), GetChildIndex(3));
+
+    public ExpressionSyntax Body => GetRed(ref this.body, 4)!;
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            1 => GetRed(ref this.variables, 1)!,
+            2 => GetRed(ref this.triggers, 2)!,
+            4 => GetRed(ref this.body, 4)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            1 => this.variables,
+            2 => this.triggers,
+            4 => this.body,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitQuantifierExpression(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQuantifierExpression(this);
+
+    public QuantifierExpressionSyntax Update(SyntaxToken keyword, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<TriggerClauseSyntax> triggers, SyntaxToken arrowToken, ExpressionSyntax body)
+    {
+        if (keyword != this.Keyword || variables != this.Variables || triggers != this.Triggers || arrowToken != this.ArrowToken || body != this.Body)
+        {
+            var newNode = SyntaxFactory.QuantifierExpression(this.Kind(), keyword, variables, triggers, arrowToken, body);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public QuantifierExpressionSyntax WithKeyword(SyntaxToken keyword) => Update(keyword, this.Variables, this.Triggers, this.ArrowToken, this.Body);
+    public QuantifierExpressionSyntax WithVariables(SeparatedSyntaxList<QuantifierVariableSyntax> variables) => Update(this.Keyword, variables, this.Triggers, this.ArrowToken, this.Body);
+    public QuantifierExpressionSyntax WithTriggers(SyntaxList<TriggerClauseSyntax> triggers) => Update(this.Keyword, this.Variables, triggers, this.ArrowToken, this.Body);
+    public QuantifierExpressionSyntax WithArrowToken(SyntaxToken arrowToken) => Update(this.Keyword, this.Variables, this.Triggers, arrowToken, this.Body);
+    public QuantifierExpressionSyntax WithBody(ExpressionSyntax body) => Update(this.Keyword, this.Variables, this.Triggers, this.ArrowToken, body);
+
+    public QuantifierExpressionSyntax AddVariables(params QuantifierVariableSyntax[] items) => WithVariables(this.Variables.AddRange(items));
+    public QuantifierExpressionSyntax AddTriggers(params TriggerClauseSyntax[] items) => WithTriggers(this.Triggers.AddRange(items));
+}
+
+/// <summary>Bound variable of a quantifier: <c>k in S</c> or <c>integer x</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.QuantifierVariable"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class QuantifierVariableSyntax : CSharpSyntaxNode
+{
+    private TypeSyntax? type;
+    private ExpressionSyntax? collection;
+
+    internal QuantifierVariableSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public TypeSyntax? Type => GetRedAtZero(ref this.type);
+
+    public SyntaxToken Identifier => new SyntaxToken(this, ((InternalSyntax.QuantifierVariableSyntax)this.Green).identifier, GetChildPosition(1), GetChildIndex(1));
+
+    public SyntaxToken InKeyword
+    {
+        get
+        {
+            var slot = ((Syntax.InternalSyntax.QuantifierVariableSyntax)this.Green).inKeyword;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(2), GetChildIndex(2)) : default;
+        }
+    }
+
+    public ExpressionSyntax? Collection => GetRed(ref this.collection, 3);
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.type),
+            3 => GetRed(ref this.collection, 3),
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.type,
+            3 => this.collection,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitQuantifierVariable(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQuantifierVariable(this);
+
+    public QuantifierVariableSyntax Update(TypeSyntax? type, SyntaxToken identifier, SyntaxToken inKeyword, ExpressionSyntax? collection)
+    {
+        if (type != this.Type || identifier != this.Identifier || inKeyword != this.InKeyword || collection != this.Collection)
+        {
+            var newNode = SyntaxFactory.QuantifierVariable(type, identifier, inKeyword, collection);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public QuantifierVariableSyntax WithType(TypeSyntax? type) => Update(type, this.Identifier, this.InKeyword, this.Collection);
+    public QuantifierVariableSyntax WithIdentifier(SyntaxToken identifier) => Update(this.Type, identifier, this.InKeyword, this.Collection);
+    public QuantifierVariableSyntax WithInKeyword(SyntaxToken inKeyword) => Update(this.Type, this.Identifier, inKeyword, this.Collection);
+    public QuantifierVariableSyntax WithCollection(ExpressionSyntax? collection) => Update(this.Type, this.Identifier, this.InKeyword, collection);
+}
+
+/// <summary>Explicit instantiation pattern: <c>[trigger F(x)]</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.TriggerClause"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class TriggerClauseSyntax : CSharpSyntaxNode
+{
+    private SyntaxNode? expressions;
+
+    internal TriggerClauseSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken OpenBracketToken => new SyntaxToken(this, ((InternalSyntax.TriggerClauseSyntax)this.Green).openBracketToken, Position, 0);
+
+    public SyntaxToken TriggerKeyword => new SyntaxToken(this, ((InternalSyntax.TriggerClauseSyntax)this.Green).triggerKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public SeparatedSyntaxList<ExpressionSyntax> Expressions
+    {
+        get
+        {
+            var red = GetRed(ref this.expressions, 2);
+            return red != null ? new SeparatedSyntaxList<ExpressionSyntax>(red, GetChildIndex(2)) : default;
+        }
+    }
+
+    public SyntaxToken CloseBracketToken => new SyntaxToken(this, ((InternalSyntax.TriggerClauseSyntax)this.Green).closeBracketToken, GetChildPosition(3), GetChildIndex(3));
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 2 ? GetRed(ref this.expressions, 2)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 2 ? this.expressions : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitTriggerClause(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitTriggerClause(this);
+
+    public TriggerClauseSyntax Update(SyntaxToken openBracketToken, SyntaxToken triggerKeyword, SeparatedSyntaxList<ExpressionSyntax> expressions, SyntaxToken closeBracketToken)
+    {
+        if (openBracketToken != this.OpenBracketToken || triggerKeyword != this.TriggerKeyword || expressions != this.Expressions || closeBracketToken != this.CloseBracketToken)
+        {
+            var newNode = SyntaxFactory.TriggerClause(openBracketToken, triggerKeyword, expressions, closeBracketToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public TriggerClauseSyntax WithOpenBracketToken(SyntaxToken openBracketToken) => Update(openBracketToken, this.TriggerKeyword, this.Expressions, this.CloseBracketToken);
+    public TriggerClauseSyntax WithTriggerKeyword(SyntaxToken triggerKeyword) => Update(this.OpenBracketToken, triggerKeyword, this.Expressions, this.CloseBracketToken);
+    public TriggerClauseSyntax WithExpressions(SeparatedSyntaxList<ExpressionSyntax> expressions) => Update(this.OpenBracketToken, this.TriggerKeyword, expressions, this.CloseBracketToken);
+    public TriggerClauseSyntax WithCloseBracketToken(SyntaxToken closeBracketToken) => Update(this.OpenBracketToken, this.TriggerKeyword, this.Expressions, closeBracketToken);
+
+    public TriggerClauseSyntax AddExpressions(params ExpressionSyntax[] items) => WithExpressions(this.Expressions.AddRange(items));
+}
+
+/// <summary>Value in an earlier state: <c>old(e)</c> or <c>old@label(e)</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.OldExpression"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class OldExpressionSyntax : ExpressionSyntax
+{
+    private ExpressionSyntax? expression;
+
+    internal OldExpressionSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken OldKeyword => new SyntaxToken(this, ((InternalSyntax.OldExpressionSyntax)this.Green).oldKeyword, Position, 0);
+
+    public SyntaxToken Label
+    {
+        get
+        {
+            var slot = ((Syntax.InternalSyntax.OldExpressionSyntax)this.Green).label;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(1), GetChildIndex(1)) : default;
+        }
+    }
+
+    public SyntaxToken OpenParenToken => new SyntaxToken(this, ((InternalSyntax.OldExpressionSyntax)this.Green).openParenToken, GetChildPosition(2), GetChildIndex(2));
+
+    public ExpressionSyntax Expression => GetRed(ref this.expression, 3)!;
+
+    public SyntaxToken CloseParenToken => new SyntaxToken(this, ((InternalSyntax.OldExpressionSyntax)this.Green).closeParenToken, GetChildPosition(4), GetChildIndex(4));
+
+    internal override SyntaxNode? GetNodeSlot(int index) => index == 3 ? GetRed(ref this.expression, 3)! : null;
+
+    internal override SyntaxNode? GetCachedSlot(int index) => index == 3 ? this.expression : null;
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitOldExpression(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitOldExpression(this);
+
+    public OldExpressionSyntax Update(SyntaxToken oldKeyword, SyntaxToken label, SyntaxToken openParenToken, ExpressionSyntax expression, SyntaxToken closeParenToken)
+    {
+        if (oldKeyword != this.OldKeyword || label != this.Label || openParenToken != this.OpenParenToken || expression != this.Expression || closeParenToken != this.CloseParenToken)
+        {
+            var newNode = SyntaxFactory.OldExpression(oldKeyword, label, openParenToken, expression, closeParenToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public OldExpressionSyntax WithOldKeyword(SyntaxToken oldKeyword) => Update(oldKeyword, this.Label, this.OpenParenToken, this.Expression, this.CloseParenToken);
+    public OldExpressionSyntax WithLabel(SyntaxToken label) => Update(this.OldKeyword, label, this.OpenParenToken, this.Expression, this.CloseParenToken);
+    public OldExpressionSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(this.OldKeyword, this.Label, openParenToken, this.Expression, this.CloseParenToken);
+    public OldExpressionSyntax WithExpression(ExpressionSyntax expression) => Update(this.OldKeyword, this.Label, this.OpenParenToken, expression, this.CloseParenToken);
+    public OldExpressionSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(this.OldKeyword, this.Label, this.OpenParenToken, this.Expression, closeParenToken);
+}
+
+/// <summary>Proof obligation: <c>assert P;</c> or <c>assert P by { ... }</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.AssertStatement"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class AssertStatementSyntax : StatementSyntax
+{
+    private SyntaxNode? attributeLists;
+    private ExpressionSyntax? condition;
+    private BlockSyntax? proof;
+
+    internal AssertStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public SyntaxToken AssertKeyword => new SyntaxToken(this, ((InternalSyntax.AssertStatementSyntax)this.Green).assertKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 2)!;
+
+    public SyntaxToken ByKeyword
+    {
+        get
+        {
+            var slot = ((Syntax.InternalSyntax.AssertStatementSyntax)this.Green).byKeyword;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(3), GetChildIndex(3)) : default;
+        }
+    }
+
+    public BlockSyntax? Proof => GetRed(ref this.proof, 4);
+
+    public SyntaxToken SemicolonToken
+    {
+        get
+        {
+            var slot = ((Syntax.InternalSyntax.AssertStatementSyntax)this.Green).semicolonToken;
+            return slot != null ? new SyntaxToken(this, slot, GetChildPosition(5), GetChildIndex(5)) : default;
+        }
+    }
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            2 => GetRed(ref this.condition, 2)!,
+            4 => GetRed(ref this.proof, 4),
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            2 => this.condition,
+            4 => this.proof,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitAssertStatement(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitAssertStatement(this);
+
+    public AssertStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken assertKeyword, ExpressionSyntax condition, SyntaxToken byKeyword, BlockSyntax? proof, SyntaxToken semicolonToken)
+    {
+        if (attributeLists != this.AttributeLists || assertKeyword != this.AssertKeyword || condition != this.Condition || byKeyword != this.ByKeyword || proof != this.Proof || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.AssertStatement(attributeLists, assertKeyword, condition, byKeyword, proof, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new AssertStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.AssertKeyword, this.Condition, this.ByKeyword, this.Proof, this.SemicolonToken);
+    public AssertStatementSyntax WithAssertKeyword(SyntaxToken assertKeyword) => Update(this.AttributeLists, assertKeyword, this.Condition, this.ByKeyword, this.Proof, this.SemicolonToken);
+    public AssertStatementSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.AssertKeyword, condition, this.ByKeyword, this.Proof, this.SemicolonToken);
+    public AssertStatementSyntax WithByKeyword(SyntaxToken byKeyword) => Update(this.AttributeLists, this.AssertKeyword, this.Condition, byKeyword, this.Proof, this.SemicolonToken);
+    public AssertStatementSyntax WithProof(BlockSyntax? proof) => Update(this.AttributeLists, this.AssertKeyword, this.Condition, this.ByKeyword, proof, this.SemicolonToken);
+    public AssertStatementSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.AssertKeyword, this.Condition, this.ByKeyword, this.Proof, semicolonToken);
+
+    internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new AssertStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    public AssertStatementSyntax AddProofAttributeLists(params AttributeListSyntax[] items)
+    {
+        var proof = this.Proof ?? SyntaxFactory.Block();
+        return WithProof(proof.WithAttributeLists(proof.AttributeLists.AddRange(items)));
+    }
+    public AssertStatementSyntax AddProofStatements(params StatementSyntax[] items)
+    {
+        var proof = this.Proof ?? SyntaxFactory.Block();
+        return WithProof(proof.WithStatements(proof.Statements.AddRange(items)));
+    }
+}
+
+/// <summary>Fact admitted without proof: <c>assume P;</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.AssumeStatement"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class AssumeStatementSyntax : StatementSyntax
+{
+    private SyntaxNode? attributeLists;
+    private ExpressionSyntax? condition;
+
+    internal AssumeStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public SyntaxToken AssumeKeyword => new SyntaxToken(this, ((InternalSyntax.AssumeStatementSyntax)this.Green).assumeKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 2)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.AssumeStatementSyntax)this.Green).semicolonToken, GetChildPosition(3), GetChildIndex(3));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            2 => GetRed(ref this.condition, 2)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            2 => this.condition,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitAssumeStatement(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitAssumeStatement(this);
+
+    public AssumeStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken assumeKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (attributeLists != this.AttributeLists || assumeKeyword != this.AssumeKeyword || condition != this.Condition || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.AssumeStatement(attributeLists, assumeKeyword, condition, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new AssumeStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.AssumeKeyword, this.Condition, this.SemicolonToken);
+    public AssumeStatementSyntax WithAssumeKeyword(SyntaxToken assumeKeyword) => Update(this.AttributeLists, assumeKeyword, this.Condition, this.SemicolonToken);
+    public AssumeStatementSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.AssumeKeyword, condition, this.SemicolonToken);
+    public AssumeStatementSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.AssumeKeyword, this.Condition, semicolonToken);
+
+    internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new AssumeStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+}
+
+/// <summary>Makes the body of an opaque function visible: <c>reveal F;</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.RevealStatement"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class RevealStatementSyntax : StatementSyntax
+{
+    private SyntaxNode? attributeLists;
+    private ExpressionSyntax? function;
+
+    internal RevealStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public SyntaxToken RevealKeyword => new SyntaxToken(this, ((InternalSyntax.RevealStatementSyntax)this.Green).revealKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public ExpressionSyntax Function => GetRed(ref this.function, 2)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.RevealStatementSyntax)this.Green).semicolonToken, GetChildPosition(3), GetChildIndex(3));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            2 => GetRed(ref this.function, 2)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            2 => this.function,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitRevealStatement(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitRevealStatement(this);
+
+    public RevealStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken revealKeyword, ExpressionSyntax function, SyntaxToken semicolonToken)
+    {
+        if (attributeLists != this.AttributeLists || revealKeyword != this.RevealKeyword || function != this.Function || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.RevealStatement(attributeLists, revealKeyword, function, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new RevealStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.RevealKeyword, this.Function, this.SemicolonToken);
+    public RevealStatementSyntax WithRevealKeyword(SyntaxToken revealKeyword) => Update(this.AttributeLists, revealKeyword, this.Function, this.SemicolonToken);
+    public RevealStatementSyntax WithFunction(ExpressionSyntax function) => Update(this.AttributeLists, this.RevealKeyword, function, this.SemicolonToken);
+    public RevealStatementSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.RevealKeyword, this.Function, semicolonToken);
+
+    internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new RevealStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+}
+
+/// <summary>Calculational proof.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.CalcStatement"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class CalcStatementSyntax : StatementSyntax
+{
+    private SyntaxNode? attributeLists;
+    private ExpressionSyntax? first;
+    private SyntaxNode? steps;
+
+    internal CalcStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public SyntaxToken CalcKeyword => new SyntaxToken(this, ((InternalSyntax.CalcStatementSyntax)this.Green).calcKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public SyntaxToken OpenBraceToken => new SyntaxToken(this, ((InternalSyntax.CalcStatementSyntax)this.Green).openBraceToken, GetChildPosition(2), GetChildIndex(2));
+
+    public ExpressionSyntax First => GetRed(ref this.first, 3)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.CalcStatementSyntax)this.Green).semicolonToken, GetChildPosition(4), GetChildIndex(4));
+
+    public SyntaxList<CalcStepSyntax> Steps => new SyntaxList<CalcStepSyntax>(GetRed(ref this.steps, 5));
+
+    public SyntaxToken CloseBraceToken => new SyntaxToken(this, ((InternalSyntax.CalcStatementSyntax)this.Green).closeBraceToken, GetChildPosition(6), GetChildIndex(6));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            3 => GetRed(ref this.first, 3)!,
+            5 => GetRed(ref this.steps, 5)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            3 => this.first,
+            5 => this.steps,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitCalcStatement(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitCalcStatement(this);
+
+    public CalcStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken calcKeyword, SyntaxToken openBraceToken, ExpressionSyntax first, SyntaxToken semicolonToken, SyntaxList<CalcStepSyntax> steps, SyntaxToken closeBraceToken)
+    {
+        if (attributeLists != this.AttributeLists || calcKeyword != this.CalcKeyword || openBraceToken != this.OpenBraceToken || first != this.First || semicolonToken != this.SemicolonToken || steps != this.Steps || closeBraceToken != this.CloseBraceToken)
+        {
+            var newNode = SyntaxFactory.CalcStatement(attributeLists, calcKeyword, openBraceToken, first, semicolonToken, steps, closeBraceToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new CalcStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.CalcKeyword, this.OpenBraceToken, this.First, this.SemicolonToken, this.Steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithCalcKeyword(SyntaxToken calcKeyword) => Update(this.AttributeLists, calcKeyword, this.OpenBraceToken, this.First, this.SemicolonToken, this.Steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithOpenBraceToken(SyntaxToken openBraceToken) => Update(this.AttributeLists, this.CalcKeyword, openBraceToken, this.First, this.SemicolonToken, this.Steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithFirst(ExpressionSyntax first) => Update(this.AttributeLists, this.CalcKeyword, this.OpenBraceToken, first, this.SemicolonToken, this.Steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.CalcKeyword, this.OpenBraceToken, this.First, semicolonToken, this.Steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithSteps(SyntaxList<CalcStepSyntax> steps) => Update(this.AttributeLists, this.CalcKeyword, this.OpenBraceToken, this.First, this.SemicolonToken, steps, this.CloseBraceToken);
+    public CalcStatementSyntax WithCloseBraceToken(SyntaxToken closeBraceToken) => Update(this.AttributeLists, this.CalcKeyword, this.OpenBraceToken, this.First, this.SemicolonToken, this.Steps, closeBraceToken);
+
+    internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new CalcStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    public CalcStatementSyntax AddSteps(params CalcStepSyntax[] items) => WithSteps(this.Steps.AddRange(items));
+}
+
+/// <summary>Step of a <c>calc</c> statement, with an optional hint.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.CalcStep"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class CalcStepSyntax : CSharpSyntaxNode
+{
+    private BlockSyntax? hint;
+    private ExpressionSyntax? expression;
+
+    internal CalcStepSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public SyntaxToken OperatorToken => new SyntaxToken(this, ((InternalSyntax.CalcStepSyntax)this.Green).operatorToken, Position, 0);
+
+    public BlockSyntax? Hint => GetRed(ref this.hint, 1);
+
+    public ExpressionSyntax Expression => GetRed(ref this.expression, 2)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.CalcStepSyntax)this.Green).semicolonToken, GetChildPosition(3), GetChildIndex(3));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            1 => GetRed(ref this.hint, 1),
+            2 => GetRed(ref this.expression, 2)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            1 => this.hint,
+            2 => this.expression,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitCalcStep(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitCalcStep(this);
+
+    public CalcStepSyntax Update(SyntaxToken operatorToken, BlockSyntax? hint, ExpressionSyntax expression, SyntaxToken semicolonToken)
+    {
+        if (operatorToken != this.OperatorToken || hint != this.Hint || expression != this.Expression || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.CalcStep(operatorToken, hint, expression, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    public CalcStepSyntax WithOperatorToken(SyntaxToken operatorToken) => Update(operatorToken, this.Hint, this.Expression, this.SemicolonToken);
+    public CalcStepSyntax WithHint(BlockSyntax? hint) => Update(this.OperatorToken, hint, this.Expression, this.SemicolonToken);
+    public CalcStepSyntax WithExpression(ExpressionSyntax expression) => Update(this.OperatorToken, this.Hint, expression, this.SemicolonToken);
+    public CalcStepSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.OperatorToken, this.Hint, this.Expression, semicolonToken);
+
+    public CalcStepSyntax AddHintAttributeLists(params AttributeListSyntax[] items)
+    {
+        var hint = this.Hint ?? SyntaxFactory.Block();
+        return WithHint(hint.WithAttributeLists(hint.AttributeLists.AddRange(items)));
+    }
+    public CalcStepSyntax AddHintStatements(params StatementSyntax[] items)
+    {
+        var hint = this.Hint ?? SyntaxFactory.Block();
+        return WithHint(hint.WithStatements(hint.Statements.AddRange(items)));
+    }
+}
+
+/// <summary>Proof of a universally quantified fact: <c>forall k in S ensures P { ... }</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.ForAllStatement"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class ForAllStatementSyntax : StatementSyntax
+{
+    private SyntaxNode? attributeLists;
+    private SyntaxNode? variables;
+    private SyntaxNode? contractClauses;
+    private BlockSyntax? block;
+
+    internal ForAllStatementSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public SyntaxToken ForAllKeyword => new SyntaxToken(this, ((InternalSyntax.ForAllStatementSyntax)this.Green).forAllKeyword, GetChildPosition(1), GetChildIndex(1));
+
+    public SeparatedSyntaxList<QuantifierVariableSyntax> Variables
+    {
+        get
+        {
+            var red = GetRed(ref this.variables, 2);
+            return red != null ? new SeparatedSyntaxList<QuantifierVariableSyntax>(red, GetChildIndex(2)) : default;
+        }
+    }
+
+    public SyntaxList<ContractClauseSyntax> ContractClauses => new SyntaxList<ContractClauseSyntax>(GetRed(ref this.contractClauses, 3));
+
+    public BlockSyntax Block => GetRed(ref this.block, 4)!;
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            2 => GetRed(ref this.variables, 2)!,
+            3 => GetRed(ref this.contractClauses, 3)!,
+            4 => GetRed(ref this.block, 4)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            2 => this.variables,
+            3 => this.contractClauses,
+            4 => this.block,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitForAllStatement(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitForAllStatement(this);
+
+    public ForAllStatementSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxToken forAllKeyword, SeparatedSyntaxList<QuantifierVariableSyntax> variables, SyntaxList<ContractClauseSyntax> contractClauses, BlockSyntax block)
+    {
+        if (attributeLists != this.AttributeLists || forAllKeyword != this.ForAllKeyword || variables != this.Variables || contractClauses != this.ContractClauses || block != this.Block)
+        {
+            var newNode = SyntaxFactory.ForAllStatement(attributeLists, forAllKeyword, variables, contractClauses, block);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override StatementSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new ForAllStatementSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.ForAllKeyword, this.Variables, this.ContractClauses, this.Block);
+    public ForAllStatementSyntax WithForAllKeyword(SyntaxToken forAllKeyword) => Update(this.AttributeLists, forAllKeyword, this.Variables, this.ContractClauses, this.Block);
+    public ForAllStatementSyntax WithVariables(SeparatedSyntaxList<QuantifierVariableSyntax> variables) => Update(this.AttributeLists, this.ForAllKeyword, variables, this.ContractClauses, this.Block);
+    public ForAllStatementSyntax WithContractClauses(SyntaxList<ContractClauseSyntax> contractClauses) => Update(this.AttributeLists, this.ForAllKeyword, this.Variables, contractClauses, this.Block);
+    public ForAllStatementSyntax WithBlock(BlockSyntax block) => Update(this.AttributeLists, this.ForAllKeyword, this.Variables, this.ContractClauses, block);
+
+    internal override StatementSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new ForAllStatementSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    public ForAllStatementSyntax AddVariables(params QuantifierVariableSyntax[] items) => WithVariables(this.Variables.AddRange(items));
+    public ForAllStatementSyntax AddContractClauses(params ContractClauseSyntax[] items) => WithContractClauses(this.ContractClauses.AddRange(items));
+    public ForAllStatementSyntax AddBlockAttributeLists(params AttributeListSyntax[] items) => WithBlock(this.Block.WithAttributeLists(this.Block.AttributeLists.AddRange(items)));
+    public ForAllStatementSyntax AddBlockStatements(params StatementSyntax[] items) => WithBlock(this.Block.WithStatements(this.Block.Statements.AddRange(items)));
+}
+
+/// <summary>Class invariant: <c>invariant P;</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.InvariantDeclaration"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class InvariantDeclarationSyntax : MemberDeclarationSyntax
+{
+    private SyntaxNode? attributeLists;
+    private ExpressionSyntax? condition;
+
+    internal InvariantDeclarationSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public override SyntaxTokenList Modifiers
+    {
+        get
+        {
+            var slot = this.Green.GetSlot(1);
+            return slot != null ? new SyntaxTokenList(this, slot, GetChildPosition(1), GetChildIndex(1)) : default;
+        }
+    }
+
+    public SyntaxToken InvariantKeyword => new SyntaxToken(this, ((InternalSyntax.InvariantDeclarationSyntax)this.Green).invariantKeyword, GetChildPosition(2), GetChildIndex(2));
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 3)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.InvariantDeclarationSyntax)this.Green).semicolonToken, GetChildPosition(4), GetChildIndex(4));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            3 => GetRed(ref this.condition, 3)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            3 => this.condition,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitInvariantDeclaration(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitInvariantDeclaration(this);
+
+    public InvariantDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken invariantKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || invariantKeyword != this.InvariantKeyword || condition != this.Condition || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.InvariantDeclaration(attributeLists, modifiers, invariantKeyword, condition, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new InvariantDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.InvariantKeyword, this.Condition, this.SemicolonToken);
+    internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
+    public new InvariantDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.InvariantKeyword, this.Condition, this.SemicolonToken);
+    public InvariantDeclarationSyntax WithInvariantKeyword(SyntaxToken invariantKeyword) => Update(this.AttributeLists, this.Modifiers, invariantKeyword, this.Condition, this.SemicolonToken);
+    public InvariantDeclarationSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.Modifiers, this.InvariantKeyword, condition, this.SemicolonToken);
+    public InvariantDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.InvariantKeyword, this.Condition, semicolonToken);
+
+    internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new InvariantDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    internal override MemberDeclarationSyntax AddModifiersCore(params SyntaxToken[] items) => AddModifiers(items);
+    public new InvariantDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
+}
+
+/// <summary>Out-of-band contracts of an existing type: <c>contracts for T { ... }</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.ContractsForDeclaration"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class ContractsForDeclarationSyntax : MemberDeclarationSyntax
+{
+    private SyntaxNode? attributeLists;
+    private TypeSyntax? type;
+    private SyntaxNode? members;
+
+    internal ContractsForDeclarationSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public override SyntaxTokenList Modifiers
+    {
+        get
+        {
+            var slot = this.Green.GetSlot(1);
+            return slot != null ? new SyntaxTokenList(this, slot, GetChildPosition(1), GetChildIndex(1)) : default;
+        }
+    }
+
+    public SyntaxToken ContractsKeyword => new SyntaxToken(this, ((InternalSyntax.ContractsForDeclarationSyntax)this.Green).contractsKeyword, GetChildPosition(2), GetChildIndex(2));
+
+    public SyntaxToken ForKeyword => new SyntaxToken(this, ((InternalSyntax.ContractsForDeclarationSyntax)this.Green).forKeyword, GetChildPosition(3), GetChildIndex(3));
+
+    public TypeSyntax Type => GetRed(ref this.type, 4)!;
+
+    public SyntaxToken OpenBraceToken => new SyntaxToken(this, ((InternalSyntax.ContractsForDeclarationSyntax)this.Green).openBraceToken, GetChildPosition(5), GetChildIndex(5));
+
+    public SyntaxList<MemberDeclarationSyntax> Members => new SyntaxList<MemberDeclarationSyntax>(GetRed(ref this.members, 6));
+
+    public SyntaxToken CloseBraceToken => new SyntaxToken(this, ((InternalSyntax.ContractsForDeclarationSyntax)this.Green).closeBraceToken, GetChildPosition(7), GetChildIndex(7));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            4 => GetRed(ref this.type, 4)!,
+            6 => GetRed(ref this.members, 6)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            4 => this.type,
+            6 => this.members,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitContractsForDeclaration(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitContractsForDeclaration(this);
+
+    public ContractsForDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken contractsKeyword, SyntaxToken forKeyword, TypeSyntax type, SyntaxToken openBraceToken, SyntaxList<MemberDeclarationSyntax> members, SyntaxToken closeBraceToken)
+    {
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || contractsKeyword != this.ContractsKeyword || forKeyword != this.ForKeyword || type != this.Type || openBraceToken != this.OpenBraceToken || members != this.Members || closeBraceToken != this.CloseBraceToken)
+        {
+            var newNode = SyntaxFactory.ContractsForDeclaration(attributeLists, modifiers, contractsKeyword, forKeyword, type, openBraceToken, members, closeBraceToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new ContractsForDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.ContractsKeyword, this.ForKeyword, this.Type, this.OpenBraceToken, this.Members, this.CloseBraceToken);
+    internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
+    public new ContractsForDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.ContractsKeyword, this.ForKeyword, this.Type, this.OpenBraceToken, this.Members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithContractsKeyword(SyntaxToken contractsKeyword) => Update(this.AttributeLists, this.Modifiers, contractsKeyword, this.ForKeyword, this.Type, this.OpenBraceToken, this.Members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithForKeyword(SyntaxToken forKeyword) => Update(this.AttributeLists, this.Modifiers, this.ContractsKeyword, forKeyword, this.Type, this.OpenBraceToken, this.Members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithType(TypeSyntax type) => Update(this.AttributeLists, this.Modifiers, this.ContractsKeyword, this.ForKeyword, type, this.OpenBraceToken, this.Members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithOpenBraceToken(SyntaxToken openBraceToken) => Update(this.AttributeLists, this.Modifiers, this.ContractsKeyword, this.ForKeyword, this.Type, openBraceToken, this.Members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithMembers(SyntaxList<MemberDeclarationSyntax> members) => Update(this.AttributeLists, this.Modifiers, this.ContractsKeyword, this.ForKeyword, this.Type, this.OpenBraceToken, members, this.CloseBraceToken);
+    public ContractsForDeclarationSyntax WithCloseBraceToken(SyntaxToken closeBraceToken) => Update(this.AttributeLists, this.Modifiers, this.ContractsKeyword, this.ForKeyword, this.Type, this.OpenBraceToken, this.Members, closeBraceToken);
+
+    internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new ContractsForDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    internal override MemberDeclarationSyntax AddModifiersCore(params SyntaxToken[] items) => AddModifiers(items);
+    public new ContractsForDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
+    public ContractsForDeclarationSyntax AddMembers(params MemberDeclarationSyntax[] items) => WithMembers(this.Members.AddRange(items));
+}
+
+/// <summary>Subset type: <c>type Nat = int n where n &gt;= 0;</c>.</summary>
+/// <remarks>
+/// <para>This node is associated with the following syntax kinds:</para>
+/// <list type="bullet">
+/// <item><description><see cref="SyntaxKind.SubsetTypeDeclaration"/></description></item>
+/// </list>
+/// </remarks>
+public sealed partial class SubsetTypeDeclarationSyntax : MemberDeclarationSyntax
+{
+    private SyntaxNode? attributeLists;
+    private TypeSyntax? baseType;
+    private ExpressionSyntax? condition;
+
+    internal SubsetTypeDeclarationSyntax(InternalSyntax.CSharpSyntaxNode green, SyntaxNode? parent, int position)
+      : base(green, parent, position)
+    {
+    }
+
+    public override SyntaxList<AttributeListSyntax> AttributeLists => new SyntaxList<AttributeListSyntax>(GetRed(ref this.attributeLists, 0));
+
+    public override SyntaxTokenList Modifiers
+    {
+        get
+        {
+            var slot = this.Green.GetSlot(1);
+            return slot != null ? new SyntaxTokenList(this, slot, GetChildPosition(1), GetChildIndex(1)) : default;
+        }
+    }
+
+    public SyntaxToken TypeKeyword => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).typeKeyword, GetChildPosition(2), GetChildIndex(2));
+
+    public SyntaxToken Identifier => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).identifier, GetChildPosition(3), GetChildIndex(3));
+
+    public SyntaxToken EqualsToken => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).equalsToken, GetChildPosition(4), GetChildIndex(4));
+
+    public TypeSyntax BaseType => GetRed(ref this.baseType, 5)!;
+
+    public SyntaxToken ValueIdentifier => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).valueIdentifier, GetChildPosition(6), GetChildIndex(6));
+
+    public SyntaxToken WhereKeyword => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).whereKeyword, GetChildPosition(7), GetChildIndex(7));
+
+    public ExpressionSyntax Condition => GetRed(ref this.condition, 8)!;
+
+    public SyntaxToken SemicolonToken => new SyntaxToken(this, ((InternalSyntax.SubsetTypeDeclarationSyntax)this.Green).semicolonToken, GetChildPosition(9), GetChildIndex(9));
+
+    internal override SyntaxNode? GetNodeSlot(int index)
+        => index switch
+        {
+            0 => GetRedAtZero(ref this.attributeLists)!,
+            5 => GetRed(ref this.baseType, 5)!,
+            8 => GetRed(ref this.condition, 8)!,
+            _ => null,
+        };
+
+    internal override SyntaxNode? GetCachedSlot(int index)
+        => index switch
+        {
+            0 => this.attributeLists,
+            5 => this.baseType,
+            8 => this.condition,
+            _ => null,
+        };
+
+    public override void Accept(CSharpSyntaxVisitor visitor) => visitor.VisitSubsetTypeDeclaration(this);
+    public override TResult? Accept<TResult>(CSharpSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitSubsetTypeDeclaration(this);
+
+    public SubsetTypeDeclarationSyntax Update(SyntaxList<AttributeListSyntax> attributeLists, SyntaxTokenList modifiers, SyntaxToken typeKeyword, SyntaxToken identifier, SyntaxToken equalsToken, TypeSyntax baseType, SyntaxToken valueIdentifier, SyntaxToken whereKeyword, ExpressionSyntax condition, SyntaxToken semicolonToken)
+    {
+        if (attributeLists != this.AttributeLists || modifiers != this.Modifiers || typeKeyword != this.TypeKeyword || identifier != this.Identifier || equalsToken != this.EqualsToken || baseType != this.BaseType || valueIdentifier != this.ValueIdentifier || whereKeyword != this.WhereKeyword || condition != this.Condition || semicolonToken != this.SemicolonToken)
+        {
+            var newNode = SyntaxFactory.SubsetTypeDeclaration(attributeLists, modifiers, typeKeyword, identifier, equalsToken, baseType, valueIdentifier, whereKeyword, condition, semicolonToken);
+            var annotations = GetAnnotations();
+            return annotations?.Length > 0 ? newNode.WithAnnotations(annotations) : newNode;
+        }
+
+        return this;
+    }
+
+    internal override MemberDeclarationSyntax WithAttributeListsCore(SyntaxList<AttributeListSyntax> attributeLists) => WithAttributeLists(attributeLists);
+    public new SubsetTypeDeclarationSyntax WithAttributeLists(SyntaxList<AttributeListSyntax> attributeLists) => Update(attributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    internal override MemberDeclarationSyntax WithModifiersCore(SyntaxTokenList modifiers) => WithModifiers(modifiers);
+    public new SubsetTypeDeclarationSyntax WithModifiers(SyntaxTokenList modifiers) => Update(this.AttributeLists, modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithTypeKeyword(SyntaxToken typeKeyword) => Update(this.AttributeLists, this.Modifiers, typeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithIdentifier(SyntaxToken identifier) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithEqualsToken(SyntaxToken equalsToken) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, equalsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithBaseType(TypeSyntax baseType) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, baseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithValueIdentifier(SyntaxToken valueIdentifier) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, valueIdentifier, this.WhereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithWhereKeyword(SyntaxToken whereKeyword) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, whereKeyword, this.Condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithCondition(ExpressionSyntax condition) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, condition, this.SemicolonToken);
+    public SubsetTypeDeclarationSyntax WithSemicolonToken(SyntaxToken semicolonToken) => Update(this.AttributeLists, this.Modifiers, this.TypeKeyword, this.Identifier, this.EqualsToken, this.BaseType, this.ValueIdentifier, this.WhereKeyword, this.Condition, semicolonToken);
+
+    internal override MemberDeclarationSyntax AddAttributeListsCore(params AttributeListSyntax[] items) => AddAttributeLists(items);
+    public new SubsetTypeDeclarationSyntax AddAttributeLists(params AttributeListSyntax[] items) => WithAttributeLists(this.AttributeLists.AddRange(items));
+    internal override MemberDeclarationSyntax AddModifiersCore(params SyntaxToken[] items) => AddModifiers(items);
+    public new SubsetTypeDeclarationSyntax AddModifiers(params SyntaxToken[] items) => WithModifiers(this.Modifiers.AddRange(items));
 }

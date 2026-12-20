@@ -275,7 +275,8 @@ namespace Microsoft.CodeAnalysis.CSharp
             string? featureFlag = feature.RequiredFeature();
             if (featureFlag != null)
             {
-                return HasFeature(featureFlag);
+                // Contracts can be enabled by the feature flag or by the preview language version.
+                return HasFeature(featureFlag) || (feature == MessageID.IDS_FeatureContracts && LanguageVersion == LanguageVersion.Preview);
             }
             LanguageVersion availableVersion = LanguageVersion;
             LanguageVersion requiredVersion = feature.RequiredVersion();

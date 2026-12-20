@@ -177,7 +177,7 @@ namespace Microsoft.CodeAnalysis.CSharp
         internal static bool IsCSharpKind(int rawKind)
         {
             const int FirstVisualBasicKind = (int)SyntaxKind.List + 1;
-            const int FirstCSharpKind = (int)SyntaxKind.TildeToken;
+            const int FirstCSharpKind = (int)SyntaxKind.EqualsEqualsGreaterThanToken;
 
             // not in the range [FirstVisualBasicKind, FirstCSharpKind)
             return unchecked((uint)(rawKind - FirstVisualBasicKind)) > (FirstCSharpKind - 1 - FirstVisualBasicKind);

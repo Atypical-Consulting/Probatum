@@ -31,6 +31,14 @@ internal static class Feature
     internal const string ExperimentalDataSectionStringLiterals = "experimental-data-section-string-literals";
     internal const string TypeParameterInferenceFromConstraints = "type-parameter-inference-from-constraints";
 
+    // Contracts (docs/contracts/SPEC.md). The first enables the syntax, the second the proofs.
+    internal const string Contracts = "contracts";
+    internal const string VerifyContracts = "verifyContracts";
+    internal const string ContractsSolverPath = "contractsSolverPath";
+    internal const string ContractsSolverSeed = "contractsSolverSeed";
+    internal const string ContractsDumpIvl = "contractsDumpIvl";
+    internal const string ContractsDumpSmt = "contractsDumpSmt";
+
     // For testing
     internal const string Experiment = "Experiment";
     internal const string Test = "Test";

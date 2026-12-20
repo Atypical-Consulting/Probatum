@@ -65,6 +65,19 @@ Garder ce diff aussi petit que possible : il sera rebasé sur chaque version de 
 | `Compiler/MethodCompiler.cs` | appel du vérificateur par méthode, après l'analyse de flux, avant l'emit |
 | `Lowering/LocalRewriter/` | effacement du ghost, génération des guards `otherwise` |
 
+Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : « oui, et au-delà si nécessaire », à condition de les consigner ici) :
+
+| Fichier | Modification |
+|---|---|
+| `Core/Portable/CommandLine/Feature.cs` | noms des options `-features:` des contrats |
+| `CSharpParseOptions.cs` | activation par le flag **ou** par `LangVersion=preview` |
+| `CSharpExtensions.cs`, `Syntax/InternalSyntax/SyntaxToken.cs` | plage des jetons de contrat, placée sous celle des autres jetons |
+| `Parser/LanguageParser_Patterns.cs`, `Parser/SyntaxParser.cs` | fin de motif avant une clause ; accès à la position du jeton courant |
+| `Errors/MessageID.cs`, `Errors/ErrorFacts.cs` | déclaration de la fonctionnalité et de `ContractSyntaxError` |
+| `PublicAPI.Unshipped.txt`, `GlobalSuppressions.cs` | API publique des nouveaux nœuds |
+
+Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus).
+
 Les diagnostics de **preuve** ne passent pas par `ErrorCode` : ils ont leurs propres `DiagnosticDescriptor` (préfixe `FV`), définis dans le code du vérificateur.
 
 ## 4. Choix d'encodage imposés

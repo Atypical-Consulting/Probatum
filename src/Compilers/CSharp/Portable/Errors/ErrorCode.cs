@@ -2521,6 +2521,9 @@ namespace Microsoft.CodeAnalysis.CSharp
         ERR_UnionCaseForbiddenAttribute = 9406,
         ERR_RecordPrintMembersRefStructProperty = 9407,
 
+        // Contracts. Proof diagnostics are not listed here: they have their own descriptors, with the 'FV' prefix.
+        ERR_ContractSyntaxError = 9900,
+
         // Note: you will need to do the following after adding errors:
         //  1) Update ErrorFacts.IsBuildOnlyDiagnostic (src/Compilers/CSharp/Portable/Errors/ErrorFacts.cs)
         //  2) Add message to CSharpResources.resx

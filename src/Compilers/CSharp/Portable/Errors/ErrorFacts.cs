@@ -2612,6 +2612,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 or ErrorCode.WRN_DeprecatedFeatureFlag
                 or ErrorCode.ERR_UnionCaseOptionalOrDefaultValueAttributes
                 or ErrorCode.ERR_UnionCaseForbiddenAttribute
+                or ErrorCode.ERR_ContractSyntaxError
                     => false,
             };
 #pragma warning restore CS8524 // The switch expression does not handle some values of its input type (it is not exhaustive) involving an unnamed enum value.
