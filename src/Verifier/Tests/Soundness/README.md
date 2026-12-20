@@ -8,10 +8,12 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 |---|---|
 | arithmetic.cs | débordements, conversions, `unchecked`, types `integer` |
 | control-flow.cs | ordre d'évaluation, `break`, `continue`, `goto case`, `finally`, terminaison |
+| contracts.cs | interfaces, `override`, méthodes abstraites, `pure Func` |
 | data.cs | datatypes, collections ghost, compréhensions |
 | functions.cs | fonctions pures qui se prouvent elles-mêmes, lemmes circulaires, `opaque`, `assert … by` |
 | heap.cs | aliasing, cadres, objets neufs, état statique |
 | initialization.cs | constructeurs, initialiseurs, propriétés automatiques, tableaux |
+| iteration.cs | `foreach`, chaînes, tranches de tableaux |
 | objects.cs | appels virtuels, conversions, constructeurs qui exposent `this`, `override` |
 | ownership.cs | invariants de classe, objets `owned` |
 | parameters.cs | `ref`, `out`, tuples, génériques, valeurs nullables |
