@@ -22,8 +22,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>Nothing is known of a member without contract.</summary>
         private bool RequireContract(BoundExpression node, MethodSymbol method)
         {
-            if (method.MethodKind != MethodKind.DelegateInvoke && _contracts.GetEffectiveContract(method).IsSpecified)
-                return true;
+            if (method.MethodKind != MethodKind.DelegateInvoke && _contracts.GetEffectiveContract(method) is { IsSpecified: true } contract)
+                return _contracts.IsReadable(contract) ? true : throw Logic.UnreadableContract(node.Syntax, method);
 
             Reject(VerificationDiagnostic.MissingContract, node.Syntax.Location, method.AssociatedSymbol ?? method);
             return false;
@@ -323,8 +323,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return result;
         }
 
-        private static bool ContainsReference(TypeSymbol type)
-            => Logic.IsReference(type) && !DatatypeInfo.IsDatatype(type)
+        private bool ContainsReference(TypeSymbol type)
+            => Logic.IsReference(type) && !_contracts.IsDatatype(type)
                 || type is NamedTypeSymbol named && named.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.Any(t => ContainsReference(t.Type))
                 || type.IsTupleType && ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.Any(t => ContainsReference(t.Type));
 

@@ -14,7 +14,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 {
     /// <summary>The <c>invariant</c> members of a class, and its <c>owned</c> fields.</summary>
-    internal sealed record ClassInvariant(NamedTypeSymbol Type, ImmutableArray<BoundExpression> Conditions, ImmutableArray<FieldSymbol> OwnedFields, ImmutableArray<Diagnostic> Diagnostics);
+    /// <param name="IsHidden">The class belongs to a reference, which only says that there is an invariant.</param>
+    internal sealed record ClassInvariant(NamedTypeSymbol Type, ImmutableArray<BoundExpression> Conditions, ImmutableArray<FieldSymbol> OwnedFields, ImmutableArray<Diagnostic> Diagnostics, bool IsHidden = false);
 
     // The class invariants are an abbreviation for the dynamic frames: a predicate and a set of objects for each class.
     internal sealed partial class ContractManager
@@ -23,7 +24,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The invariant that the declaration of a class contains, or null when it has none.</summary>
         private ClassInvariant? GetDeclaredInvariant(NamedTypeSymbol type)
-            => IsEnabled && type.TypeKind == TypeKind.Class && type is SourceMemberContainerTypeSymbol ? _invariants.GetOrAdd(type, BindInvariant) : null;
+            => !IsEnabled || type.TypeKind != TypeKind.Class ? null
+                : type.DeclaringCompilation == _compilation ? _invariants.GetOrAdd(type, BindInvariant)
+                : _outOfBand.Value.InvariantTypes.Contains(type) ? new ClassInvariant(type, [], [], [], IsHidden: true)
+                : null;
 
         private ClassInvariant? BindInvariant(NamedTypeSymbol type)
         {
@@ -47,6 +51,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         private bool IsOwned(FieldSymbol field) => (GetModifiers(field.AssociatedSymbol ?? field) & ContractModifiers.Owned) != 0;
+
+        internal bool HasDeclaredInvariant(NamedTypeSymbol type) => GetDeclaredInvariant(type) is object;
 
         /// <summary>The closest class that has an invariant: the type itself, or one of its base classes.</summary>
         internal NamedTypeSymbol? GetInvariantType(TypeSymbol? type)

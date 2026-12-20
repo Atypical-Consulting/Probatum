@@ -57,7 +57,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 _ => null,
             };
 
-            return callee is null || _contracts.IsUsableInSpecification(node, callee) || DatatypeInfo.IsDatatype(callee.ContainingType) && Logic.IsPositionalConstructor(callee) ? null : callee;
+            return callee is null || _contracts.IsUsableInSpecification(node, callee) || _contracts.IsDatatype(callee.ContainingType) && _contracts.IsPositionalConstructor(callee) ? null : callee;
         }
 
         private ImmutableArray<Expr> EvaluateAll(ImmutableArray<BoundExpression> nodes)
@@ -332,7 +332,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case BoundPropertyAccess { PropertySymbol: var property }:
                     var receiver = ((BoundPropertyAccess)node).ReceiverOpt;
-                    if (Logic.GetStoredField(property) is { } backingField)
+                    if (_contracts.GetStoredField(property) is { } backingField)
                     {
                         return new Target(node)
                         {
@@ -432,8 +432,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return;
             }
 
-            // A variable of the ghost code is a mathematical value.
-            bool isGhostVariable = target.Node is BoundLocal { LocalSymbol: var local } && (_isGhost || _contracts.IsDeclaredGhost(local));
+            // A variable or a field of the ghost code is a mathematical value.
+            bool isGhostVariable = target.Node is BoundLocal { LocalSymbol: var local } && (_isGhost || _contracts.IsDeclaredGhost(local))
+                || target.Field is { } ghost && _contracts.IsDeclaredGhost(ghost);
             CheckValue(node, value, target.Type, target.Subset, _scope, new Context(_isGhost && !isGhostVariable));
             if (target.Variable is { } variable)
             {
@@ -627,7 +628,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (item is not BoundAssignmentOperator { Left: BoundObjectInitializerMember { Arguments.IsEmpty: true, MemberSymbol: { } member } left } assignment)
                         throw Logic.Unsupported(item, "this initializer");
 
-                    var field = member switch { FieldSymbol f => f, PropertySymbol p => Logic.GetStoredField(p)?.AsMember(p.ContainingType), _ => null };
+                    var field = member switch { FieldSymbol f => f, PropertySymbol p => _contracts.GetStoredField(p)?.AsMember(p.ContainingType), _ => null };
                     var value = Evaluate(assignment.Right);
                     Write(
                         new Target(left)

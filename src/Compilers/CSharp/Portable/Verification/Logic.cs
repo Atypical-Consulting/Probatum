@@ -111,7 +111,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case NamedTypeSymbol named when named.Equals(_contracts.IntegerType):
                     return Sort.Int;
 
-                case NamedTypeSymbol named when DatatypeInfo.GetDatatype(named) is { } datatype:
+                case NamedTypeSymbol named when _contracts.GetDatatype(named) is { } datatype:
                     return GetDatatypeSort(datatype);
 
                 case { TypeKind: TypeKind.Class or TypeKind.Interface or TypeKind.Delegate }:
@@ -194,7 +194,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     "Map" => Expr.Apply($"map.empty<{sort.Arguments[0]},{sort.Arguments[1]}>", sort),
                     _ => type.IsNullableType() ? GetNullable(type).None
                         : type.IsTupleType ? Expr.Apply(GetTuple(type).Constructor, sort, ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.SelectAsArray(t => GetDefaultValue(t.Type, syntax)))
-                        : DatatypeInfo.GetDatatype(type) is { } datatype ? GetNullOfDatatype(datatype)
+                        : _contracts.GetDatatype(type) is { } datatype ? GetNullOfDatatype(datatype)
                         : Expr.Apply($"default[{sort}]", Declare($"default[{sort}]", [], sort)),
                 };
         }
@@ -215,18 +215,24 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         #region Datatypes
 
+        private const int MaxInstantiations = 32;
+
         private Sort GetDatatypeSort(NamedTypeSymbol datatype)
         {
             if (_datatypes.TryGetValue(datatype, out var sort))
                 return sort;
+
+            // The components of a generic datatype can be bigger instantiations of it, without end.
+            if (_datatypes.Keys.Count(t => t.OriginalDefinition.Equals(datatype.OriginalDefinition)) > MaxInstantiations)
+                throw new UnsupportedConstructException(syntax: null, $"a datatype that contains ever bigger instantiations of itself ('{datatype.OriginalDefinition.ToDisplayString()}')");
 
             // The sort is registered first: the components can have the same type.
             var name = GetName(GetTypeName(datatype).Replace('<', '{').Replace('>', '}'), datatype);
             sort = new Sort(name);
             _datatypes.Add(datatype, sort);
             int position = Program.Datatypes.Count;
-            var constructors = DatatypeInfo.GetConstructors(datatype).SelectAsArray(
-                c => new Constructor(GetConstructorName(sort, c), DatatypeInfo.GetComponents(c).SelectAsArray(p => new Variable(GetComponentName(sort, p), GetSort(p.Type)))));
+            var constructors = ContractManager.GetConstructors(datatype).SelectAsArray(
+                c => new Constructor(GetConstructorName(sort, c), _contracts.GetComponents(c).SelectAsArray(p => new Variable(GetComponentName(sort, p), GetSort(p.Type)))));
 
             Program.Datatypes.Insert(position, new Datatype(sort, constructors.Insert(0, new Constructor(name + ".null", []))));
 
@@ -235,10 +241,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var value = new Variable("d", sort);
             var rank = GetRank(value)!;
             Program.Axioms.Add(Expr.ForAll([value], Expr.Int(0) <= rank, [rank]));
-            foreach (var constructor in DatatypeInfo.GetConstructors(datatype))
+            foreach (var constructor in ContractManager.GetConstructors(datatype))
             {
                 // A value is valid when its components are.
-                var components = DatatypeInfo.GetComponents(constructor);
+                var components = _contracts.GetComponents(constructor);
                 var variables = components.SelectAsArray(c => CreateBoundVariable(c.Name, GetSort(c.Type)));
                 var created = Expr.Apply(GetConstructorName(sort, constructor), sort, variables.SelectAsArray(v => (Expr)v));
                 var areValid = Expr.And(components.Zip(variables, (c, v) => GetFacts(v, c.TypeWithAnnotations, heap: null)));
@@ -248,7 +254,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 {
                     var part = Expr.Apply(GetComponentName(sort, component), GetSort(component.Type), value);
                     var facts = GetFacts(part, component.TypeWithAnnotations, heap: null);
-                    if (DatatypeInfo.IsDatatype(component.Type))
+                    if (_contracts.IsDatatype(component.Type))
                         facts = Expr.And(facts, GetRank(part)! < rank);
 
                     Program.Axioms.Add(Expr.ForAll([value], Expr.Implies(Expr.And(IsValid(value), IsConstructor(value, constructor)), facts), [part]));
@@ -260,7 +266,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private static string GetConstructorName(Sort sort, NamedTypeSymbol constructor)
             // The declaration of a constructor outside of its datatype has an error. It is not a value of the datatype.
-            => DatatypeInfo.GetConstructors(constructor.OriginalDefinition.BaseTypeNoUseSiteDiagnostics.OriginalDefinition).Contains(constructor.OriginalDefinition)
+            => ContractManager.GetConstructors(constructor.OriginalDefinition.BaseTypeNoUseSiteDiagnostics.OriginalDefinition).Contains(constructor.OriginalDefinition)
                 ? $"{sort}.{constructor.Name}"
                 : throw new UnsupportedConstructException(null, $"the type '{constructor.Name}', which is not nested in its closed base type,");
 
@@ -274,7 +280,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal Expr Construct(NamedTypeSymbol constructor, ImmutableArray<Expr> components)
         {
-            var sort = GetDatatypeSort(DatatypeInfo.GetDatatype(constructor)!);
+            var sort = GetDatatypeSort(_contracts.GetDatatype(constructor)!);
             return Expr.Apply(GetConstructorName(sort, constructor), sort, components);
         }
 
@@ -399,7 +405,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (symbol.SpecialType == SpecialType.System_String)
                 return isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, NullString)) : Expr.True;
 
-            if (DatatypeInfo.GetDatatype(symbol) is { } datatype)
+            if (_contracts.GetDatatype(symbol) is { } datatype)
             {
                 var isNotNull = Expr.Not(Expr.Equal(value, GetNullOfDatatype(datatype)));
                 return Expr.And(
@@ -571,7 +577,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The verifier has checked that every constructor gives a value to the field.</summary>
         private bool IsInitialized(FieldSymbol field)
-            => field.ContainingType.InstanceConstructors is [var constructor, ..] && !field.IsStatic && _contracts.IsVerified(constructor);
+            => field.ContainingType.InstanceConstructors is [var constructor, ..] && !field.IsStatic && (_contracts.IsVerified(constructor) || _contracts.IsInitialized(field.ContainingType));
 
         #endregion
 

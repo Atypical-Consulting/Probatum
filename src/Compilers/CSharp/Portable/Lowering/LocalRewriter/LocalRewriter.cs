@@ -317,6 +317,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         public override BoundNode? VisitParameter(BoundParameter node)
         {
+            node = ReplaceParameterOfContract(node);
             if (node.ParameterSymbol.ContainingSymbol is SynthesizedPrimaryConstructor primaryCtor &&
                 primaryCtor.GetCapturedParameters().TryGetValue(node.ParameterSymbol, out var field))
             {

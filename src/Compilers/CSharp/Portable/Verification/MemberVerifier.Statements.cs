@@ -93,6 +93,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     Visit(point.StatementOpt);
                     break;
 
+                case BoundExpressionStatement { Expression: BoundThrowExpression expression }:
+                    EvaluateThrow(expression.Expression, node);
+                    break;
+
                 case BoundExpressionStatement statement:
                     Evaluate(statement.Expression, isUsed: false);
                     break;
@@ -516,7 +520,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             else
             {
                 // A datatype is made to be analyzed case by case.
-                if (DatatypeInfo.IsDatatype(node.Expression.Type))
+                if (_contracts.IsDatatype(node.Expression.Type))
                     Check(Expr.False, VerificationDiagnostic.MatchNotExhaustive, node.Expression, CurrentContext);
 
                 _block.Successors.Add(GetLabel(node.BreakLabel));

@@ -13,6 +13,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Cci;
 using Microsoft.CodeAnalysis.Collections;
 using Microsoft.CodeAnalysis.CSharp.Emit;
+using Microsoft.CodeAnalysis.CSharp.FormalVerification;
 using Microsoft.CodeAnalysis.CSharp.Symbols.Metadata.PE;
 using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.PooledObjects;
@@ -325,7 +326,7 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
 
             foreach (var member in AdaptedNamedTypeSymbol.GetMembers())
             {
-                if (member.Kind == SymbolKind.Method)
+                if (member.Kind == SymbolKind.Method && !ContractManager.IsErased(member))
                 {
                     var method = (MethodSymbol)member;
                     Debug.Assert((object)method.PartialDefinitionPart == null); // must be definition
@@ -433,6 +434,11 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
             {
                 Debug.Assert((object)(f.TupleUnderlyingField ?? f) == f);
                 Debug.Assert(!(f is TupleErrorFieldSymbol));
+                if (ContractManager.IsErased(f))
+                {
+                    continue;
+                }
+
                 if (isStruct || f.GetCciAdapter().ShouldInclude(context))
                 {
                     yield return f.GetCciAdapter();
@@ -630,6 +636,10 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
             foreach (var method in AdaptedNamedTypeSymbol.GetMethodsToEmit())
             {
                 Debug.Assert((object)method != null);
+                if (ContractManager.IsErased(method))
+                {
+                    continue;
+                }
 
                 if ((alwaysIncludeConstructors && method.MethodKind == MethodKind.Constructor) || method.GetCciAdapter().ShouldInclude(context))
                 {
@@ -691,6 +701,11 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
             foreach (PropertySymbol property in AdaptedNamedTypeSymbol.GetPropertiesToEmit())
             {
                 Debug.Assert((object)property != null);
+                if (ContractManager.IsErased(property))
+                {
+                    continue;
+                }
+
                 IPropertyDefinition definition = property.GetCciAdapter();
                 // If any accessor should be included, then the property should be included too
                 if (definition.ShouldInclude(context) || !definition.GetAccessors(context).IsEmpty())

@@ -117,7 +117,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         public override BoundNode? VisitObjectCreationExpression(BoundObjectCreationExpression node)
         {
             // Two evaluations would give two objects. The values of a closed hierarchy of records have no identity.
-            if (!DatatypeInfo.IsDatatype(node.Type) && !_contracts.IsIntrinsic(node.Constructor))
+            if (!_contracts.IsDatatype(node.Type) && !_contracts.IsIntrinsic(node.Constructor))
                 _diagnostics.Add(VerificationDiagnostic.ImpureCallInContract, node.Syntax.Location, node.Constructor);
 
             return base.VisitObjectCreationExpression(node);
@@ -224,13 +224,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (quantifier.Variables.Any(v => !v.IsRange))
                         OnUnboundedQuantifier(node);
 
+                    // A range can depend on the previous variables.
+                    _quantifierDepth++;
                     foreach (var variable in quantifier.Variables)
                     {
                         Visit(variable.Start);
                         Visit(variable.End);
                     }
 
-                    _quantifierDepth++;
                     Visit(quantifier.Body);
                     _quantifierDepth--;
                     return null;
@@ -434,7 +435,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (_isPure)
                 _diagnostics.Add(VerificationDiagnostic.ImpureCallInContract, node.Syntax.Location, method);
-            else if (_isGhost && !Contracts.IsDeclaredGhost(method))
+            else if (_isGhost && !Contracts.IsGhost(method))
                 _diagnostics.Add(VerificationDiagnostic.WriteInGhostContext, node.Syntax.Location);
         }
 
@@ -501,7 +502,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (_isPure)
                 _diagnostics.Add(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
-            else if (_isLemma || _isProof || _isGhost && !(target is BoundFieldAccess field && Contracts.IsDeclaredGhost(field.FieldSymbol)))
+            else if (_isLemma || _isProof || _isGhost && !(target switch { BoundFieldAccess f => f.FieldSymbol, BoundPropertyAccess p => p.PropertySymbol, _ => (Symbol?)null } is { } state && Contracts.IsGhost(state)))
                 _diagnostics.Add(VerificationDiagnostic.WriteInGhostContext, node.Syntax.Location);
         }
 

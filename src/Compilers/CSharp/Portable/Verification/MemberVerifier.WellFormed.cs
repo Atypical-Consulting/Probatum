@@ -97,20 +97,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     break;
 
                 case BoundPropertyAccess { PropertySymbol: var property, ReceiverOpt: var receiver }:
-                    if (receiver is not null && !property.IsStatic)
+                    if (receiver is { Type: not null } && !property.IsStatic)
                     {
                         CheckNotNull(receiver, scope, context);
-                        if (receiver.Type!.IsNullableType() && property.Name == "Value")
-                            CheckConversion(node, isExplicit: true, _logic.Translate(receiver, scope), scope.Substitute(receiver.Type), scope.Substitute(node.Type), context);
+                        if (receiver.Type.IsNullableType() && property.Name == "Value")
+                            CheckConversion(node, isExplicit: true, _logic.Translate(receiver, scope), scope.Substitute(receiver.Type), scope.Substitute(node.Type!), context);
 
-                        if (Logic.GetStoredField(property) is not null && _logic.GetSort(scope.Substitute(receiver.Type!)) == Logic.Ref)
+                        if (_contracts.GetStoredField(property) is not null && _logic.GetSort(scope.Substitute(receiver.Type)) == Logic.Ref)
                         {
                             CheckRead(node, _logic.Translate(receiver, scope), scope, context);
                             return;
                         }
                     }
 
-                    if (!_contracts.IsIntrinsic(property) && !DatatypeInfo.IsDatatypeMember(property.GetOwnOrInheritedGetMethod()!))
+                    if (!_contracts.IsIntrinsic(property) && !_contracts.IsDatatypeMember(property.GetOwnOrInheritedGetMethod()!))
                         CheckPureCall(node, property.GetOwnOrInheritedGetMethod()!, receiver, [], scope, context);
 
                     break;
@@ -154,7 +154,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     break;
 
-                case BoundObjectCreationExpression { Type: var type } when DatatypeInfo.IsDatatype(type):
+                case BoundObjectCreationExpression { Type: var type } when _contracts.IsDatatype(type):
                     var creation = (BoundObjectCreationExpression)node;
                     var constructor = scope.Substitute(creation.Constructor);
                     var arguments = Logic.GetArguments(creation.Arguments, creation.ArgsToParamsOpt, creation.Expanded, constructor.Parameters, node);
@@ -172,8 +172,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     break;
 
                 case BoundBinaryOperator binary:
-                    if (binary.BinaryOperatorMethod is { } binaryMethod && binary.OperatorKind.IsUserDefined() && !_contracts.IsIntrinsic(binaryMethod) && !DatatypeInfo.IsDatatypeMember(binaryMethod))
+                    if (binary.BinaryOperatorMethod is { } binaryMethod && binary.OperatorKind.IsUserDefined() && !_contracts.IsIntrinsic(binaryMethod) && !_contracts.IsDatatypeMember(binaryMethod))
                         CheckPureCall(node, binaryMethod, null, [binary.Left, binary.Right], scope, context);
+                    else if (!context.IsGhost && binary.OperatorKind.IsUserDefined() && _contracts.IsDatatype(scope.Substitute(binary.Left.Type!)) && !_contracts.HasStructuralEquality(scope.Substitute(binary.Left.Type!)))
+                        throw Logic.Unsupported(node, "an equality that depends on the method 'Equals' of a component");
                     else
                         CheckOperator(node, binary.OperatorKind, _logic.Translate(binary.Left, scope), _logic.Translate(binary.Right, scope), binary.Type, context);
 

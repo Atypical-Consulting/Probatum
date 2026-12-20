@@ -42,6 +42,7 @@ public sealed class ProofQualityTests
     [
         // They do not return.
         "ControlFlow.FinallyThrows()",
+        "Iterations.Forever()",
         "Termination.Server()",
 
         // The source assumes or declares a contradiction.
@@ -53,8 +54,9 @@ public sealed class ProofQualityTests
         "Functions.Even(int)",
         "Functions.Odd(int)",
 
-        // What follows the obligation that fails is impossible: an object outside of the frame that changes, a non-null element
-        // that is null, and a stack that contains more than its capacity.
+        // What follows the obligation that fails is impossible: an integer under an empty limit, an object outside of the frame
+        // that changes, a non-null element that is null, and a stack that contains more than its capacity.
+        "Clients.Use(ISource)",
         "IntListClient.UseInvalid(IntList)",
         "Nullability.FirstOfNew()",
         "StackClient.Overflow()",

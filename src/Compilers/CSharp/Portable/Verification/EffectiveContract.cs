@@ -153,7 +153,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private readonly System.Collections.Concurrent.ConcurrentDictionary<MethodSymbol, ImmutableArray<MethodSymbol>> _callees = new(ReferenceEqualityComparer.Instance);
         private Dictionary<MethodSymbol, List<MethodSymbol>>? _lazyOverrides;
 
-        /// <summary>The methods of this compilation that the member can call, directly or by a virtual call.</summary>
+        /// <summary>The methods that the member can call, directly or by a virtual call.</summary>
         private ImmutableArray<MethodSymbol> GetCallees(MethodSymbol method)
         {
             return _callees.GetOrAdd(method, collect);
@@ -170,12 +170,30 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 collector.Visit(BindBody(method));
                 var overrides = GetOverrides();
-                return collector.Callees.SelectMany(c => overrides.TryGetValue(c, out var list) ? [c, .. list] : (IEnumerable<MethodSymbol>)[c])
-                    .Where(c => c.DeclaringCompilation == _compilation)
-                    .Distinct()
-                    .ToImmutableArray();
+                var callees = collector.Callees.SelectMany(c => overrides.TryGetValue(c, out var list) ? [c, .. list] : (IEnumerable<MethodSymbol>)[c]);
+
+                // The body is hidden: it can call everything that this compilation overrides.
+                if (IsCallingOverridable(method))
+                    callees = callees.Concat(overrides.Where(o => o.Key.DeclaringCompilation != _compilation).SelectMany(o => o.Value));
+
+                return callees.Distinct().ToImmutableArray();
             }
         }
+
+        /// <summary>The reference that declares the member says that it can call back the assemblies that use it.</summary>
+        private bool IsCallingOverridable(MethodSymbol method)
+            => _outOfBand.Value.TryGetMember(method, out var member) && member.CallsOverridable;
+
+        /// <summary>
+        /// The member can call a member that another assembly overrides. This assembly could call the member from there, and only
+        /// its own verification can see this recursion.
+        /// </summary>
+        internal bool CallsOverridable(MethodSymbol method)
+            => Reach(method.OriginalDefinition, m => GetCallees(m)).SelectMany(m => GetCallees(m)).Any(m => IsCallingOverridable(m) || IsOverridableByReferences(m));
+
+        private static bool IsOverridableByReferences(MethodSymbol method)
+            => (method.IsVirtual || method.IsAbstract || method.IsOverride) && !method.IsSealed && !method.ContainingType.IsSealed
+                && AccessCheck.IsEffectivelyPublicOrInternal(method, out _);
 
         /// <summary>The overrides and the implementations of each member that the source declares.</summary>
         private Dictionary<MethodSymbol, List<MethodSymbol>> GetOverrides()
@@ -215,9 +233,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             method = method.OriginalDefinition;
             var callers = new Dictionary<MethodSymbol, List<MethodSymbol>>(ReferenceEqualityComparer.Instance);
-            visit(method, caller =>
+            Reach(method, caller =>
             {
-                var callees = GetCallees(caller);
+                var callees = GetCallees(caller).WhereAsArray(c => c.DeclaringCompilation == _compilation || IsCallingOverridable(c));
                 foreach (var callee in callees)
                 {
                     if (!callers.TryGetValue(callee, out var list))
@@ -230,24 +248,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             });
 
             return callers.ContainsKey(method)
-                ? visit(method, callee => callers.TryGetValue(callee, out var list) ? list : []).ToImmutableHashSet<MethodSymbol>(ReferenceEqualityComparer.Instance)
+                ? Reach(method, callee => callers.TryGetValue(callee, out var list) ? list : []).ToImmutableHashSet<MethodSymbol>(ReferenceEqualityComparer.Instance)
                 : [];
+        }
 
-            static HashSet<MethodSymbol> visit(MethodSymbol start, Func<MethodSymbol, IEnumerable<MethodSymbol>> next)
+        /// <summary>The member, and the ones that can be reached from it.</summary>
+        private static HashSet<MethodSymbol> Reach(MethodSymbol start, Func<MethodSymbol, IEnumerable<MethodSymbol>> next)
+        {
+            var visited = new HashSet<MethodSymbol>(ReferenceEqualityComparer.Instance) { start };
+            var pending = new Stack<MethodSymbol>(visited);
+            while (pending.Count > 0)
             {
-                var visited = new HashSet<MethodSymbol>(ReferenceEqualityComparer.Instance) { start };
-                var pending = new Stack<MethodSymbol>(visited);
-                while (pending.Count > 0)
+                foreach (var method in next(pending.Pop()))
                 {
-                    foreach (var method in next(pending.Pop()))
-                    {
-                        if (visited.Add(method))
-                            pending.Push(method);
-                    }
+                    if (visited.Add(method))
+                        pending.Push(method);
                 }
-
-                return visited;
             }
+
+            return visited;
         }
 
         #endregion

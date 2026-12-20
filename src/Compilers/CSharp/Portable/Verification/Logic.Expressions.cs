@@ -174,14 +174,6 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return ReadField(scope.Heap, receiver, field, type, node.Syntax);
         }
 
-        /// <summary>The field that a read or an assignment of the property uses directly, or null when the property is a member to call.</summary>
-        internal static FieldSymbol? GetStoredField(PropertySymbol property)
-            => property.IsVirtual || property.IsOverride || property.IsAbstract ? null : GetBackingField(property);
-
-        /// <summary>The field that contains the value of an automatic property, or null.</summary>
-        internal static FieldSymbol? GetBackingField(PropertySymbol property)
-            => property.OriginalDefinition is SourcePropertySymbolBase { IsAutoProperty: true, BackingField: { } field } ? field : null;
-
         private Expr TranslateProperty(BoundExpression node, PropertySymbol property, BoundExpression? receiver, Scope scope)
         {
             var container = property.ContainingType;
@@ -190,7 +182,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (container.Equals(_contracts.IntegerType) && _contracts.IsIntrinsic(property))
                     return Expr.Int(property.Name switch { "Zero" => 0, "One" => 1, _ => -1 });
 
-                return GetStoredField(property) is { } staticField
+                return _contracts.GetStoredField(property) is { } staticField
                     ? ReadField(scope.Heap, GetStaticObject(container), staticField, scope.Substitute(property.Type), node.Syntax)
                     : Call(node.Syntax, scope.Substitute(property.GetMethod!), instance: null, [], scope);
             }
@@ -199,7 +191,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (GetIntrinsicProperty(instance, property, scope.Substitute(receiver!.Type!)) is { } value)
                 return value;
 
-            return GetStoredField(property) is { } field
+            return _contracts.GetStoredField(property) is { } field
                 ? ReadField(scope.Heap, instance, field, scope.Substitute(property.Type), node.Syntax)
                 : Call(node.Syntax, scope.Substitute(property.GetOwnOrInheritedGetMethod()!), instance, [], scope);
         }
@@ -219,7 +211,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (property.Name == "Length" && type is ArrayTypeSymbol)
                 return ArrayLength(instance);
 
-            if (DatatypeInfo.GetDatatype(type) is not null)
+            if (_contracts.GetDatatype(type) is not null)
                 return property.OriginalDefinition is SynthesizedRecordPropertySymbol ? GetComponent(instance, property) : null;
 
             return (ContractManager.GetGhostCollection(type), property.Name) switch
@@ -331,15 +323,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (type.IsNullableType() && arguments.Length <= 1)
                 return arguments.IsEmpty ? GetNullable(type).None : Expr.Apply(GetNullable(type).Some, GetSort(type), arguments);
 
-            if (DatatypeInfo.IsDatatype(type) && node.InitializerExpressionOpt is null && IsPositionalConstructor(node.Constructor))
+            if (_contracts.IsDatatype(type) && node.InitializerExpressionOpt is null && _contracts.IsPositionalConstructor(node.Constructor))
                 return Construct((NamedTypeSymbol)type, arguments);
 
             throw Unsupported(node, "this object creation");
         }
-
-        internal static bool IsPositionalConstructor(MethodSymbol constructor)
-            => constructor.OriginalDefinition is SynthesizedPrimaryConstructor
-                || constructor.IsImplicitlyDeclared && constructor.ParameterCount == 0;
 
         #endregion
 
@@ -387,7 +375,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var left = Translate(node.Left, scope);
             var right = Translate(node.Right, scope);
             var kind = node.OperatorKind;
-            if (kind.IsUserDefined() && node.BinaryOperatorMethod is { } method && !_contracts.IsIntrinsic(method) && !DatatypeInfo.IsDatatypeMember(method))
+            if (kind.IsUserDefined() && node.BinaryOperatorMethod is { } method && !_contracts.IsIntrinsic(method) && !_contracts.IsDatatypeMember(method))
                 return Call(node.Syntax, scope.Substitute(method), instance: null, [left, right], scope);
 
             return ApplyBinary(node, kind, left, right, scope.Substitute(node.Left.Type ?? node.Right.Type ?? node.Type), scope.Substitute(node.Type));
@@ -526,11 +514,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>A copy of a record, with other values for some components.</summary>
         private Expr TranslateWith(BoundWithExpression node, Scope scope)
         {
-            if (scope.Substitute(node.Type) is not NamedTypeSymbol { IsSealed: true } type || !DatatypeInfo.IsDatatype(type))
+            if (scope.Substitute(node.Type) is not NamedTypeSymbol { IsSealed: true } type || !_contracts.IsDatatype(type))
                 throw Unsupported(node, "a 'with' expression that does not copy a closed record");
 
             var receiver = Translate(node.Receiver, scope);
-            var components = DatatypeInfo.GetComponents(type);
+            var components = _contracts.GetComponents(type);
             var values = components.SelectAsArray(c => GetComponent(receiver, c));
             foreach (var initializer in node.InitializerExpression.Initializers)
             {
@@ -550,7 +538,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (isTuple && type.IsTupleType)
                 return GetTuple(type).Items.SelectAsArray(i => Expr.Apply(i.Name, i.Sort, value));
 
-            return DatatypeInfo.IsDatatype(type) ? DatatypeInfo.GetComponents((NamedTypeSymbol)type).SelectAsArray(c => GetComponent(value, c)) : throw Unsupported(node, "this deconstruction");
+            return _contracts.IsDatatype(type) ? _contracts.GetComponents((NamedTypeSymbol)type).SelectAsArray(c => GetComponent(value, c)) : throw Unsupported(node, "this deconstruction");
         }
 
         /// <summary>The part of the value that the last match has given to a variable.</summary>
@@ -600,7 +588,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The condition of <c>is</c>: the object is not null, and it has the type.</summary>
         internal Expr IsOfType(Expr value, TypeSymbol source, TypeSymbol target, SyntaxNode? syntax)
         {
-            if (DatatypeInfo.GetDatatype(target) is { } datatype)
+            if (_contracts.GetDatatype(target) is { } datatype)
             {
                 if (value.Sort != GetDatatypeSort(datatype))
                     throw new UnsupportedConstructException(syntax, "this type test");
@@ -678,7 +666,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                             {
                                 FieldSymbol field when value.Sort == Ref => ReadField(scope.Heap, value, field, scope.Substitute(member.Type), pattern.Syntax),
                                 PropertySymbol p when GetIntrinsicProperty(value, p, narrowed) is { } intrinsic => intrinsic,
-                                PropertySymbol p when GetStoredField(p) is { } field => ReadField(scope.Heap, value, field, scope.Substitute(member.Type), pattern.Syntax),
+                                PropertySymbol p when _contracts.GetStoredField(p) is { } field => ReadField(scope.Heap, value, field, scope.Substitute(member.Type), pattern.Syntax),
                                 PropertySymbol { GetMethod: { } getter } when _contracts.IsPure(getter) && _contracts.GetContract(getter).Requires.IsEmpty => Call(pattern.Syntax, scope.Substitute(getter), value, [], scope),
                                 _ => throw Unsupported(pattern, "this member in a pattern"),
                             };
@@ -716,8 +704,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.SelectAsArray((t, i) => (Expr.Apply(items[i].Name, items[i].Sort, value), t.Type));
             }
 
-            if (DatatypeInfo.IsDatatype(type) && pattern.DeconstructMethod?.OriginalDefinition is null or SynthesizedRecordDeconstruct)
-                return DatatypeInfo.GetComponents((NamedTypeSymbol)type).SelectAsArray(c => (GetComponent(value, c), c.Type));
+            if (_contracts.IsDatatype(type) && (pattern.DeconstructMethod is not { } deconstruct || _contracts.IsPositionalDeconstruct(deconstruct)))
+                return _contracts.GetComponents((NamedTypeSymbol)type).SelectAsArray(c => (GetComponent(value, c), c.Type));
 
             throw Unsupported(pattern, "a deconstruction that is not the one of a tuple or of a closed record");
         }

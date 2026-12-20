@@ -54,6 +54,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return function;
 
             var contract = _contracts.GetEffectiveContract(method);
+            if (!_contracts.IsReadable(contract))
+                throw UnreadableContract(syntax, method);
+
             var arguments = method.ContainingType.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.Concat(method.TypeArgumentsWithAnnotations);
             var name = $"{method.ContainingType.Name}.{(method.AssociatedSymbol ?? method).Name}{(arguments.IsEmpty ? "" : $"[{string.Join(";", arguments.Select(a => GetTypeName(a.Type)))}]")}";
             var sorts = method.Parameters.SelectAsArray(p => GetSort(p.Type, syntax));
@@ -72,6 +75,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             static bool containsReference(Sort sort) => sort == Ref || sort.Arguments.Any(containsReference) || sort.Name.StartsWith("Tuple[", StringComparison.Ordinal) || sort.Name.StartsWith("Nullable[", StringComparison.Ordinal);
         }
+
+        internal static UnsupportedConstructException UnreadableContract(SyntaxNode? syntax, MethodSymbol method)
+            => new(syntax, $"the contract of '{method.AssociatedSymbol ?? method}', which mentions something that its assembly hides,");
 
         /// <summary>The variables that the axioms of a function quantify.</summary>
         private ImmutableArray<Variable> GetParameters(PureFunction function, bool hasFuel)

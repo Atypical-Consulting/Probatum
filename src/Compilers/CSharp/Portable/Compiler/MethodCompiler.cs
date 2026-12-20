@@ -1206,7 +1206,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
                 // Don't lower if we're not emitting or if there were errors.
                 // Methods that had binding errors are considered too broken to be lowered reliably.
-                if (_moduleBeingBuiltOpt == null || hasErrors)
+                if (_moduleBeingBuiltOpt == null || hasErrors || _compilation.Contracts.IsGhost(methodSymbol))
                 {
                     _diagnostics.AddRange(actualDiagnostics);
                     return;
@@ -1231,6 +1231,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 {
                     if (hasBody)
                     {
+                        flowAnalyzedBody = _compilation.Contracts.AddGuards(methodSymbol, flowAnalyzedBody, compilationState, diagsForCurrentMethod);
                         loweredBodyOpt = LowerBodyOrInitializer(
                             methodSymbol,
                             extensionImplementation,

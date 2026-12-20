@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
@@ -47,21 +48,31 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (method.MethodKind == MethodKind.DelegateInvoke)
                 return node is BoundCall { ReceiverOpt: BoundParameter { ParameterSymbol: var parameter } } && IsPure(parameter);
 
-            return IsPure(method) || IsIntrinsic(method) || IsAutoPropertyGetter(method) || DatatypeInfo.IsDatatypeMember(method);
+            return IsPure(method) || IsIntrinsic(method) || method is { MethodKind: MethodKind.PropertyGet, AssociatedSymbol: PropertySymbol property } && GetStoredField(property) is object || IsDatatypeMember(method);
         }
 
-        internal static bool IsAutoPropertyGetter(MethodSymbol method)
-            => method.OriginalDefinition is { MethodKind: MethodKind.PropertyGet, AssociatedSymbol: SourcePropertySymbolBase { IsAutoProperty: true } property }
-                && !property.IsVirtual && !property.IsOverride;
-    }
+        /// <summary>The project of the type has proven that its constructors give a value to every field.</summary>
+        internal bool IsInitialized(NamedTypeSymbol type) => _outOfBand.Value.InitializedTypes.Contains(type.OriginalDefinition);
 
-    /// <summary>
-    /// A closed hierarchy of positional records, like <c>closed record Tree</c>: the verifier sees it as an algebraic datatype.
-    /// </summary>
-    internal static class DatatypeInfo
-    {
+        #region Automatic properties
+
+        /// <summary>The field that a read or an assignment of the property uses directly, or null when the property is a member to call.</summary>
+        internal FieldSymbol? GetStoredField(PropertySymbol property)
+            => property.IsVirtual || property.IsOverride || property.IsAbstract ? null : GetBackingField(property);
+
+        /// <summary>The field that contains the value of an automatic property, or null.</summary>
+        internal FieldSymbol? GetBackingField(PropertySymbol property)
+            => property.OriginalDefinition is SourcePropertySymbolBase { IsAutoProperty: true, BackingField: { } field } source && source.DeclaringCompilation == _compilation ? field
+                : _outOfBand.Value.StoredProperties.TryGetValue(property.OriginalDefinition, out var stored) ? stored : null;
+
+        #endregion
+
+        #region Datatypes
+
+        // A closed hierarchy of positional records, like "closed record Tree": the verifier sees it as an algebraic datatype.
+
         /// <summary>The closed base record of the hierarchy that the type belongs to, or null if it is an ordinary type.</summary>
-        internal static NamedTypeSymbol? GetDatatype(TypeSymbol? type)
+        internal NamedTypeSymbol? GetDatatype(TypeSymbol? type)
         {
             if (type is not NamedTypeSymbol { IsRecord: true, TypeKind: TypeKind.Class } named)
                 return null;
@@ -70,29 +81,98 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return root is object && IsImmutableHierarchy(root) ? root : null;
         }
 
-        internal static bool IsDatatype(TypeSymbol? type) => GetDatatype(type) is object;
+        internal bool IsDatatype(TypeSymbol? type) => GetDatatype(type) is object;
 
         internal static ImmutableArray<NamedTypeSymbol> GetConstructors(NamedTypeSymbol datatype)
             => datatype.GetTypeMembers().WhereAsArray(t => t.BaseTypeNoUseSiteDiagnostics is { } parent && parent.Equals(datatype, TypeCompareKind.AllIgnoreOptions));
 
         /// <summary>The properties of the positional parameters, in order.</summary>
-        internal static ImmutableArray<PropertySymbol> GetComponents(NamedTypeSymbol constructor)
-            => constructor.GetMembers().OfType<PropertySymbol>().Where(p => p.OriginalDefinition is SynthesizedRecordPropertySymbol).ToImmutableArray();
+        internal ImmutableArray<PropertySymbol> GetComponents(NamedTypeSymbol constructor)
+            => _outOfBand.Value.Datatypes.TryGetValue(constructor.OriginalDefinition, out var names)
+                ? names.SelectAsArray((name, constructor) => constructor.GetMembers(name).OfType<PropertySymbol>().Single(), constructor)
+                : constructor.GetMembers().OfType<PropertySymbol>().Where(IsComponent).ToImmutableArray();
+
+        private static bool IsComponent(Symbol? symbol) => symbol?.OriginalDefinition is SynthesizedRecordPropertySymbol;
 
         /// <summary>
         /// The values are built bottom up and never change: every component is positional and has no setter that is usable after
         /// the construction. This is what makes the structural recursion terminate.
         /// </summary>
-        private static bool IsImmutableHierarchy(NamedTypeSymbol root)
-            => root.BaseTypeNoUseSiteDiagnostics?.SpecialType == SpecialType.System_Object
-                && !root.GetMembers().OfType<FieldSymbol>().Any(f => !f.IsStatic)
-                && GetConstructors(root.OriginalDefinition).All(c => c is { IsSealed: true, IsRecord: true, Arity: 0 }
-                    && c.GetMembers().OfType<FieldSymbol>().Where(f => !f.IsStatic).All(f => f.AssociatedSymbol is SynthesizedRecordPropertySymbol { SetMethod: null or { IsInitOnly: true } }));
+        /// <remarks>The metadata do not say which properties are positional: the assembly that declares the type does.</remarks>
+        private bool IsImmutableHierarchy(NamedTypeSymbol root)
+            => root.DeclaringCompilation != _compilation
+                ? _outOfBand.Value.Datatypes.ContainsKey(root.OriginalDefinition)
+                : root.BaseTypeNoUseSiteDiagnostics?.SpecialType == SpecialType.System_Object
+                    && !HasDeclaredEquality(root)
+                    && !root.GetMembers().OfType<FieldSymbol>().Any(f => !f.IsStatic)
+                    && GetConstructors(root.OriginalDefinition).All(c => c is { IsSealed: true, IsRecord: true, Arity: 0 }
+                        && !HasDeclaredEquality(c)
+                        && c.GetMembers().OfType<FieldSymbol>().Where(f => !f.IsStatic).All(f => f.AssociatedSymbol is SynthesizedRecordPropertySymbol { SetMethod: null or { IsInitOnly: true } }));
+
+        /// <summary>The operator <c>==</c> of the record calls these members.</summary>
+        private static bool HasDeclaredEquality(NamedTypeSymbol record)
+            => record.GetMembers().Any(m => m is { IsImplicitlyDeclared: false, Name: WellKnownMemberNames.ObjectEquals or "EqualityContract" });
+
+        /// <summary>
+        /// The equality that the compiled code computes for the components of a record is the one of the values of the logic. The
+        /// class of a component can override <see cref="object.Equals(object)"/>, or have a subclass that does.
+        /// </summary>
+        internal bool HasStructuralEquality(TypeSymbol type)
+        {
+            var visited = new HashSet<NamedTypeSymbol>(ReferenceEqualityComparer.Instance);
+            return isStructural(type);
+
+            bool isStructural(TypeSymbol type)
+            {
+                if (type.IsNullableType())
+                    return isStructural(type.GetNullableUnderlyingType());
+
+                if (type.IsArray() || type.IsEnumType() || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String || type.SpecialType.IsIntegralType() || type.Equals(IntegerType))
+                    return true;
+
+                if (type is not NamedTypeSymbol named)
+                    return false;
+
+                if (named.IsTupleType)
+                    return named.TupleElementTypesWithAnnotations.All(e => isStructural(e.Type));
+
+                if (GetDatatype(named) is { } datatype)
+                {
+                    // The components are made of the type arguments and of types that the first visit has seen. An instantiation can contain
+                    // a bigger one, without end.
+                    return visited.Add(datatype.OriginalDefinition)
+                        ? GetConstructors(datatype).All(c => GetComponents(c).All(p => isStructural(p.Type)))
+                        : datatype.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.All(a => isStructural(a.Type));
+                }
+
+                if (named is not { TypeKind: TypeKind.Class, IsSealed: true, IsRecord: false })
+                    return false;
+
+                for (NamedTypeSymbol? current = named; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseTypeNoUseSiteDiagnostics)
+                {
+                    if (current.GetMembers(WellKnownMemberNames.ObjectEquals).Any(m => m.IsOverride) || current.AllInterfacesNoUseSiteDiagnostics.Any(i => i.Name == "IEquatable"))
+                        return false;
+                }
+
+                return true;
+            }
+        }
 
         /// <summary>A member that the compiler generates for a datatype and that the verifier interprets.</summary>
-        internal static bool IsDatatypeMember(MethodSymbol method)
-            => GetDatatype(method.ContainingType) is object
-                && method.OriginalDefinition is { AssociatedSymbol: SynthesizedRecordPropertySymbol, MethodKind: MethodKind.PropertyGet }
-                    or { MethodKind: MethodKind.UserDefinedOperator, Name: WellKnownMemberNames.EqualityOperatorName or WellKnownMemberNames.InequalityOperatorName, IsImplicitlyDeclared: true };
+        internal bool IsDatatypeMember(MethodSymbol method)
+            => method is { MethodKind: MethodKind.PropertyGet } ? GetDatatype(method.ContainingType) is object && GetComponents(method.ContainingType).Contains((PropertySymbol)method.AssociatedSymbol)
+                // Nobody can declare the equality operators of a record.
+                : method is { MethodKind: MethodKind.UserDefinedOperator, Name: WellKnownMemberNames.EqualityOperatorName or WellKnownMemberNames.InequalityOperatorName } && IsDatatype(method.ContainingType);
+
+        /// <summary>The constructor whose parameters are the components.</summary>
+        internal bool IsPositionalConstructor(MethodSymbol constructor)
+            => constructor.DeclaringCompilation == _compilation
+                ? constructor.OriginalDefinition is SynthesizedPrimaryConstructor || constructor.IsImplicitlyDeclared && constructor.ParameterCount == 0
+                : constructor.Parameters.SelectAsArray(p => p.Type).SequenceEqual(GetComponents(constructor.ContainingType).SelectAsArray(c => c.Type), (x, y) => x.Equals(y, TypeCompareKind.AllIgnoreOptions));
+
+        internal bool IsPositionalDeconstruct(MethodSymbol method)
+            => method.OriginalDefinition is SynthesizedRecordDeconstruct || _outOfBand.Value.Datatypes.ContainsKey(method.ContainingType.OriginalDefinition);
+
+        #endregion
     }
 }

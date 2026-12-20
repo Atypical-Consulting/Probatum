@@ -27,8 +27,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var contract = GetContract(method);
             diagnostics.AddRange(contract.Diagnostics);
+
+            // The type could not be loaded without the member.
+            if (IsGhost(method) && GetBaseMethods(method).Any(m => !IsGhost(m)))
+                diagnostics.Add(VerificationDiagnostic.GhostInCompiledCode, method.GetFirstLocationOrNone(), method.AssociatedSymbol ?? method);
+
             if (body is { HasAnyErrors: false })
+            {
+                foreach (var guard in contract.Requires.Where(r => r.Exception is object && !r.Condition.HasAnyErrors))
+                    BodyChecker.Check(this, method, guard.Condition, diagnostics);
+
                 BodyChecker.Check(this, method, body, diagnostics);
+            }
 
             if (IsVerified(method) && !IsTrusted(method) && body is not { HasAnyErrors: true } && !diagnostics.HasAnyErrors())
                 Prove(method, body, initializers, diagnostics, cancellationToken);
@@ -38,9 +48,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// The compiler writes the member, and the logic interprets it: the constructors of the datatypes, and the accessors that
         /// every caller replaces by the field.
         /// </summary>
-        private static bool IsTrusted(MethodSymbol method)
-            => method.MethodKind == MethodKind.Constructor && DatatypeInfo.IsDatatype(method.ContainingType)
-                || method.AssociatedSymbol is PropertySymbol property && Logic.GetStoredField(property) is object && GetBaseMethods(method).IsEmpty;
+        private bool IsTrusted(MethodSymbol method)
+            => method.MethodKind == MethodKind.Constructor && IsDatatype(method.ContainingType)
+                || method.AssociatedSymbol is PropertySymbol property && GetStoredField(property) is object && GetBaseMethods(method).IsEmpty;
 
         /// <summary>Reports the errors of the declaration of a type.</summary>
         internal void CheckType(SourceMemberContainerTypeSymbol type, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)

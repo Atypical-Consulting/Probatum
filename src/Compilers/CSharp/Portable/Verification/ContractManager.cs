@@ -40,6 +40,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private readonly CSharpCompilation _compilation;
         private readonly ConcurrentDictionary<MethodSymbol, MemberContract> _contracts = new(ReferenceEqualityComparer.Instance);
         private readonly ConcurrentDictionary<MethodSymbol, BoundBlock?> _pureBodies = new(ReferenceEqualityComparer.Instance);
+        private readonly ConcurrentDictionary<Symbol, bool> _ghosts = new(ReferenceEqualityComparer.Instance);
         private readonly ConcurrentDictionary<MethodSymbol, (bool UsesGhostState, ImmutableArray<MethodSymbol> Callees)> _ghostUses = new(ReferenceEqualityComparer.Instance);
 
         internal ContractManager(CSharpCompilation compilation)
@@ -48,13 +49,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             IsEnabled = compilation.SyntaxTrees is [var tree, ..] && ((CSharpParseOptions)tree.Options).IsFeatureEnabled(MessageID.IDS_FeatureContracts);
             IsVerificationEnabled = IsEnabled && compilation.Feature("verifyContracts") is not (null or "false");
             _outOfBand = new Lazy<OutOfBandContracts>(() => new OutOfBandContracts(this));
-            _subsetTypes = new Lazy<ImmutableDictionary<string, ImmutableArray<SubsetType>>>(BindSubsetTypes);
+            _referencedContracts = new Lazy<ImmutableArray<SyntaxTree>>(() => GetReferencedContracts().ToImmutableArray());
+            _subsetTypes = new Lazy<ImmutableDictionary<SyntaxNode, SubsetType>>(BindSubsetTypes);
             _integerType = new Lazy<NamedTypeSymbol>(() => GetType("System.Numerics.BigInteger"));
             _sequenceType = new Lazy<NamedTypeSymbol>(() => GetType(PreludeNamespace + ".seq`1"));
         }
 
         /// <summary>The syntax of the contracts is available.</summary>
         internal bool IsEnabled { get; }
+
+        internal SemanticModel GetSemanticModel(SyntaxTree tree) => _compilation.GetSemanticModel(tree);
+
+        internal bool IsSource(SyntaxNode syntax) => _compilation.ContainsSyntaxTree(syntax.SyntaxTree);
 
         /// <summary>The compilation proves its contracts (<c>VerifyContracts</c>).</summary>
         internal bool IsVerificationEnabled { get; }
@@ -106,6 +112,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return ContractModifiers.None;
 
             symbol = symbol.OriginalDefinition;
+            if (symbol is FieldSymbol { AssociatedSymbol: PropertySymbol automatic })
+                symbol = automatic;
+
             switch (symbol)
             {
                 case ContractLocalSymbol or ContractGhostFieldSymbol:
@@ -121,7 +130,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case MethodSymbol method when _outOfBand.Value.TryGetMember(method, out var member):
                     return member.Modifiers;
+
+                case FieldSymbol or PropertySymbol when _outOfBand.Value.Modifiers.TryGetValue(symbol, out var modifiers):
+                    return modifiers;
             }
+
+            // Another project of the same solution says the same things as its compiled assembly.
+            if (symbol.DeclaringCompilation != _compilation)
+                return ContractModifiers.None;
 
             var result = ContractModifiers.None;
             foreach (var reference in symbol.DeclaringSyntaxReferences)
@@ -180,45 +196,66 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The declaration says that the symbol is ghost: <c>ghost</c>, <c>lemma</c>, or a variable of a contract.</summary>
         internal bool IsDeclaredGhost(Symbol symbol) => (GetModifiers(symbol) & (ContractModifiers.Ghost | ContractModifiers.Lemma)) != 0;
 
+        /// <summary>The member does not exist in the assembly that its compilation produces.</summary>
+        internal static bool IsErased(Symbol symbol)
+            => symbol.DeclaringCompilation is { Contracts: { IsEnabled: true } contracts } && contracts.IsGhost((symbol as FieldSymbol)?.AssociatedSymbol ?? (symbol as MethodSymbol)?.AssociatedSymbol ?? symbol);
+
         /// <summary>
         /// The symbol does not exist in the compiled code: it is declared ghost, or it is a pure member whose body uses ghost state.
         /// </summary>
         internal bool IsGhost(Symbol symbol)
         {
-            if (!IsEnabled)
-                return false;
+            return IsEnabled && _ghosts.GetOrAdd(symbol.OriginalDefinition, isGhost);
 
-            if (IsDeclaredGhost(symbol))
-                return true;
-
-            if (symbol is PropertySymbol { GetMethod: { } getter })
-                symbol = getter;
-
-            if (symbol is not MethodSymbol method || !IsPure(method))
-                return false;
-
-            // The property is transitive, and pure functions may be mutually recursive.
-            var visited = new HashSet<MethodSymbol>(ReferenceEqualityComparer.Instance);
-            var pending = new Stack<MethodSymbol>();
-            pending.Push(method.OriginalDefinition);
-            while (pending.Count > 0)
+            bool isGhost(Symbol symbol)
             {
-                var current = pending.Pop();
-                if (!visited.Add(current))
-                    continue;
-
-                if (IsDeclaredGhost(current))
+                if (IsDeclaredGhost(symbol))
                     return true;
 
-                var (usesGhostState, callees) = _ghostUses.GetOrAdd(current, FindGhostUses);
-                if (usesGhostState)
-                    return true;
+                if (symbol is PropertySymbol { GetMethod: { } getter })
+                    symbol = getter;
 
-                foreach (var callee in callees)
-                    pending.Push(callee);
+                if (symbol is not MethodSymbol method)
+                    return false;
+
+                // An override exists when the member that it overrides does.
+                if (GetBaseMethods(method) is { IsEmpty: false } parents)
+                    return parents.Any(p => IsGhost(p));
+
+                if (!IsPure(method))
+                    return false;
+
+                // The property is transitive, and pure functions may be mutually recursive.
+                var visited = new HashSet<MethodSymbol>(ReferenceEqualityComparer.Instance);
+                var pending = new Stack<MethodSymbol>();
+                pending.Push(method);
+                while (pending.Count > 0)
+                {
+                    var current = pending.Pop();
+                    if (!visited.Add(current))
+                        continue;
+
+                    if (IsDeclaredGhost(current))
+                        return true;
+
+                    if (GetBaseMethods(current) is { IsEmpty: false } overridden)
+                    {
+                        if (overridden.Any(p => IsGhost(p)))
+                            return true;
+
+                        continue;
+                    }
+
+                    var (usesGhostState, callees) = _ghostUses.GetOrAdd(current, FindGhostUses);
+                    if (usesGhostState)
+                        return true;
+
+                    foreach (var callee in callees)
+                        pending.Push(callee);
+                }
+
+                return false;
             }
-
-            return false;
         }
 
         private (bool, ImmutableArray<MethodSymbol>) FindGhostUses(MethodSymbol method)
@@ -275,12 +312,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             });
 
         /// <summary>The body of a member of the source, or null. The errors are reported when the member itself is compiled.</summary>
-        private static BoundNode? BindBody(MethodSymbol method)
-            => method is SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false, IsImplicitlyDeclared: false } source && source.TryGetBodyBinder() is { } binder
+        private BoundNode? BindBody(MethodSymbol method)
+            => method is SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false, IsImplicitlyDeclared: false } source && source.DeclaringCompilation == _compilation && source.TryGetBodyBinder() is { } binder
                 ? binder.BindMethodBody(source.SyntaxNode, BindingDiagnosticBag.Discarded)
                 : null;
 
         #region Contracts
+
+        /// <summary>
+        /// The contract comes from a reference, and it mentions something that only its own project can see: nothing can be proven
+        /// about the callers.
+        /// </summary>
+        internal bool IsReadable(EffectiveContract contract)
+            => !contract.Own.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error && !_compilation.ContainsSyntaxTree(d.Location.SourceTree))
+                && contract.BaseMethods.All(m => IsReadable(GetEffectiveContract(m)));
 
         internal MemberContract GetContract(MethodSymbol method)
         {
@@ -299,7 +344,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var decreases = ArrayBuilder<BoundExpression>.GetInstance();
             Location? decreasesStar = null;
 
-            var syntax = method.GetNonNullSyntaxNode();
+            // The arrow of a property comes after its contract.
+            var syntax = (method.AssociatedSymbol ?? method).GetNonNullSyntaxNode();
             var resultType = method.ReturnsVoid || method.MethodKind == MethodKind.Constructor
                 ? TypeWithAnnotations.Create(new ExtendedErrorTypeSymbol(_compilation, "result", arity: 0, errorInfo: null))
                 : method.ReturnTypeWithAnnotations;
@@ -323,7 +369,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         case RequiresClauseSyntax r:
                             requires.Add(new Precondition(
                                 bindCondition(stateBinder, r.Condition),
-                                r.Otherwise is { } otherwise && !otherwise.Type.IsMissing ? bindException(stateBinder, otherwise.Type) : null));
+                                r.Otherwise is { } otherwise && !otherwise.Type.IsMissing ? bindGuardException(stateBinder, otherwise.Type) : null));
                             break;
 
                         case EnsuresClauseSyntax e:
@@ -384,6 +430,22 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return expression;
             }
 
+            // The guard creates the exception.
+            TypeSymbol bindGuardException(Binder binder, TypeSyntax syntax)
+            {
+                var type = bindException(binder, syntax);
+                if (syntax.Parent?.Parent is RequiresClauseSyntax guard)
+                {
+                    foreach (var variable in guard.Condition.DescendantNodes().OfType<SingleVariableDesignationSyntax>())
+                        diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, variable.Location, "a condition with 'otherwise' cannot declare a variable");
+                }
+
+                if (!isOutOfBand && type is NamedTypeSymbol && !type.IsErrorType() && GetGuardConstructor(method, type) is null)
+                    diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, syntax.Location, $"'{type}' has no accessible constructor without parameter");
+
+                return type;
+            }
+
             TypeSymbol bindException(Binder binder, TypeSyntax syntax)
             {
                 var type = binder.BindType(syntax, diagnostics).Type;
@@ -396,8 +458,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>The clauses of a source member, with the scope that they are bound in.</summary>
-        private IEnumerable<(SyntaxList<ContractClauseSyntax> Clauses, Func<SyntaxNode, Binder> Scope)> GetClauses(MethodSymbol method)
+        internal IEnumerable<(SyntaxList<ContractClauseSyntax> Clauses, Func<SyntaxNode, Binder> Scope)> GetClauses(MethodSymbol method)
         {
+            if (method.DeclaringCompilation != _compilation)
+                yield break;
+
             foreach (var reference in method.DeclaringSyntaxReferences)
             {
                 switch (reference.GetSyntax())
@@ -438,12 +503,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         #region Subset types
 
-        private readonly Lazy<ImmutableDictionary<string, ImmutableArray<SubsetType>>> _subsetTypes;
+        private readonly Lazy<ImmutableDictionary<SyntaxNode, SubsetType>> _subsetTypes;
 
-        /// <summary>The type syntaxes that name a subset type. The symbols only know the base type.</summary>
-        private readonly ConcurrentDictionary<SyntaxNode, string> _subsetTypeUses = new(ReferenceEqualityComparer.Instance);
+        /// <summary>The type syntaxes that name a subset type, with its declaration. The symbols only know the base type.</summary>
+        private readonly ConcurrentDictionary<SyntaxNode, SyntaxNode> _subsetTypeUses = new(ReferenceEqualityComparer.Instance);
 
-        internal IEnumerable<SubsetType> SubsetTypes => _subsetTypes.Value.Values.SelectMany(t => t);
+        /// <summary>The declarations of the sources. The ones of the references are proven in their own project.</summary>
+        internal IEnumerable<SubsetType> SubsetTypes => _subsetTypes.Value.Values.Where(t => _compilation.ContainsSyntaxTree(t.Syntax.SyntaxTree));
 
         /// <summary>
         /// Resolves a name that is not the one of an ordinary type: <c>integer</c>, or a subset type, which stands for its base type.
@@ -454,16 +520,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (name == "integer")
                 return TypeWithAnnotations.Create(IntegerType);
 
-            foreach (var declaration in _subsetTypeDeclarations.Value)
+            // Two assemblies can declare the same name: each one means its own type.
+            foreach (var declaration in _subsetTypeDeclarations.Value.OrderBy(d => d.Syntax.SyntaxTree.FilePath == node.SyntaxTree.FilePath || areSources(d.Syntax, node) ? 0 : 1))
             {
                 if (declaration.Syntax.Identifier.ValueText == name && isVisible(declaration.Namespace))
                 {
-                    _subsetTypeUses.TryAdd(node, declaration.Namespace + "." + name);
+                    _subsetTypeUses.TryAdd(node, declaration.Syntax);
                     return declaration.BaseType.Value;
                 }
             }
 
             return default;
+
+            bool areSources(SyntaxNode first, SyntaxNode second)
+                => _compilation.ContainsSyntaxTree(first.SyntaxTree) && _compilation.ContainsSyntaxTree(second.SyntaxTree);
 
             bool isVisible(string container)
             {
@@ -482,12 +552,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The subset type that a type syntax names, or null.</summary>
         internal SubsetType? GetSubsetType(SyntaxNode? type)
-            => type is object && _subsetTypeUses.TryGetValue(type is QualifiedNameSyntax qualified ? qualified.Right : type, out var name)
-                ? _subsetTypes.Value[name][0]
+            => type is object && _subsetTypeUses.TryGetValue(type is QualifiedNameSyntax qualified ? qualified.Right : type, out var declaration)
+                ? _subsetTypes.Value[declaration]
                 : null;
 
         /// <summary>The subset type that the declaration of a symbol gives to it, or null.</summary>
-        internal SubsetType? GetSubsetType(Symbol symbol) => GetSubsetType(GetTypeSyntax(symbol));
+        internal SubsetType? GetSubsetType(Symbol symbol)
+            => GetSubsetType(IsEnabled && _outOfBand.Value.Types.TryGetValue(symbol.OriginalDefinition, out var type) ? type : GetTypeSyntax(symbol));
 
         /// <summary>The type syntax in the declaration of a variable, a member or a method (its return type).</summary>
         internal static TypeSyntax? GetTypeSyntax(Symbol symbol)
@@ -520,13 +591,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             => symbol.IsGlobalNamespace ? "" : symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
 
         private Lazy<ImmutableArray<(SubsetTypeDeclarationSyntax Syntax, string Namespace, Lazy<TypeWithAnnotations> BaseType)>> _subsetTypeDeclarations
-            => field ??= new(() => _compilation.SyntaxTrees
+            => field ??= new(() => _compilation.SyntaxTrees.Concat(_referencedContracts.Value)
                 .SelectMany(t => GetDeclarations<SubsetTypeDeclarationSyntax>(t.GetRoot()))
                 .Select(d => (d, GetNamespace(d), new Lazy<TypeWithAnnotations>(() => GetScope(d).BindType(d.BaseType, BindingDiagnosticBag.Discarded))))
                 .ToImmutableArray());
 
         private Binder GetScope(MemberDeclarationSyntax declaration)
-            => _compilation.GetBinderFactory(declaration.SyntaxTree).GetBinder(declaration);
+            => _compilation.ContainsSyntaxTree(declaration.SyntaxTree)
+                ? _compilation.GetBinderFactory(declaration.SyntaxTree).GetBinder(declaration)
+                : GetReferencedScope(declaration.Parent!);
 
         private string GetNamespace(MemberDeclarationSyntax declaration)
         {
@@ -539,10 +612,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return "";
         }
 
-        private ImmutableDictionary<string, ImmutableArray<SubsetType>> BindSubsetTypes()
+        private ImmutableDictionary<SyntaxNode, SubsetType> BindSubsetTypes()
             => _subsetTypeDeclarations.Value
                 .GroupBy(d => d.Namespace + "." + d.Syntax.Identifier.ValueText)
-                .ToImmutableDictionary(g => g.Key, g => g.Select((d, index) => BindSubsetType(d.Syntax, d.Namespace, isDuplicate: index > 0)).ToImmutableArray());
+                .SelectMany(g => g.Select((d, index) => BindSubsetType(d.Syntax, d.Namespace, isDuplicate: index > 0)))
+                .ToImmutableDictionary<SubsetType, SyntaxNode>(t => t.Syntax);
 
         private SubsetType BindSubsetType(SubsetTypeDeclarationSyntax syntax, string @namespace, bool isDuplicate)
         {

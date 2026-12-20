@@ -145,14 +145,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 }
             }
 
+            // What a reference hides can only add objects and conditions.
             var isOwned = Contains(representation, item);
-            Program.Axioms.Add(Expr.ForAll([s_fuel, s_heap, s_reference, item], Expr.Equal(Contains(content, item), Expr.Or(parts)), [Contains(content, item)]));
+            Program.Axioms.Add(Expr.ForAll(
+                [s_fuel, s_heap, s_reference, item],
+                declaration.IsHidden ? Expr.Implies(Expr.Or(parts), Contains(content, item)) : Expr.Equal(Contains(content, item), Expr.Or(parts)), [Contains(content, item)]));
 
             // The conditions, in the states where the fields have values of their types.
             conditions.AddRange(declaration.Conditions.Select(c => Translate(c, scope)));
             Program.Axioms.Add(Expr.ForAll(
                 [s_fuel, s_heap, s_reference],
-                Expr.Implies(Expr.And(IsGood(s_heap), IsAllocated(s_heap, s_reference), IsInstance(s_reference, type)), Expr.Equal(definition, Expr.And(conditions))),
+                Expr.Implies(Expr.And(IsGood(s_heap), IsAllocated(s_heap, s_reference), IsInstance(s_reference, type)), declaration.IsHidden ? Expr.Implies(definition, Expr.And(conditions)) : Expr.Equal(definition, Expr.And(conditions))),
                 [definition]));
 
             // Both only depend on the owned objects.

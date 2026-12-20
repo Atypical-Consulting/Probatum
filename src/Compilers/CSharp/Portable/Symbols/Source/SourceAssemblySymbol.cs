@@ -1942,6 +1942,11 @@ namespace Microsoft.CodeAnalysis.CSharp.Symbols
         {
             base.AddSynthesizedAttributes(moduleBuilder, ref attributes);
 
+            foreach (var contracts in _compilation.Contracts.GetContractAttributes())
+            {
+                AddSynthesizedAttribute(ref attributes, contracts);
+            }
+
             CSharpCompilationOptions options = _compilation.Options;
             bool isBuildingNetModule = options.OutputKind.IsNetModule();
             bool containsExtensions = this.ContainsExtensions();

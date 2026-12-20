@@ -102,7 +102,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
             catch (UnsupportedConstructException e)
             {
-                Reject(VerificationDiagnostic.NotSupportedInVerifiedCode, e.Syntax?.Location ?? MemberLocation, e.Message);
+                // The contract of a reference has no position in the sources.
+                var location = e.Syntax is { } syntax && _contracts.IsSource(syntax) ? syntax.Location : MemberLocation;
+                Reject(VerificationDiagnostic.NotSupportedInVerifiedCode, location, e.Message);
             }
         }
 
@@ -367,9 +369,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             StartProcedure("contract of " + Program.Name);
             AssumeEntry();
             SetMeasure();
-            _isGhost = true;
             foreach (var clause in own.Requires)
+            {
+                // A guard computes with the integers of the machine. The other conditions are mathematics.
+                _isGhost = clause.Exception is null;
                 AssumeWellFormed(clause.Condition, CreateEntryScope(_method));
+            }
+
+            _isGhost = true;
 
             foreach (var expression in own.Reads.Concat(own.Modifies).Concat(own.Decreases))
                 CheckWellFormed(expression, CreateEntryScope(_method), CurrentContext);

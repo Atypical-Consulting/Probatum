@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
@@ -18,6 +19,21 @@ namespace Microsoft.CodeAnalysis.CSharp
         public override BoundNode VisitContractStatement(BoundContractStatement node)
             => new BoundBlock(node.Syntax, locals: [], statements: []) { WasCompilerGenerated = true };
 
+        /// <summary>The contract of a partial method mentions the parameters of its definition.</summary>
+        private BoundParameter ReplaceParameterOfContract(BoundParameter node)
+            => node.ParameterSymbol.ContainingSymbol is SourceOrdinaryMethodSymbol { PartialImplementationPart: { } implementation }
+                ? node.Update(implementation.Parameters[node.ParameterSymbol.Ordinal], node.Type)
+                : node;
+
+        /// <summary>
+        /// The variables of the quantifiers are temporaries: a guard is outside of the body, so that the debugger has no position for
+        /// its variables.
+        /// </summary>
+        private Dictionary<LocalSymbol, LocalSymbol>? _quantifierVariables;
+
+        public override BoundNode VisitLocal(BoundLocal node)
+            => _quantifierVariables is object && _quantifierVariables.TryGetValue(node.LocalSymbol, out var local) ? _factory.Local(local) : node;
+
         /// <summary>
         /// A quantifier over ranges is a loop for each variable, that stops as soon as the result is known.
         /// The other expressions only exist in ghost code.
@@ -30,7 +46,6 @@ namespace Microsoft.CodeAnalysis.CSharp
             _needsSpilling = true;
             var kind = quantifier.Kind;
             var boolean = _factory.SpecialType(SpecialType.System_Boolean);
-            var body = VisitExpression(quantifier.Body);
 
             var locals = ArrayBuilder<LocalSymbol>.GetInstance();
             var statements = ArrayBuilder<BoundStatement>.GetInstance();
@@ -69,9 +84,10 @@ namespace Microsoft.CodeAnalysis.CSharp
 
                 var variable = quantifier.Variables[index];
                 var type = variable.Symbol.Type;
-                var value = _factory.Local(variable.Symbol);
+                var value = declare(type);
                 var end = declare(type);
-                locals.Add(variable.Symbol);
+                _quantifierVariables ??= new Dictionary<LocalSymbol, LocalSymbol>(ReferenceEqualityComparer.Instance);
+                _quantifierVariables.Add(variable.Symbol, value.LocalSymbol);
 
                 var test = _factory.GenerateLabel("quantifierTest");
                 var start = _factory.GenerateLabel("quantifierStart");
@@ -87,6 +103,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
             void addBody()
             {
+                var body = VisitExpression(quantifier.Body);
                 switch (kind)
                 {
                     case SyntaxKind.ForAllExpression:
