@@ -207,7 +207,7 @@ Exigences du § 8 :
 
 ## 12. Décisions prises pendant la réalisation
 
-À valider par l'utilisateur. La spec décrit celles qui se voient dans le langage.
+Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de la spec. La spec décrit celles qui se voient dans le langage.
 
 - **Cascade d'erreurs** : une `ModifiesViolation` n'est pas signalée à l'endroit d'un appel dont la précondition ou l'invariant échoue déjà. Le cadre d'un appel interdit n'a pas de sens.
 - **Invariants** : une fonction `invariant[C]` et une fonction `owned[C]` par classe. Un paramètre ou un résultat dont le type statique a un invariant est supposé valide quand il n'est pas null, et l'appelant le prouve. `modifies this` désigne l'ensemble possédé ; les objets qui s'y ajoutent doivent être frais.
@@ -220,7 +220,7 @@ Exigences du § 8 :
 
 ## 13. Mise en ligne
 
-Rien n'est poussé sans l'accord de l'utilisateur. Au premier push vers `Atypical-Consulting/Probatum` :
+Le dépôt public `Atypical-Consulting/Probatum` est un fork de `dotnet/roslyn` (accord de l'utilisateur du 21 décembre 2026) : un clone partiel ne peut pas pousser tout l'historique de Roslyn vers un dépôt neuf, alors qu'un fork le partage. Au premier push :
 
 1. Désactiver les workflows hérités de Roslyn (Actions → le workflow → *Disable workflow*), sauf `contracts.yml` et `pr-title.yml`. Plusieurs n'ont pas de garde sur le nom du dépôt, se déclenchent tout seuls (planification, commentaires) et demandent des droits d'écriture ou des secrets de Microsoft. Les fichiers restent en place, pour garder un rebase simple.
 2. Activer *Private vulnerability reporting*, auquel `SECURITY.md` renvoie.
