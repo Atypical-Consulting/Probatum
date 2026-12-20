@@ -1,3 +1,5 @@
+![Probatum banner](banner.png)
+
 <h1 align="center">Probatum</h1>
 
 <p align="center"><strong>C# with contracts that the compiler proves.</strong></p>
@@ -110,7 +112,7 @@ dotnet test src/Verifier/Tests/Harness
 dotnet test src/Compilers/CSharp/Test/Syntax -f net10.0
 ```
 
-Read the [handoff](../docs/contracts/HANDOFF.md) before a change: soundness comes first, the specification decides, and the differences with
+Read the [contributing guide](CONTRIBUTING.md) and the [handoff](../docs/contracts/HANDOFF.md) before a change: soundness comes first, the specification decides, and the differences with
 Roslyn stay small. For the rest of the compiler, see the [documentation of Roslyn](../README.md).
 
 ## License

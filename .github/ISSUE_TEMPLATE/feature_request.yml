@@ -1,0 +1,26 @@
+name: Feature request
+description: A construct to support, or a change of the specification language
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What can you not prove or write today?
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+      description: Give the syntax and its meaning. Say how Dafny or another verifier solves the same problem, if you know it.
+    validations:
+      required: true
+  - type: textarea
+    id: soundness
+    attributes:
+      label: Why does it stay sound?
+      description: Say what the verifier would assume, and who proves it.
+    validations:
+      required: false

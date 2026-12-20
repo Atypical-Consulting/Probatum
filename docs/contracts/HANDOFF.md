@@ -87,6 +87,7 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `Symbols/Source/SourceAssemblySymbol.cs` | attribut qui transporte les contrats |
 | `Binder/RefSafetyAnalysis.cs` | portée de la variable `ghost index`, que le code ghost du corps peut lire |
 | `Roslyn.slnx` | projets du vérificateur |
+| `.github/ISSUE_TEMPLATE/`, `.github/CODEOWNERS` | remplacés : ceux de Roslyn envoient les demandes à Microsoft |
 | `CSharp/Test/Emit3/Diagnostics/DiagnosticAnalyzerTests.AllInOne.cs` | liste des nouveaux `SyntaxKind`, que le programme de ce test ne contient pas (convention de Roslyn) |
 
 Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus), `Binder/Binder_Contracts.cs`, `Binder/ContractBinder.cs`, `Binder/LocalBinderFactory_Contracts.cs`, `BoundTree/ContractContent.cs`, `Symbols/Synthesized/ContractSymbols.cs`, `Lowering/LocalRewriter/LocalRewriter_Contracts.cs` et le dossier `Verification/`.
@@ -214,3 +215,12 @@ Exigences du § 8 :
 - **Contrat illisible** : un contrat importé qui ne se lie pas rend le membre inutilisable, au lieu d'être ignoré.
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
+
+## 13. Mise en ligne
+
+Rien n'est poussé sans l'accord de l'utilisateur. Au premier push vers `Atypical-Consulting/Probatum` :
+
+1. Désactiver les workflows hérités de Roslyn (Actions → le workflow → *Disable workflow*), sauf `contracts.yml` et `pr-title.yml`. Plusieurs n'ont pas de garde sur le nom du dépôt, se déclenchent tout seuls (planification, commentaires) et demandent des droits d'écriture ou des secrets de Microsoft. Les fichiers restent en place, pour garder un rebase simple.
+2. Activer *Private vulnerability reporting*, auquel `SECURITY.md` renvoie.
+3. Vérifier le premier passage de `contracts.yml`. Windows n'a jamais été testé avant ce passage.
+4. Déposer `.github/banner.png` comme *social preview* du dépôt.

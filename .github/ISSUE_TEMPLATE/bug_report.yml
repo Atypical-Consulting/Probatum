@@ -1,0 +1,39 @@
+name: Bug report
+description: A wrong proof, a wrong refusal, a crash or a wrong message
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      description: A wrong program that is accepted is the most serious problem that Probatum can have.
+      options:
+        - A wrong program is accepted (soundness)
+        - A correct program is refused
+        - The compiler crashes or does not stop
+        - The result changes from one run to the next
+        - The message or the documentation is wrong
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: Smallest program that shows the problem
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and obtained diagnostics
+      description: Give their identifiers (`FV0002`, for example) and their messages. Quote the specification when it decides.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit of Probatum, operating system and processor
+      placeholder: 6c4d00509fc, macOS 27, arm64
+    validations:
+      required: true

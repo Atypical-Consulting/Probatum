@@ -1,9 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
-  - name: Report issues related to CAxxxx rules
-    url: https://github.com/dotnet/sdk/issues/new/choose
-    about: Enhancements and bug reports to CAxxxx rules are reported to dotnet/sdk repository.
-  - name: Suggest language feature
-    url: https://github.com/dotnet/csharplang/issues/new/choose
-    about: Language feature suggestions are discussed in dotnet/csharplang repository first.
-    
+  - name: Security vulnerability
+    url: https://github.com/Atypical-Consulting/Probatum/security/advisories/new
+    about: Report a vulnerability privately, never in a public issue. See SECURITY.md.
+  - name: A problem of C# or Roslyn without contracts
+    url: https://github.com/dotnet/roslyn/issues
+    about: When the original compiler has the same problem, the Roslyn repository is the right place.
