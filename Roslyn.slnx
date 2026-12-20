@@ -643,6 +643,10 @@
   </Folder>
   <Folder Name="/Verifier/">
     <Project Path="src/Verifier/Tests/Harness/Verifier.Acceptance.UnitTests.csproj" />
+    <Project Path="src/Verifier/Tests/Unit/Verifier.UnitTests.csproj" />
+    <Project Path="src/Verifier/Verifier.Ivl/Verifier.Ivl.csproj" />
     <Project Path="src/Verifier/Verifier.Prelude/Verifier.Prelude.csproj" />
+    <Project Path="src/Verifier/Verifier.Smt/Verifier.Smt.csproj" />
+    <Project Path="src/Verifier/Verifier.VcGen/Verifier.VcGen.csproj" />
   </Folder>
 </Solution>
