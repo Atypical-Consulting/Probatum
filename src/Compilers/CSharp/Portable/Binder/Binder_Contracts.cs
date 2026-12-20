@@ -115,7 +115,8 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         /// <summary>
         /// True for an assignment to a ghost variable, and for a call to a ghost method or a lemma.
-        /// The target is bound twice, which is the price of not having a keyword on these statements.
+        /// The target is bound twice, which is the price of not having a keyword on these statements. The calls are filtered
+        /// by name first: the cost of binding them twice would be exponential for nested lambdas.
         /// </summary>
         private bool IsGhostStatement(ExpressionSyntax expression)
         {
@@ -124,7 +125,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 AssignmentExpressionSyntax assignment => assignment.Left,
                 PrefixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.PreIncrementExpression or (int)SyntaxKind.PreDecrementExpression } increment => increment.Operand,
                 PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.PostIncrementExpression or (int)SyntaxKind.PostDecrementExpression } increment => increment.Operand,
-                InvocationExpressionSyntax invocation => invocation,
+                InvocationExpressionSyntax invocation when Compilation.Contracts.IsGhostMethodName(GetInvokedName(invocation)) => invocation,
                 _ => null,
             };
 
@@ -142,6 +143,13 @@ namespace Microsoft.CodeAnalysis.CSharp
             };
 
             return symbol is object && Compilation.Contracts.IsDeclaredGhost(symbol);
+
+            static string? GetInvokedName(InvocationExpressionSyntax invocation) => invocation.Expression switch
+            {
+                SimpleNameSyntax name => name.Identifier.ValueText,
+                MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+                _ => null,
+            };
         }
 
         private BoundStatement BindAssert(StatementSyntax node, ExpressionSyntax condition, BlockSyntax? proof, BindingDiagnosticBag diagnostics)

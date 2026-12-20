@@ -160,6 +160,21 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _ => ContractModifiers.None,
         };
 
+        private ImmutableHashSet<string>? _lazyGhostMethodNames;
+
+        /// <summary>A method with this name is declared <c>ghost</c> or <c>lemma</c>.</summary>
+        internal bool IsGhostMethodName(string? name)
+        {
+            _lazyGhostMethodNames ??= _compilation.SyntaxTrees
+                .SelectMany(t => t.GetRoot().DescendantNodes(n => n is not (StatementSyntax or ExpressionSyntax)).OfType<MethodDeclarationSyntax>())
+                .Where(m => (GetModifiers(m.Modifiers) & (ContractModifiers.Ghost | ContractModifiers.Lemma)) != 0)
+                .Select(m => m.Identifier.ValueText)
+                .Concat(_outOfBand.Value.GhostMethodNames)
+                .ToImmutableHashSet();
+
+            return name is object && _lazyGhostMethodNames.Contains(name);
+        }
+
         internal bool IsPure(Symbol symbol) => (GetModifiers(symbol) & ContractModifiers.Pure) != 0;
 
         /// <summary>The declaration says that the symbol is ghost: <c>ghost</c>, <c>lemma</c>, or a variable of a contract.</summary>

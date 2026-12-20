@@ -52,6 +52,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             public Dictionary<NamedTypeSymbol, ImmutableArray<ContractGhostFieldSymbol>> GhostFields { get; } = new(ReferenceEqualityComparer.Instance);
 
+            public IEnumerable<string> GhostMethodNames
+                => _members.Values.Where(m => (m.Modifiers & (ContractModifiers.Ghost | ContractModifiers.Lemma)) != 0).Select(m => m.Target.Name);
+
             public OutOfBandContracts(ContractManager manager)
             {
                 _manager = manager;
