@@ -4303,7 +4303,8 @@ parse_member_name:;
 
             var contractClauses = this.ParseContractClauses(ContractClauseContext.Signature);
 
-            var accessorList = this.CurrentToken.Kind == SyntaxKind.OpenBraceToken
+            // After a contract, the body may be missing: the property has an accessor list that the user has not written yet.
+            var accessorList = this.CurrentToken.Kind != SyntaxKind.EqualsGreaterThanToken
                 ? this.ParseAccessorList(AccessorDeclaringKind.Property)
                 : null;
 

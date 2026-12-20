@@ -561,6 +561,15 @@ namespace Microsoft.CodeAnalysis.CSharp
             return base.VisitLocal(node);
         }
 
+        public override BoundNode? VisitContractStatement(BoundContractStatement node)
+        {
+            // The ghost code of the body of the loop may use the index.
+            if (node.Content is LoopContractContent { GhostIndex: { } index })
+                AddOrSetLocalScopes(index, _localScopeDepth, SafeContext.CallingMethod);
+
+            return null;
+        }
+
         private void AddLocalScopes(LocalSymbol local, SafeContext refEscapeScope, SafeContext valEscapeScope)
         {
             // From https://github.com/dotnet/csharplang/blob/main/csharp-11.0/proposals/low-level-struct-improvements.md:

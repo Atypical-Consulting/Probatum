@@ -2369,7 +2369,7 @@ namespace Microsoft.CodeAnalysis.CSharp
         {
         }
 
-        private sealed class UnboundLambdaFinder : BoundTreeWalkerWithStackGuardWithoutRecursionOnTheLeftOfBinaryOperator
+        private sealed class UnboundLambdaFinder : FormalVerification.ContractTreeWalker
         {
             private bool _found;
             private readonly IdentifierNameSyntax _id;

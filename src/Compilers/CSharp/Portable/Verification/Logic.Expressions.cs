@@ -30,6 +30,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (scope.Values is not null && scope.Values.TryGetValue(node, out var value))
                 return value;
 
+            ThrowIfErroneous(node);
             if (node.ConstantValueOpt is { IsBad: false } constant)
                 return TranslateConstant(node, constant, scope);
 
@@ -133,6 +134,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         internal static UnsupportedConstructException Unsupported(BoundNode node, string description) => new(node.Syntax, description);
+
+        /// <summary>
+        /// An expression that the binder has rejected has no meaning: its arguments may not even match the parameters. It may come
+        /// from the contract of another member, or its error may be hidden by the one of the parser.
+        /// </summary>
+        internal static void ThrowIfErroneous(BoundExpression node)
+        {
+            if (node.HasErrors)
+                throw Unsupported(node, "an expression that contains errors");
+        }
 
         /// <summary>The variable of the intermediate language that contains the value of a local variable.</summary>
         internal Variable GetLocal(LocalSymbol local, Scope scope)

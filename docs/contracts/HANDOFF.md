@@ -85,6 +85,7 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `Microsoft.CodeAnalysis.CSharp.csproj` | référence à `Verifier.Smt` (et, par elle, à `Verifier.VcGen` et `Verifier.Ivl`) |
 | `Emitter/Model/NamedTypeSymbolAdapter.cs`, `Lowering/InitializerRewriter.cs` | les membres ghost et leurs initialiseurs ne sont pas émis |
 | `Symbols/Source/SourceAssemblySymbol.cs` | attribut qui transporte les contrats |
+| `Binder/RefSafetyAnalysis.cs` | portée de la variable `ghost index`, que le code ghost du corps peut lire |
 | `Roslyn.slnx` | projets du vérificateur |
 | `CSharp/Test/Emit3/Diagnostics/DiagnosticAnalyzerTests.AllInOne.cs` | liste des nouveaux `SyntaxKind`, que le programme de ce test ne contient pas (convention de Roslyn) |
 
@@ -209,6 +210,7 @@ Exigences du § 8 :
 - **Invariants** : une fonction `invariant[C]` et une fonction `owned[C]` par classe. Un paramètre ou un résultat dont le type statique a un invariant est supposé valide quand il n'est pas null, et l'appelant le prouve. `modifies this` désigne l'ensemble possédé ; les objets qui s'y ajoutent doivent être frais.
 - **Membres de confiance** : constructeurs des datatypes et accesseurs des propriétés automatiques. Le contrat propre d'un membre n'est jamais visible pendant sa propre vérification (pas de preuve circulaire).
 - **Format d'échange** : `ContractSourceAttribute` contient du texte (`contracts for` généré), et non des symboles sérialisés : il se relit avec le parser, et reste lisible dans un désassembleur. Les marques entre crochets ne sont acceptées que dans une référence.
+- **Expression en erreur** : une expression que le binder a refusée n'est jamais traduite (`Logic.ThrowIfErroneous`). Elle peut venir du contrat d'un autre membre, ou d'une erreur que celle du parser masque. Trouvé par `FuzzingTests`.
 - **Contrat illisible** : un contrat importé qui ne se lie pas rend le membre inutilisable, au lieu d'être ignoré.
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).

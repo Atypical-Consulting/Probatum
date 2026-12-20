@@ -15,6 +15,28 @@ public sealed class FuzzingTests
 {
     private static readonly int s_editsPerFile = int.TryParse(Environment.GetEnvironmentVariable("PROBATUM_FUZZING"), out var count) ? count : 8;
 
+    /// <summary>The smallest forms of the failures that longer campaigns have found.</summary>
+    [Theory]
+    [InlineData("class C { pure int F() => 1; void M() ensures F( ()) == 1 { } void N() { M(); } }")]
+    [InlineData("class C { int _x; invariant _x >= C.F( ()); public static pure int F() => 1; public C() { } } class D { void M() { var c = new C(); } }")]
+    [InlineData("class C { void M(int[] a) { assert 0 <= (=> a); } }")]
+    [InlineData("class C { int P ensures true; }")]
+    [InlineData("class C { int this[int i] requires i > 0; }")]
+    [InlineData("class C { void M(int[] a) { int r; foreach (int x in a) ghost index i { r = i; } } }")]
+    [InlineData("static class C { invariant true; }")]
+    [InlineData("contracts for string { } System.Console.WriteLine();")]
+    public void WrongProgramsAreRefused(string program)
+    {
+        var compilation = AcceptanceSuite.CreateCompilation("Wrong", [("wrong.cs", SourceText.From(program))], [], []);
+        var diagnostics = AcceptanceSuite.GetDiagnostics(compilation, compilation.SyntaxTrees[0]);
+        Assert.Contains(diagnostics, d => d.Diagnostic.Severity == DiagnosticSeverity.Error);
+        CheckSolver(diagnostics);
+    }
+
+    /// <summary>The solver is installed: when it is not available, it has not understood the question.</summary>
+    private static void CheckSolver(IEnumerable<(Diagnostic Diagnostic, ExpectedDiagnostic)> diagnostics)
+        => Assert.DoesNotContain(diagnostics, d => d.Diagnostic.Id == "FV0050");
+
     [Fact]
     public void EditedProgramsDoNotCrash()
     {
@@ -41,7 +63,7 @@ public sealed class FuzzingTests
             {
                 var changed = tree.WithChangedText(edited);
                 Assert.Equal(edited.ToString(), changed.GetRoot().ToFullString());
-                AcceptanceSuite.GetDiagnostics(compilation.ReplaceSyntaxTree(tree, changed), changed);
+                CheckSolver(AcceptanceSuite.GetDiagnostics(compilation.ReplaceSyntaxTree(tree, changed), changed));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

@@ -32,6 +32,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (scope.Values?.ContainsKey(node) == true)
                 return;
 
+            Logic.ThrowIfErroneous(node);
             CheckOperation(node, scope, context);
             if (node.IsSuppressed && node.Type is not null && node.Syntax.Parent is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression }
                 && _logic.GetNull(scope.Substitute(node.Type)) is { } none)

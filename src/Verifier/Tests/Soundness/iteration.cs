@@ -1,4 +1,4 @@
-// 'foreach', strings, and the proofs about sequences.
+﻿// 'foreach', strings, and the proofs about sequences.
 #nullable enable
 
 public static class Iterations
@@ -15,6 +15,17 @@ public static class Iterations
             r = x;
         }
         return r;
+    }
+
+    public static void IndexInTheBody(int[] a)
+    {
+        foreach (var x in a)
+            ghost index i
+        {
+            ghost int j = i;
+            assert x == a[j];
+            assert j > 0;                                 //! AssertionMightNotHold
+        }
     }
 
     public static int First(int[] a)
