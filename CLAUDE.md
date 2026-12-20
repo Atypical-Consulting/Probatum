@@ -21,14 +21,20 @@ Toujours repartir du jalon en cours indiqué dans la section « État d'avanceme
 
 ## Commandes
 
-Vérifier les noms exacts dans `eng/build.sh` et la doc du dépôt avant la première utilisation, puis corriger cette section si besoin.
-
 ```bash
-./build.sh --restore            # première fois
-./build.sh --build              # build complet
-dotnet test src/Verifier/Tests/Harness            # suite d'acceptation
-dotnet test src/Verifier/Tests/Unit               # tests unitaires du vérificateur
-dotnet test src/Compilers/CSharp/Test/Syntax      # non-régression parser Roslyn
+./restore.sh                                              # première fois
+dotnet run --file src/Verifier/restore-solver.cs          # solveur épinglé, dans artifacts/z3
+dotnet build src/Compilers/CSharp/csc/AnyCpu -f net10.0   # le compilateur
+dotnet test src/Verifier/Tests/Harness                    # acceptation, soundness, emit, suites du handoff § 8
+dotnet test src/Verifier/Tests/Unit                       # tests unitaires du vérificateur
+dotnet test src/Compilers/CSharp/Test/Syntax -f net10.0   # non-régression du parser Roslyn
+dotnet run --project samples/Bank                         # un projet réel, prouvé puis exécuté
+
+# Rapport du harnais, pour un cas ou un dossier, avec les étapes de la traduction
+dotnet run --project src/Verifier/Tests/Harness -- --report --only 04 --dump-ivl /tmp/ivl --dump-smt /tmp/smt
+
+# Après une modification de Syntax.xml ou BoundNodes.xml
+dotnet run --file eng/generate-compiler-code.cs
 ```
 
 Le build et les tests complets de Roslyn sont longs : lancer les projets de test ciblés pendant le développement, la suite complète avant de clore un jalon.

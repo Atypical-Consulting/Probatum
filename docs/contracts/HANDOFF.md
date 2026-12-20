@@ -12,10 +12,10 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (24 fichiers, README) | écrite à la main, jamais exécutée |
-| Code | — | rien |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (24 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
-La suite d'acceptation a été écrite sans compilateur. Ses attentes peuvent contenir des erreurs. Voir § 9 pour la marche à suivre.
+La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
 
 ## 3. Architecture
 
@@ -45,7 +45,11 @@ source C# ──► Lexer/Parser Roslyn (étendus) ──► Syntax tree
 | `src/Verifier/Verifier.VcGen` | passification, WP, découpage par assertion | Verifier.Ivl |
 | `src/Verifier/Verifier.Smt` | encodage SMT-LIB, prélude, pilote de processus, lecture des modèles | Verifier.VcGen |
 | `src/Verifier/Verifier.Prelude` | contrats `contracts for` du prélude (sources C#) | — |
-| `src/Verifier/Tests/Harness` | harnais d'acceptation (§ 6) | tout |
+| `src/Verifier/build` | intégration MSBuild : propriété `VerifyContracts`, compilateur et solveur du dépôt | — |
+| `src/Verifier/Tests/Cases` | suite d'acceptation, source de vérité des attentes `//!` | — |
+| `src/Verifier/Tests/Soundness` | programmes adverses, qui essaient de prouver du faux (mêmes marqueurs) | — |
+| `src/Verifier/Tests/Harness` | harnais d'acceptation (§ 6) et suites du § 8 | tout |
+| `samples/Bank` | projet réel, prouvé puis exécuté par la CI ; `-p:Bug=true` doit être refusé | `src/Verifier/build` |
 | `src/Verifier/Tests/Unit` | tests unitaires IVL, VC, SMT, snapshots | tout |
 
 Les couches IVL, VcGen et Smt ne connaissent pas Roslyn. Elles doivent pouvoir être testées seules.
@@ -78,6 +82,11 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `Symbols/Source/ModifierUtils.cs`, `ParameterHelpers.cs`, `SourceMemberContainerSymbol.cs` | modificateurs et membres des contrats, que les symboles ignorent |
 | `FlowAnalysis/AbstractFlowPass.cs`, `DefiniteAssignment.cs`, `NullableWalker.cs` | les nœuds des contrats n'ont pas d'effet sur le code compilé |
 | `PublicAPI.Unshipped.txt`, `GlobalSuppressions.cs` | API publique des nouveaux nœuds |
+| `Microsoft.CodeAnalysis.CSharp.csproj` | référence à `Verifier.Smt` (et, par elle, à `Verifier.VcGen` et `Verifier.Ivl`) |
+| `Emitter/Model/NamedTypeSymbolAdapter.cs`, `Lowering/InitializerRewriter.cs` | les membres ghost et leurs initialiseurs ne sont pas émis |
+| `Symbols/Source/SourceAssemblySymbol.cs` | attribut qui transporte les contrats |
+| `Roslyn.slnx` | projets du vérificateur |
+| `CSharp/Test/Emit3/Diagnostics/DiagnosticAnalyzerTests.AllInOne.cs` | liste des nouveaux `SyntaxKind`, que le programme de ce test ne contient pas (convention de Roslyn) |
 
 Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus), `Binder/Binder_Contracts.cs`, `Binder/ContractBinder.cs`, `Binder/LocalBinderFactory_Contracts.cs`, `BoundTree/ContractContent.cs`, `Symbols/Synthesized/ContractSymbols.cs`, `Lowering/LocalRewriter/LocalRewriter_Contracts.cs` et le dossier `Verification/`.
 
@@ -166,13 +175,40 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 
 | Jalon | État | Notes |
 |---|---|---|
-| M0 | à faire | |
-| M1 | terminé | `00` passe ; les 24 fichiers parsent et se restituent à l'identique ; 69 tests de parsing |
-| M2 | en cours | tous les diagnostics sans solveur sauf `MissingContract` et `NotSupportedInVerifiedCode`, que produit le traducteur (M3) |
-| M3 | à faire | |
-| M4 | à faire | |
-| M5 | à faire | |
-| M6 | à faire | |
-| M7 | à faire | |
-| M8 | à faire | |
-| M9 | à faire | |
+| M0 | terminé | CI : `.github/workflows/contracts.yml`, qui n'a pas encore tourné sur GitHub |
+| M1 | terminé | `00` passe ; les 24 fichiers parsent et se restituent à l'identique |
+| M2 | terminé | tous les diagnostics sans solveur |
+| M3 | terminé | `01`, `03`, `04`, `16` |
+| M4 | terminé | `05` à `10`, `17` |
+| M5 | terminé | `02`, `11`, `12`, `13` |
+| M6 | terminé | `14`, `15`, `18`, `19` |
+| M7 | terminé | `20` à `23` |
+| M8 | terminé | `EmitTests.cs` : guards exécutés, effacement, contrats entre assemblies (références compilées et de projet à projet) |
+| M9 | terminé | voir ci-dessous |
+
+Exigences du § 8 :
+
+| # | Où | Résultat |
+|---|---|---|
+| 1 | `ProofQualityTests.NoProofComesFromAContradiction` | seules les contradictions voulues par les sources, listées une à une |
+| 2 | `MutationTests` | 495 mutations refusées sur 620 ; les 125 autres sont expliquées dans `surviving-mutations.txt`, comparé exactement |
+| 3 | `ProofQualityTests.ProofsDoNotDependOnTheSeed` | mêmes résultats avec 5 graines |
+| 4 | `SnapshotTests` | IVL et SMT de 10 membres ; `PROBATUM_UPDATE_SNAPSHOTS=1` accepte un changement |
+| 5 | `Unit/PreludeTests.cs` | un test par axiome, qui échoue sans lui |
+| 6 | `AcceptanceTests.MatchesMarkers` | échec au-delà de 10 s ; mesuré : environ 1 s au plus |
+| 7 | suites du compilateur C# | voir « Non-régression » ci-dessous |
+| 8 | `ContractParsingTests.Fuzzing`, `FuzzingTests` | jetons aléatoires, puis cas d'acceptation abîmés et compilés de bout en bout ; `PROBATUM_FUZZING=n` allonge la campagne |
+
+**Non-régression Roslyn.** Les dix suites du compilateur C# (Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine) passent, sauf 33 tests qui obtiennent en plus l'avertissement `FV0048`. Ces tests appellent une méthode nommée `assert` et compilent avec `LangVersion=preview`, qui active les contrats (spec, « Ambiguïtés résolues »). Quand `preview` n'active pas les contrats, les 33 tests passent sans modification. La CI les exclut.
+
+## 12. Décisions prises pendant la réalisation
+
+À valider par l'utilisateur. La spec décrit celles qui se voient dans le langage.
+
+- **Cascade d'erreurs** : une `ModifiesViolation` n'est pas signalée à l'endroit d'un appel dont la précondition ou l'invariant échoue déjà. Le cadre d'un appel interdit n'a pas de sens.
+- **Invariants** : une fonction `invariant[C]` et une fonction `owned[C]` par classe. Un paramètre ou un résultat dont le type statique a un invariant est supposé valide quand il n'est pas null, et l'appelant le prouve. `modifies this` désigne l'ensemble possédé ; les objets qui s'y ajoutent doivent être frais.
+- **Membres de confiance** : constructeurs des datatypes et accesseurs des propriétés automatiques. Le contrat propre d'un membre n'est jamais visible pendant sa propre vérification (pas de preuve circulaire).
+- **Format d'échange** : `ContractSourceAttribute` contient du texte (`contracts for` généré), et non des symboles sérialisés : il se relit avec le parser, et reste lisible dans un désassembleur. Les marques entre crochets ne sont acceptées que dans une référence.
+- **Contrat illisible** : un contrat importé qui ne se lie pas rend le membre inutilisable, au lieu d'être ignoré.
+- **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
+- **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).

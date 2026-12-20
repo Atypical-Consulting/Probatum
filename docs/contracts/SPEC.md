@@ -45,7 +45,7 @@ Tout ce qui sert uniquement à la preuve est **ghost** : contrats, variables et 
 
 ### Arithmétique
 
-- Dans les contrats et le code ghost, l’arithmétique est **mathématique** : `a + b` ne déborde jamais.
+- Dans les contrats et le code ghost, l’arithmétique est **mathématique** : `a + b` ne déborde jamais. Une variable ou un champ `ghost int` n’est donc pas borné.
 - Dans le code compilé, tout débordement doit être **prouvé impossible**, sauf dans `unchecked(…)`, modélisé exactement en modulo 2³².
 - `/` et `%` suivent la troncature vers zéro de C#, partout.
 
@@ -95,6 +95,12 @@ public static int Divide(int a, int b)
 ```
 
 `otherwise` doit être suivi d’un type d’exception (`ContractSyntaxError` sinon). Il ne dispense jamais de prouver la précondition dans du code vérifié.
+
+Le guard est du code compilé, exécuté avant le corps du membre (après l’appel `base(…)` ou `this(…)` dans un constructeur) :
+
+- sa condition ne peut pas utiliser d’état ghost (`GhostInCompiledCode`), son arithmétique est celle de la machine (`OverflowPossible`), et elle ne déclare pas de variable ;
+- l’exception est un type non abstrait qui a un constructeur accessible sans paramètre ;
+- seules les clauses du membre lui-même génèrent un guard : un membre d’interface ou abstrait n’a pas de corps, et un override n’exécute pas les guards de sa base.
 
 ### Corps d’expression
 
@@ -674,6 +680,8 @@ public static pure integer Size(Tree t)
     };
 ```
 
+L’égalité `==` d’un datatype est l’égalité mathématique dans un contrat. Dans du code compilé, elle n’est acceptée que si le programme calcule la même : un composant dont la classe peut redéfinir `Equals` (classe non scellée, interface, paramètre de type) est refusé (`NotSupportedInVerifiedCode`). Un record qui déclare son propre `Equals` n’est pas un datatype.
+
 ## Héritage et interfaces
 
 Tests : `19-heritage.cs`.
@@ -762,6 +770,17 @@ Tests : `21-visibilite.cs`, `22-perimetre.cs`.
 ### Activation
 
 La vérification est activée par projet avec la propriété MSBuild `<VerifyContracts>true</VerifyContracts>`. Un type ou un membre peut en sortir avec `[NotVerified]`, ce qui permet une adoption progressive dans un code existant.
+
+### Contrats entre assemblies
+
+Les contrats d’un projet voyagent avec son assembly, dans un attribut : le projet qui la référence les lit sans les sources. Il voit ce qu’un appelant a le droit de voir :
+
+- les contrats des membres, les sous-types, les membres ghost, les datatypes et les blocs `contracts for` ;
+- le corps d’une fonction `pure` et la condition d’un `invariant` restent cachés : l’appelant sait que l’invariant existe et qu’il est respecté, sans savoir ce qu’il dit. Une fonction `pure` publique utile aux clients déclare donc un `ensures` ;
+- un contrat qui mentionne un élément que le client ne voit pas rend le membre inutilisable (`NotSupportedInVerifiedCode`), jamais silencieusement plus faible ;
+- la terminaison est prouvée à travers les assemblies : un membre importé qui peut appeler un membre redéfinissable est supposé pouvoir rappeler les overrides du client.
+
+Ne sont pas transportés en v1 : les méthodes ghost génériques ou virtuelles, les opérateurs, les événements et les implémentations explicites d’interface.
 
 ### Appels hors du périmètre
 
@@ -870,3 +889,22 @@ Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSu
 - modules avec raffinement, prédicats à deux états, affectation « such that » (`:|` de Dafny).
 
 Les génériques sont supportés en v1 : un paramètre de type est opaque, et ses contraintes d’interface apportent les contrats de l’interface.
+
+### Limites connues de la v1
+
+Le vérificateur préfère refuser un programme juste qu’accepter un programme faux. Ces refus sont connus :
+
+| Construction | Comportement en v1 |
+| --- | --- |
+| virgule flottante, `decimal`, chaînes interpolées, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
+| opérateurs sur des valeurs nullables (`a + b` sur `int?`, `??=`), covariance des tableaux | `NotSupportedInVerifiedCode` |
+| conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
+| conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
+| `x.Value` sur un `T?` sans preuve | `NullDereference` |
+| taille de tableau négative | `OverflowPossible` |
+| type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
+| deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
+| classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |
+| témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
+| datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
