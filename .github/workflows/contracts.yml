@@ -1,0 +1,80 @@
+name: Contracts
+
+on:
+  push:
+    branches: [main, features/contracts]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Verifier (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Restore the solver
+        run: dotnet run --file src/Verifier/restore-solver.cs
+
+      - name: Unit tests
+        run: dotnet test src/Verifier/Tests/Unit
+
+      - name: Parser tests
+        run: dotnet test src/Compilers/CSharp/Test/Syntax -f net10.0 --filter "FullyQualifiedName~ContractParsingTests"
+
+      - name: Acceptance, soundness, emit, mutation, seed, snapshot and fuzzing tests
+        run: dotnet test src/Verifier/Tests/Harness
+
+      - name: Build the compiler and the prelude
+        run: |
+          dotnet build src/Compilers/CSharp/csc/AnyCpu -f net10.0
+          dotnet build src/Verifier/Verifier.Prelude
+
+      - name: The sample is proved
+        run: dotnet run --project samples/Bank
+
+      - name: The wrong sample is refused
+        shell: bash
+        run: |
+          if output=$(dotnet build samples/Bank -p:Bug=true); then echo "The wrong sample compiles"; exit 1; fi
+          grep "error FV0011" <<< "$output"
+
+  # Without the flag, the compiler is the one of Roslyn. The excluded tests compile a method named 'assert' with the preview version of the
+  # language, which enables the contracts and their warning FV0048 (docs/contracts/HANDOFF.md, section 12).
+  roslyn:
+    name: Roslyn (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: >-
+          dotnet test src/Compilers/CSharp/Test/${{ matrix.suite }} -f net10.0
+          --filter "FullyQualifiedName!~CodeGenLengthBasedSwitchTests&FullyQualifiedName!~AddVariableCleanup_&FullyQualifiedName!~DoesNotReturnIf_LocalFunction"
