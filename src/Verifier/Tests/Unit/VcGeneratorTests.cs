@@ -94,6 +94,20 @@ public class VcGeneratorTests
             new SmtScript(new IvlProgram { Name = "test", Axioms = { new Variable("unknown", Sort.Bool) }, Procedures = { new Procedure("p") { Blocks = { new Block("entry") { Statements = { new Ivl.Assert(new Variable("x", Sort.Bool), 1, []) } } } } } }, 1000),
             CancellationToken.None));
 
+    /// <summary>The solver explains this error on several lines, with parentheses.</summary>
+    [Fact]
+    public void IllTypedCallIsAnError()
+    {
+        var function = new Function("f", [Sort.Int], Sort.Bool);
+        var program = new IvlProgram
+        {
+            Name = "test",
+            Functions = { function },
+            Procedures = { new Procedure("p") { Blocks = { new Block("entry") { Statements = { new Ivl.Assert(Expr.Apply("f", Sort.Bool, new Variable("true", Sort.Bool)), 1, []) } } } } },
+        };
+        Assert.Throws<SmtException>(() => SmtSolver.Run(Solver.Path, new SmtScript(program, 1000), CancellationToken.None));
+    }
+
     [Fact]
     public void ProgramCanBeReadBack()
     {

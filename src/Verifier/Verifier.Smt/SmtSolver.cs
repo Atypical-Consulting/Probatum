@@ -128,18 +128,23 @@ public static class SmtSolver
 
         var answer = new StringBuilder();
         int depth = 0;
+        char quote = '\0';
         do
         {
             var line = process.StandardOutput.ReadLine() ?? throw new IOException("The solver has closed its output.");
             answer.AppendLine(line);
-            bool quoted = false;
             foreach (char c in line)
             {
-                quoted ^= c is '"' or '|';
-                depth += quoted ? 0 : c == '(' ? 1 : c == ')' ? -1 : 0;
+                // A quoted text may have several lines, and the parentheses that it contains do not count.
+                if (quote != '\0')
+                    quote = c == quote ? '\0' : quote;
+                else if (c is '"' or '|')
+                    quote = c;
+                else
+                    depth += c == '(' ? 1 : c == ')' ? -1 : 0;
             }
         }
-        while (depth > 0);
+        while (depth > 0 || quote != '\0');
 
         return SExpr.Parse(answer.ToString())[0];
     }
