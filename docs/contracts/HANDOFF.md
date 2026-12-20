@@ -1,0 +1,162 @@
+# Handoff — vérificateur formel intégré à C# (fork de Roslyn)
+
+## 1. Objectif
+
+Étendre C# avec des spécifications formelles (contrats, invariants, code ghost, lemmes) prouvées à la compilation par un solveur SMT. Cible : parité fonctionnelle avec Dafny, dans une syntaxe qui reste du C#.
+
+Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est vraie**. Un vérificateur qui accepte un programme faux est pire que pas de vérificateur.
+
+## 2. Point de départ
+
+| Élément | Emplacement | État |
+|---|---|---|
+| Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
+| Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (24 fichiers, README) | écrite à la main, jamais exécutée |
+| Code | — | rien |
+
+La suite d'acceptation a été écrite sans compilateur. Ses attentes peuvent contenir des erreurs. Voir § 9 pour la marche à suivre.
+
+## 3. Architecture
+
+```
+source C# ──► Lexer/Parser Roslyn (étendus) ──► Syntax tree
+          ──► Binder Roslyn (étendu)          ──► Bound tree + contrats liés
+          ──► Désucrage                        (invariant/owned → Valid/Repr, foreach → while,
+                                                 contrats hérités, préconditions implicites NRT)
+          ──► Traduction                       Bound tree ──► IVL
+          ──► Transformations IVL              appels → assert pre / havoc frame / assume post
+                                               boucles → coupe par invariant
+                                               passification (SSA)
+          ──► Génération des VC                plus faible précondition sur IVL passif
+          ──► Encodage SMT                     SMT-LIB2 + prélude axiomatique
+          ──► Solveur                          processus Z3 (cvc5 en option)
+          ──► Diagnostics                      label d'assert → position source, modèle → contre-exemple
+          ──► Emit Roslyn (étendu)             ghost effacé, guards otherwise, contrats en métadonnées
+```
+
+### Découpage en projets
+
+| Projet | Contenu | Dépend de |
+|---|---|---|
+| `src/Compilers/CSharp/Portable/` (modifs Roslyn) | jetons, nœuds, parser, binder, hooks | — |
+| `src/Compilers/CSharp/Portable/Verification/` | désucrage + traduction Bound tree → IVL (a besoin des types internes) | Verifier.Ivl |
+| `src/Verifier/Verifier.Ivl` | AST de l'IVL, printer, parser (pour les tests), transformations | — |
+| `src/Verifier/Verifier.VcGen` | passification, WP, découpage par assertion | Verifier.Ivl |
+| `src/Verifier/Verifier.Smt` | encodage SMT-LIB, prélude, pilote de processus, lecture des modèles | Verifier.VcGen |
+| `src/Verifier/Verifier.Prelude` | contrats `contracts for` du prélude (sources C#) | — |
+| `src/Verifier/Tests/Harness` | harnais d'acceptation (§ 6) | tout |
+| `src/Verifier/Tests/Unit` | tests unitaires IVL, VC, SMT, snapshots | tout |
+
+Les couches IVL, VcGen et Smt ne connaissent pas Roslyn. Elles doivent pouvoir être testées seules.
+
+### Points d'ancrage dans Roslyn
+
+Garder ce diff aussi petit que possible : il sera rebasé sur chaque version de Roslyn.
+
+| Fichier | Modification |
+|---|---|
+| `Syntax/SyntaxKind.cs`, `SyntaxKindFacts.cs` | mots-clés **contextuels**, jetons `==>` `<==>` |
+| `Syntax/Syntax.xml` | nœuds des clauses, quantificateurs, compréhensions, `calc`, `contracts for`, `type … where` |
+| `Parser/Lexer.cs`, `Parser/LanguageParser.cs` | lexing et parsing, derrière `MessageID` + `-features:contracts` |
+| `Binder/` | binder des expressions de contrat (`ContractBinder`), contexte ghost, `result`, `old` |
+| `BoundTree/BoundNodes.xml` | nœuds liés des contrats et du ghost |
+| `Errors/ErrorCode.cs`, `CSharpResources.resx` | erreurs de **syntaxe et de binding** uniquement |
+| `Compiler/MethodCompiler.cs` | appel du vérificateur par méthode, après l'analyse de flux, avant l'emit |
+| `Lowering/LocalRewriter/` | effacement du ghost, génération des guards `otherwise` |
+
+Les diagnostics de **preuve** ne passent pas par `ErrorCode` : ils ont leurs propres `DiagnosticDescriptor` (préfixe `FV`), définis dans le code du vérificateur.
+
+## 4. Choix d'encodage imposés
+
+- **Tas** : une map `(Ref, Field) → valeur` par type de champ, un prédicat d'allocation, les tableaux comme `Ref` + index. Un seul encodage : dynamic frames. `invariant`/`owned` sont désucrés avant la traduction.
+- **Entiers** : `integer` et les contrats → `Int` SMT. Entiers machine → `Int` + hypothèses de plage + obligations de non-débordement. `unchecked` → arithmétique modulaire exprimée sur `Int` (ou bitvectors si le profilage le justifie ; décision à consigner).
+- **Fonctions pures** : fonctions SMT + axiomes de définition gardés par un **fuel par couches** (2 par défaut). `opaque` = fuel 0 hors `reveal`.
+- **seq, set, multiset, map** : axiomatisation propre au projet. Le prélude de Dafny (licence MIT) peut servir de référence de lecture, sans copie aveugle : chaque axiome est compris, documenté et testé.
+- **Triggers** : sélection automatique ; aucun axiome du prélude sans trigger explicite.
+- **Bonne formation** : vérifiée comme une VC séparée de la correction, pour des messages précis.
+- **Solveur** : SMT-LIB2 en texte vers un processus Z3 de version épinglée. Graine fixe, `rlimit` (pas de timeout en temps réel pour décider), une requête par méthode, `push`/`pop` par assertion si utile.
+
+## 5. Jalons
+
+Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn existants concernés restent verts, flag désactivé.
+
+| Jalon | Contenu | Critère d'acceptation |
+|---|---|---|
+| M0 Infra | fork, branche, flag `-features:contracts`, harnais § 6, CI | le harnais lit les 24 fichiers et rapporte chaque attente ; la compilation Roslyn est inchangée sans le flag |
+| M1 Syntaxe | tous les jetons, nœuds et règles de parsing de la spec | les 24 fichiers parsent ; `00` passe entièrement ; `ToFullString()` restitue chaque fichier à l'identique ; tests de parsing incrémental et de récupération d'erreur |
+| M2 Binding | `ContractBinder`, ghost, pureté syntaxique, visibilité, périmètre | tous les diagnostics qui ne demandent pas de preuve passent (liste § 7) |
+| M3 Chaîne complète sans tas | IVL, passification, WP, SMT, contre-exemples | `01`, `03`, `04`, `16` |
+| M4 Fonctions et ghost | fonctions pures, fuel, quantificateurs, triggers, compréhensions, types mathématiques, lemmes, `calc`, sous-types, terminaison | `05`, `06`, `07`, `08`, `09`, `10`, `17` |
+| M5 Tas | `modifies`, `reads`, `fresh`, `old`, dynamic frames, puis désucrage de A | `02`, `11`, `13`, puis `12` |
+| M6 Langage objet | exceptions, nullabilité, datatypes `closed`, héritage | `14`, `15`, `18`, `19` |
+| M7 Frontières | `contracts for`, prélude, `[NotVerified]`, `pure Func`, `foreach` | `20`, `21`, `22`, `23` |
+| M8 Emit | effacement ghost, guards `otherwise`, contrats en métadonnées entre assemblies | tests d'exécution : un guard lève l'exception déclarée ; un contrat d'une assembly A est utilisé dans B |
+| M9 Durcissement | suites § 8 | toutes les suites § 8 passent |
+
+Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
+
+## 6. Harnais d'acceptation
+
+- Compile `src/Verifier/Tests/Cases/` comme **un seul projet**, avec les conditions du README de ce dossier.
+- Extrait les attentes des marqueurs `//!` : ensemble de triplets (fichier, ligne, nom, niveau).
+- Compare à l'ensemble obtenu : **égalité exacte**. Un diagnostic en trop échoue comme un diagnostic manquant.
+- Rapport par fichier et par jalon, lisible en CI.
+- Mode `--only <fichier>` et mode `--dump-ivl` / `--dump-smt` pour le débogage.
+- Les fichiers d'un jalon futur peuvent être marqués « attendu en échec » dans un manifeste (`expected-failures.txt`) ; un test qui passe alors qu'il est listé fait échouer la CI, pour que le manifeste reste à jour.
+
+## 7. Diagnostics
+
+La liste canonique est le catalogue de la spec. Les noms sont stables ; l'identifiant numérique (`FV0001`…) est attribué en M2 et ajouté au catalogue.
+
+Diagnostics de M2 (sans solveur) : `ResultInVoidMethod`, `ResultIsAmbiguous`, `OldNotAllowedHere`, `UnknownLabel`, `ContractSyntaxError`, `GhostInCompiledCode`, `ImpureCallInContract`, `WriteInPureMethod`, `WriteInGhostContext`, `QuantifierNotCompilable`, `ClosedTypeExtended`, `DecreasesStarNotAllowed`, `ContractTargetNotFound`, `ContractVisibilityViolation`, `MissingContract`, `NotSupportedInVerifiedCode`, `ContractKeywordShadowed`, `AssumeStatement`.
+
+Chaque diagnostic de preuve porte : la position de l'obligation, une position liée (la clause concernée quand l'erreur est au site d'appel), et un contre-exemple traduit en noms de variables source quand le solveur en fournit un.
+
+## 8. Exigences de qualité
+
+1. **Smoke test de cohérence** : insérer `assert false;` à la fin de chaque méthode qui passe ; chaque insertion doit échouer. Sinon, le prélude ou l'encodage est incohérent.
+2. **Mutation** : pour chaque méthode qui passe, des mutations automatiques (inverser une comparaison, `+1`, retirer une clause `requires`) doivent faire échouer au moins une mutation sur deux ; chaque mutation qui passe est examinée.
+3. **Stabilité** : toute la suite passe avec 5 graines différentes.
+4. **Snapshots** : IVL et SMT générés pour 10 exemples clés, comparés en snapshot ; tout changement est relu.
+5. **Axiomes** : chaque axiome du prélude a un test qui en a besoin et un commentaire qui le justifie.
+6. **Performance** : budget de 10 s par fichier de la suite en CI ; un dépassement est un échec, pas un avertissement.
+7. **Non-régression Roslyn** : avec le flag désactivé, les tests Roslyn du compilateur C# (syntaxe, sémantique, emit) passent sans modification.
+8. **Parser** : fuzzing du parser étendu (entrées aléatoires, aucune exception, arbre toujours restituable).
+
+## 9. Quand la suite d'acceptation semble fausse
+
+Les attentes ont été raisonnées à la main. Si une attente semble fausse :
+
+1. ne pas modifier le test ni affaiblir le vérificateur pour le faire passer ;
+2. consigner le cas dans `docs/contracts/TEST-ISSUES.md` : fichier, ligne, attente, résultat obtenu, raisonnement ;
+3. demander une décision à l'utilisateur ; la correction du test et, si besoin, de la spec se fait ensuite dans le même commit.
+
+Points déjà identifiés comme fragiles, à examiner en priorité :
+
+- `05` `SumTo` et `10` `SumStep` : arithmétique non linéaire, que Z3 peut ne pas prouver sans aide ;
+- `10` `WithoutLemma` : suppose qu'aucun traitement spécial n'évalue les appels sur littéraux (règle v1 : aucun) ;
+- `07` : les axiomes de découpage de `sum`, `count`, `min`, `max` doivent suffire aux invariants ;
+- `13` `Add` : preuve la plus lourde de la suite (copie de tableau, cadre, `fresh`) ;
+- `18` : la terminaison structurelle suppose des records positionnels sans `with` ni setter ; à vérifier sur le modèle de Roslyn.
+
+## 10. Hors périmètre v1
+
+`async`/`await`, `yield`, `Span<T>` et `ref struct`, `unsafe`, concurrence, `dynamic`, réflexion, modules avec raffinement, prédicats à deux états, affectation « such that ». Ces constructions produisent `NotSupportedInVerifiedCode` dans du code vérifié.
+
+## 11. État d'avancement
+
+À tenir à jour par jalon.
+
+| Jalon | État | Notes |
+|---|---|---|
+| M0 | à faire | |
+| M1 | à faire | |
+| M2 | à faire | |
+| M3 | à faire | |
+| M4 | à faire | |
+| M5 | à faire | |
+| M6 | à faire | |
+| M7 | à faire | |
+| M8 | à faire | |
+| M9 | à faire | |

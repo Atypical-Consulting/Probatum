@@ -1,0 +1,865 @@
+# Contrats et preuve formelle pour C# — référence du langage
+
+20 décembre 2026
+
+## Introduction
+
+Ce document décrit une extension de C# qui permet d’écrire des spécifications formelles dans le code et de les prouver à la compilation. L’objectif est la parité fonctionnelle avec Dafny, dans une syntaxe qui reste du C#.
+
+Le compilateur est un fork de Roslyn. Les contrats sont parsés et liés comme du code C#, puis traduits vers un langage intermédiaire de vérification, et enfin envoyés à un solveur SMT (Z3 ou cvc5). Un échec de preuve est un diagnostic de compilation, avec son contre-exemple.
+
+Trois idées guident la conception :
+
+- **Rester du C#** : les mots-clés sont contextuels, le code existant compile sans changement, et la syntaxe réutilise ce que C# connaît déjà (ranges `..`, collection expressions `[...]`, `with`, pattern matching).
+- **Vérification modulaire** : chaque méthode est prouvée seule, contre les contrats des méthodes qu’elle appelle, jamais contre leur code.
+- **Aucune trace à l’exécution par défaut** : contrats et code ghost sont effacés à la compilation. Seuls les guards `otherwise` restent.
+
+Statut : spécification v1, décisions arrêtées (voir Décisions de conception). Chaque feature a son fichier de test dans la suite `src/Verifier/Tests/Cases` (numéro indiqué dans chaque section).
+
+## Principes sémantiques globaux
+
+Ces règles s’appliquent à toutes les features décrites ensuite.
+
+### Placement des clauses
+
+Les clauses de contrat se placent après la signature et après les éventuelles contraintes `where`, avant le corps `{ … }` ou `=> …`. Elles ne prennent pas de point-virgule, sauf pour un membre sans corps (interface, `contracts for`).
+
+```csharp
+public static T First<T>(T[] a) where T : notnull
+    requires a.Length > 0
+    => a[0];
+```
+
+### Ordre et bonne formation
+
+Les clauses sont lues dans l’ordre. Chacune doit être **bien formée** : pas d’index hors bornes, pas de division par zéro, pas d’appel dont la précondition est fausse. Pour le prouver, une clause peut s’appuyer sur les clauses qui la précèdent.
+
+```csharp
+ensures -1 <= result && result < a.Length
+ensures result >= 0 ==> a[result] == x   // a[result] est sûr grâce à la ligne précédente
+```
+
+### Code compilé et code ghost
+
+Tout ce qui sert uniquement à la preuve est **ghost** : contrats, variables et méthodes `ghost`, lemmes, types mathématiques. Le code ghost est effacé à la compilation et ne peut jamais influencer le code compilé.
+
+### Arithmétique
+
+- Dans les contrats et le code ghost, l’arithmétique est **mathématique** : `a + b` ne déborde jamais.
+- Dans le code compilé, tout débordement doit être **prouvé impossible**, sauf dans `unchecked(…)`, modélisé exactement en modulo 2³².
+- `/` et `%` suivent la troncature vers zéro de C#, partout.
+
+### Modularité
+
+Un appel `M(x)` est vérifié ainsi : prouver la précondition de `M`, oublier tout ce que `M` a le droit de modifier (`modifies`), puis supposer sa postcondition. Le corps de `M` n’est jamais consulté, sauf pour les fonctions pures, qui peuvent être dépliées (2 niveaux par défaut).
+
+## Contrats de méthode
+
+Tests : `01-requires-ensures.cs`.
+
+### requires
+
+Une précondition est une obligation de l’**appelant**. Dans le corps, elle est supposée vraie ; à chaque site d’appel, elle doit être prouvée. Une méthode peut avoir plusieurs `requires`, combinés par conjonction.
+
+### ensures et result
+
+Une postcondition est une obligation de la **méthode** : elle doit être vraie à chaque `return`. Dans un `ensures`, le mot-clé `result` désigne la valeur retournée.
+
+```csharp
+public static int Abs(int x)
+    requires x != int.MinValue
+    ensures result >= 0
+    ensures result == x || result == -x
+{
+    return x < 0 ? -x : x;
+}
+```
+
+Règles :
+
+- `result` dans une méthode `void` est une erreur (`ResultInVoidMethod`).
+- Un paramètre nommé `result` rend la clause ambiguë et est une erreur (`ResultIsAmbiguous`).
+
+### otherwise
+
+`requires P otherwise E` fait deux choses : la précondition reste à prouver chez l’appelant, et le compilateur génère en plus un guard à l’exécution qui lève `E` si `P` est faux. C’est utile pour les API publiques appelées par du code non vérifié.
+
+```csharp
+public static int Divide(int a, int b)
+    requires b != 0 otherwise DivideByZeroException
+    requires !(a == int.MinValue && b == -1) otherwise OverflowException
+    ensures result == a / b
+{
+    return a / b;
+}
+```
+
+`otherwise` doit être suivi d’un type d’exception (`ContractSyntaxError` sinon). Il ne dispense jamais de prouver la précondition dans du code vérifié.
+
+### Corps d’expression
+
+Après les clauses, `=>` ouvre le corps d’expression. Dans une clause, `identifiant =>` n’est jamais une lambda : voir la section sur la désambiguïsation.
+
+## États passés : old et old@label
+
+Tests : `02-old-labels.cs`.
+
+`old(e)` évalue `e` dans l’état du tas à l’entrée de la méthode. Il n’est valide que dans un contexte à deux états : `ensures`, corps de méthode, invariants de boucle. Dans un `requires`, c’est une erreur (`OldNotAllowedHere`).
+
+```csharp
+public void Increment()
+    requires Value < int.MaxValue
+    modifies this
+    ensures Value == old(Value) + 1
+{
+    Value++;
+}
+```
+
+Sur un tableau, `old(a[i])` désigne le contenu de la case à l’entrée, pas la référence.
+
+### old@label
+
+`old@L(e)` évalue `e` dans l’état du programme au label C# `L:`. Un label inconnu est une erreur (`UnknownLabel`).
+
+```csharp
+{
+    Value++;
+mid:
+    Value += 2;
+    assert Value == old@mid(Value) + 2;
+}
+```
+
+## Instructions de preuve : assert et assume
+
+Tests : `03-assert-assume.cs`.
+
+- `assert P;` demande au vérificateur de prouver `P` à ce point. Une fois prouvé, `P` est supposé pour la suite : un `assert` sert aussi de point d’appui à une preuve difficile.
+- `assume P;` admet `P` sans preuve. C’est une porte ouverte à l’incohérence (`assume false;` rend tout prouvable). Chaque `assume` produit donc un avertissement (`AssumeStatement`), et il doit rester rare.
+
+```csharp
+public static int Stepwise(int x)
+    requires 0 <= x && x <= 10
+    ensures result <= 100
+{
+    int y = x * x;
+    assert y <= 100;
+    return y;
+}
+```
+
+Les deux instructions sont ghost : effacées à la compilation, sans aucun coût à l’exécution.
+
+## Boucles
+
+Tests : `04-invariants-boucle.cs`.
+
+Les clauses de boucle se placent entre l’en-tête (`while (…)` ou `for (…)`) et le corps. Il y en a trois :
+
+- `invariant P` : vrai avant chaque test de la condition ;
+- `decreases e` : mesure de terminaison (section suivante), inférée dans les cas simples comme `n - i` ;
+- `modifies S` : ce que la boucle a le droit de modifier. Par défaut, c’est le `modifies` de la méthode.
+
+```csharp
+for (int i = 0; i < a.Length; i++)
+    invariant 0 <= i && i <= a.Length
+    invariant forall k in 0..i => a[k] != x
+{
+    if (a[i] == x) return i;
+}
+```
+
+La boucle est vérifiée en trois étapes, sans jamais la dérouler :
+
+1. L’invariant doit être vrai à l’entrée (`InvariantMightNotHoldOnEntry`).
+2. Partant d’un état arbitraire où l’invariant et la condition sont vrais, une itération doit le préserver (`InvariantMightNotBeMaintained`).
+3. Après la boucle, seuls l’invariant et la négation de la condition sont connus.
+
+Conséquence pratique : un invariant trop faible ne fait pas échouer la boucle, mais la postcondition qui en dépend (`PostconditionMightNotHold`). C’est l’erreur la plus fréquente.
+
+Le `modifies` de boucle compte quand une méthode modifie une partie de son cadre seulement : sans lui, la boucle « oublie » le contenu de tout ce que la méthode peut modifier (exemple dans la section Dynamic frames).
+
+### foreach
+
+`foreach` est accepté sur toute collection qui expose un modèle `seq` : un tableau (`a[..]`), ou un type muni d’une propriété ghost `Model` via `contracts for` (par exemple `List<T>`). La clause `ghost index i` déclare le nombre d’itérations déjà faites, utilisable dans les invariants.
+
+```csharp
+foreach (var x in a)
+    ghost index i
+    invariant s == sum k in 0..i => a[k]
+{
+    s += x;
+}
+```
+
+Dans le corps, `x == Model[i]` est connu. Modifier la collection pendant l’itération est interdit (`CollectionModifiedDuringIteration`). Après la boucle, `i == Model.Length` est connu. La terminaison est automatique. Tests : `23-foreach.cs`.
+
+## Terminaison
+
+Tests : `05-terminaison.cs`.
+
+Toute boucle et toute récursion doivent terminer, par défaut. La preuve repose sur une **mesure** `decreases e` : une valeur bornée inférieurement (entier ≥ 0, ou taille d’un datatype) qui décroît strictement à chaque itération ou appel récursif.
+
+```csharp
+public static pure int SumTo(int n)
+    requires 0 <= n && n <= 1000
+    decreases n
+    ensures 2 * result == n * (n + 1)
+    => n == 0 ? 0 : n + SumTo(n - 1);
+```
+
+- **Inférence** : pour les cas simples (`i < n` avec `i++`, paramètre décrémenté), la mesure est inférée et la clause peut être omise.
+- **Ordre lexicographique** : `decreases m, n` décroît si `m` décroît, ou si `m` est inchangé et `n` décroît. C’est ce qui prouve Ackermann.
+- **Récursion mutuelle** : les méthodes qui s’appellent mutuellement forment un groupe ; la mesure doit décroître à chaque appel à l’intérieur du groupe.
+- **`decreases *`** : renonce à prouver la terminaison (serveur, boucle d’événements). Une boucle `decreases *` n’est permise que dans une méthode elle-même déclarée `decreases *` (`DecreasesStarNotAllowed` sinon), et une telle méthode ne peut pas être appelée depuis du code qui doit terminer.
+
+Une fonction `pure` doit toujours terminer : `decreases *` y est interdit.
+
+## Expressions de spécification
+
+Tests : `06-quantificateurs.cs`.
+
+### Nouveaux opérateurs
+
+| Opérateur | Sens | Priorité | Où |
+| --- | --- | --- | --- |
+| `A ==> B` | implication (si A alors B) | la plus basse, associatif à droite | contrats, ghost |
+| `A <==> B` | équivalence | juste au-dessus de `==>` | contrats, ghost |
+| `x in S` | appartenance à une seq, un set, un multiset ou aux clés d’une map | comme `==` | contrats, ghost |
+
+Ainsi, `k != i && k != j ==> a[k] == old(a[k])` se lit « si k est différent de i et de j, alors… ».
+
+### Quantificateurs
+
+```csharp
+forall k in 0..a.Length => a[k] <= result                // borné
+exists k in 0..a.Length => a[k] == result
+forall i in 0..n, j in 0..n => i < j ==> a[i] <= a[j]    // plusieurs variables
+forall x in s => x > 0                                   // sur une collection ghost
+forall integer x => Twice(x) - x == x                    // non borné, typé
+```
+
+- Les plages `a..b` sont **semi-ouvertes**, comme les ranges C# : `0..n` couvre 0 à n − 1.
+- Le corps après `=>` s’étend aussi loin que possible.
+- Un quantificateur **borné** est compilable (traduit en boucle) et peut figurer dans le corps d’une fonction `pure`. Un quantificateur non borné est ghost uniquement (`QuantifierNotCompilable`).
+
+### Triggers
+
+Le solveur instancie un `forall` quand il rencontre un terme qui correspond à son **trigger**. Le vérificateur choisit les triggers automatiquement ; on peut les imposer entre crochets :
+
+```csharp
+assert forall integer x [trigger Twice(x)] => Twice(x) - x == x;
+```
+
+Si aucun trigger n’est possible (arithmétique pure), le vérificateur émet `NoTriggerFound`, en avertissement : la preuve peut devenir lente ou instable.
+
+### Bonne formation
+
+Le corps d’un quantificateur doit être bien formé pour toute valeur de la plage : `forall k in 0..a.Length + 1 => a[k] >= 0` est rejeté (`IndexOutOfRange`).
+
+## Compréhensions : sum, count, min, max
+
+Tests : `07-comprehensions.cs`.
+
+Les compréhensions calculent une valeur sur une plage, avec la même forme que les quantificateurs :
+
+| Forme | Résultat | Type |
+| --- | --- | --- |
+| `sum k in 0..n => e` | somme des `e` | `integer` (jamais de débordement) |
+| `count k in 0..n => P` | nombre de `k` pour lesquels `P` est vrai | `integer` |
+| `min k in 0..n => e` | plus petite valeur de `e` | type de `e` |
+| `max k in 0..n => e` | plus grande valeur de `e` | type de `e` |
+
+```csharp
+public static integer Sum(int[] a)
+    ensures result == sum k in 0..a.Length => a[k]
+{
+    integer s = 0;
+    for (int i = 0; i < a.Length; i++)
+        invariant 0 <= i && i <= a.Length
+        invariant s == sum k in 0..i => a[k]
+    {
+        s += a[i];
+    }
+    return s;
+}
+```
+
+- `sum` et `count` valent 0 sur une plage vide.
+- `min` et `max` exigent une plage non vide, à prouver (`EmptyRangeInMinMax`).
+- Le vérificateur fournit les axiomes de découpage, par exemple « la somme sur `0..i+1` est la somme sur `0..i` plus le terme `i` », pour que l’invariant ci-dessus se prouve sans lemme.
+
+## Pureté : pure, reads, opaque
+
+Tests : `08-purete.cs`.
+
+### pure
+
+Le modificateur `pure` déclare une méthode ou une propriété **sans effet**. C’est la seule sorte de méthode appelable dans un contrat (`ImpureCallInContract` sinon). Une méthode pure doit :
+
+- ne rien écrire dans le tas (`WriteInPureMethod`) ;
+- être **totale** : terminer et ne jamais lever d’exception, ce qui oblige à prouver ses index, divisions et déréférencements ;
+- déclarer ce qu’elle lit avec `reads` (`ReadsViolation` sinon). Un membre pur d’instance lit `this` implicitement.
+
+```csharp
+public static pure int Square(int x)
+    requires -46340 <= x && x <= 46340
+    => x * x;
+
+public pure int Count => count;
+```
+
+Une fonction pure est connue du vérificateur par son contrat **et** par son corps, déplié jusqu’à 2 niveaux (fuel = 2).
+
+### opaque et reveal
+
+Une fonction `opaque pure` n’est connue que par son contrat. Son corps n’est visible qu’après `reveal F;`, dans la portée courante. C’est l’outil pour garder des preuves rapides et stables quand une définition est grosse.
+
+```csharp
+public static opaque pure int Secret(int x)
+    requires 0 <= x && x <= 1000
+    => x + 1;
+
+public static void UseSecret()
+{
+    reveal Secret;
+    assert Secret(1) == 2;
+}
+```
+
+## Code ghost et types mathématiques
+
+Tests : `09-ghost.cs`.
+
+### ghost
+
+`ghost` s’applique aux variables locales, aux champs et aux méthodes. Le code ghost sert à la preuve et disparaît à la compilation. Une valeur ghost ne peut jamais influencer une valeur compilée (`GhostInCompiledCode`).
+
+```csharp
+int i = 0;
+ghost integer steps = 0;
+while (i < n)
+    invariant 0 <= i && i <= n
+    invariant steps == i
+{
+    i++;
+    steps = steps + 1;
+}
+```
+
+### Types mathématiques
+
+| Type | Valeur | Opérations |
+| --- | --- | --- |
+| `integer` | entier non borné (compilé en `BigInteger`) | arithmétique sans débordement |
+| `seq<T>` | séquence immuable | `s.Length`, `s[i]`, `s[i..j]`, `s + t`, `x in s` |
+| `set<T>` | ensemble fini | `+` union, `*` intersection, `-` différence, `<=` inclusion, `x in s` |
+| `multiset<T>` | ensemble avec multiplicités | `m[x]` multiplicité, `m.Count`, mêmes opérateurs que `set` |
+| `map<K,V>` | table finie | `m[k]`, `k in m`, `m with { [k] = v }` |
+
+Les valeurs littérales utilisent les collection expressions de C#, typées par la cible : `ghost set<int> a = [1, 2, 3];`. Tout accès est vérifié : index de `seq` dans les bornes (`IndexOutOfRange`), clé présente dans une `map` (`KeyNotInMap`).
+
+### Du code vers les modèles
+
+- `a[..]` sur un tableau donne, en contexte ghost, la `seq` de son contenu. `a[..n]` donne les n premiers éléments.
+- `multiset(s)` convertit une séquence en multiset. C’est la manière standard de dire « même contenu, ordre différent » :
+
+```csharp
+ensures multiset(a[..]) == old(multiset(a[..]))
+```
+
+## Lemmes et preuves explicites
+
+Tests : `10-lemmes.cs`.
+
+Quand le solveur ne trouve pas une preuve seul, on la lui donne avec quatre outils, tous ghost.
+
+### lemma
+
+Un lemme est une méthode ghost dont le contrat est un théorème : `requires` sont les hypothèses, `ensures` la conclusion, et le corps est la preuve. L’appeler revient à utiliser le théorème. La preuve par induction s’écrit comme un appel récursif.
+
+```csharp
+public static lemma void SumFormula(integer n)
+    requires n >= 0
+    decreases n
+    ensures 2 * Sum(n) == n * (n + 1)
+{
+    if (n > 0) SumFormula(n - 1);   // hypothèse d'induction
+}
+```
+
+Un lemme ne peut pas modifier le tas (`WriteInGhostContext`).
+
+### calc
+
+`calc` enchaîne des égalités (ou inégalités) vérifiées une à une. Une indication entre accolades justifie une étape. Une étape fausse produit `CalcStepMightNotHold`.
+
+```csharp
+calc {
+    2 * Sum(n + 1);
+    == 2 * (n + 1 + Sum(n));
+    == 2 * (n + 1) + 2 * Sum(n);
+    == { SumFormula(n); }
+       2 * (n + 1) + n * (n + 1);
+    == (n + 1) * (n + 2);
+}
+```
+
+### assert … by
+
+`assert P by { … }` prouve `P` avec l’aide du bloc, sans que le contenu du bloc soit visible ensuite. Cela limite ce que le solveur doit considérer dans la suite de la preuve.
+
+```csharp
+assert Sum(10) == 55 by { SumFormula(10); }
+```
+
+### Instruction forall
+
+L’instruction `forall` applique un raisonnement à toute une plage et produit le `forall` correspondant :
+
+```csharp
+forall k in 0..n + 1 ensures 2 * Sum(k) == k * (k + 1)
+{
+    SumFormula(k);
+}
+```
+
+## Tas : modifies, reads, fresh, unchanged
+
+Tests : `11-tas-frames.cs`.
+
+Le vérificateur ne connaît d’une méthode appelée que son contrat. Il doit donc savoir ce qu’elle peut toucher : c’est son **cadre** (frame).
+
+| Clause | Sens | Diagnostic |
+| --- | --- | --- |
+| `modifies S` | la méthode peut écrire dans les objets de `S` ; tout le reste est inchangé | `ModifiesViolation` |
+| `reads S` | une fonction pure ne lit que les objets de `S` | `ReadsViolation` |
+| `fresh(e)` | `e` (objet ou ensemble d’objets) a été alloué pendant l’appel | — |
+| `unchanged(e)` | les champs de `e` n’ont pas changé depuis l’entrée | — |
+
+`S` peut être un objet (`this`, `c`, un tableau `a`), une liste d’objets, ou une expression ghost de type `set<object>`. Une méthode sans `modifies` ne modifie rien d’existant.
+
+```csharp
+public static void Preserve(Cell c, Cell d)
+    requires c != d
+    modifies c
+    ensures d.Value == old(d.Value)
+{
+    Set(c, 5);   // Set ne modifie que c, donc d est intact
+}
+```
+
+Sans `requires c != d`, la même postcondition échoue : `d` peut être un **alias** de `c`. C’est le cœur du raisonnement sur le tas.
+
+### Objets frais
+
+Un objet alloué pendant la méthode (par `new` ou par un appel qui garantit `fresh(result)`) n’est l’alias d’aucun objet préexistant. La méthode peut l’écrire librement, sans `modifies`.
+
+## Méthodologie A : invariants de classe et ownership
+
+Tests : `12-invariants-classe.cs`. Approche inspirée de Spec#.
+
+Cette méthodologie est du **sucre syntaxique** sur la méthodologie B : le vérificateur n’a qu’un seul encodage du tas, les dynamic frames. Le désucrage est le suivant :
+
+| Écrit | Généré |
+| --- | --- |
+| `invariant P;` | un conjoint `P` dans un prédicat ghost `Valid()` |
+| champ `owned` | l’objet et son `Repr` ajoutés au `Repr` ghost de `this` |
+| méthode publique d’instance | `requires Valid()` et `ensures Valid()` implicites |
+| constructeur | `ensures Valid() && fresh(Repr)` implicite |
+| `modifies this` | `modifies Repr` |
+
+Les méthodes privées n’héritent pas de `Valid()` : elles déclarent ce dont elles ont besoin.
+
+### invariant de classe
+
+Un membre `invariant P;` déclare une propriété vraie pour tout objet de la classe, vue de l’extérieur.
+
+```csharp
+public class BoundedStack
+{
+    private readonly owned int[] items;
+    private int count;
+
+    invariant 0 <= count && count <= items.Length;
+    …
+}
+```
+
+Les règles de vérification :
+
+- le constructeur doit établir l’invariant ;
+- chaque méthode publique peut le supposer à l’entrée et doit le rétablir à la sortie (`InvariantMightNotHoldOnExit`, signalé sur la signature) ;
+- pendant une méthode, l’invariant est **suspendu** : il peut être temporairement faux ;
+- un appel public sur `this` pendant que l’invariant est rompu est interdit (`InvariantMightNotHoldAtCall`). C’est ce qui protège contre la réentrance.
+
+### owned
+
+Un champ `owned` désigne un objet qui appartient à `this` : sa représentation interne.
+
+- `modifies this` couvre aussi les objets possédés ;
+- l’invariant peut parler de leur contenu ;
+- un objet possédé ne doit pas s’échapper, par exemple en étant retourné ou stocké ailleurs (`OwnedObjectEscapes`).
+
+L’avantage de cette méthodologie est la concision : le client n’écrit que des contrats sur les propriétés publiques. Sa limite est la rigidité : les structures partagées ou cycliques (graphes, listes doublement chaînées) s’y expriment mal.
+
+## Méthodologie B : dynamic frames
+
+Tests : `13-dynamic-frames.cs`. Approche inspirée de Dafny.
+
+Rien n’est implicite : la classe expose trois éléments ghost que ses contrats manipulent explicitement.
+
+| Élément | Rôle |
+| --- | --- |
+| `ghost set<object> Repr` | les objets qui composent la structure (son cadre) |
+| `pure bool Valid()` | l’invariant, sous forme de prédicat |
+| `ghost seq<int> Model` | la fonction d’abstraction : ce que la structure représente |
+
+```csharp
+public pure bool Valid()
+    reads this, Repr
+    => this in Repr && data in Repr
+       && 0 <= size && size <= data.Length
+       && Model == data[..size];
+
+public void Add(int x)
+    requires Valid() && Model.Length < 1_000_000
+    modifies Repr
+    ensures Valid() && fresh(Repr - old(Repr))
+    ensures Model == old(Model) + [x]
+{ … }
+```
+
+Le motif complet :
+
+- chaque méthode publique demande `Valid()` et le rétablit ;
+- `modifies Repr` dit « je ne touche que ma représentation » ;
+- `fresh(Repr - old(Repr))` garantit que les objets ajoutés au cadre sont neufs, donc non partagés avec le client ;
+- le client ne raisonne que sur `Model` : `assert l.Model == [1, 2];`.
+
+Dans le corps de `Add`, la boucle de recopie déclare `modifies bigger`. Sans cette clause, elle hériterait du `modifies Repr` de la méthode et oublierait le contenu de `data`, ce qui ferait échouer `Valid()`.
+
+L’avantage est la flexibilité : structures partagées, cycliques, itérateurs. La contrepartie est la verbosité, que du sucre syntaxique pourrait réduire (par exemple un attribut qui génère `Repr` et `Valid()`).
+
+## Exceptions
+
+Tests : `14-exceptions.cs`.
+
+Une méthode ne peut lever que les exceptions qu’elle **déclare**. Deux clauses déclarent une exception :
+
+- `requires P otherwise E` : `E` est levée par le guard généré (section Contrats de méthode) ;
+- `throws E ensures Q` : la méthode peut lever `E`, et quand elle le fait, `Q` est vrai.
+
+```csharp
+public void Withdraw(int amount)
+    requires amount > 0 otherwise ArgumentOutOfRangeException
+    modifies this
+    ensures Balance == old(Balance) - amount
+    throws InvalidOperationException ensures Balance == old(Balance)
+{
+    if (amount > Balance) throw new InvalidOperationException();
+    Balance -= amount;
+}
+```
+
+- `ensures` sans `throws` s’applique uniquement au retour normal.
+- `throws E ensures Q` s’applique à `E` et à ses sous-classes. `throws E` seul est permis (aucune garantie sur l’état).
+- Lever ou laisser se propager une exception non déclarée est une erreur (`UndeclaredException`), y compris quand elle vient d’un appel.
+- Une postcondition exceptionnelle fausse produit `ExceptionalPostconditionMightNotHold`.
+- Dans un `try`/`catch`, le bloc `catch (E)` peut supposer la postcondition exceptionnelle de l’appel qui l’a levée.
+
+Les erreurs de programmation (`IndexOutOfRangeException`, `NullReferenceException`, `DivideByZeroException`, débordements) ne se déclarent pas : elles doivent être prouvées impossibles.
+
+## Nullabilité
+
+Tests : `15-nullabilite.cs`.
+
+Avec `#nullable enable`, les nullable reference types de C# deviennent des **garanties prouvées**. Les avertissements du compilateur standard deviennent des erreurs de preuve, et les trous connus des NRT sont fermés.
+
+| Situation | C# standard | Ici |
+| --- | --- | --- |
+| déréférencement d’un `string?` non testé | avertissement | erreur `NullDereference` |
+| `s!` | accepté sans vérification | `s != null` doit être prouvé (`NullForgivingUnproven`) |
+| `null!` | accepté | erreur `NullForgivingUnproven` |
+| `new string[3]` | accepté, éléments null | erreur `NonNullArrayNotInitialized` |
+| champ non-nullable non initialisé par le constructeur | avertissement | erreur `NonNullFieldNotInitialized` |
+
+Les types non-nullables dispensent d’écrire `requires a != null` partout. Un `T?` se combine naturellement avec les contrats :
+
+```csharp
+public static int LenOrZero(string? s)
+    ensures s == null ==> result == 0
+    => s == null ? 0 : s.Length;
+```
+
+Pour créer un tableau d’éléments non-nullables, deux formes sont acceptées : une collection expression (`["a", "b"]`), ou l’intrinsèque `Arrays.Create<T>(int length, pure Func<int, T> init)`, qui garantit `result[i] == init(i)` pour tout `i`. Sinon, il faut un `string?[]`.
+
+## Arithmétique
+
+Tests : `16-arithmetique.cs`.
+
+Le code compilé garde la sémantique de C#, mais le vérificateur exige que les cas dangereux soient impossibles.
+
+| Opération dans le code | Obligation de preuve | Diagnostic |
+| --- | --- | --- |
+| `+`, `-`, `*`, `++`, `--` sur `int`, `long`… | pas de débordement | `OverflowPossible` |
+| conversion explicite `(byte)x` | valeur dans l’intervalle cible | `OverflowPossible` |
+| `/`, `%` | diviseur non nul, et pas de `MinValue / -1` | `DivisionByZero`, `OverflowPossible` |
+| `unchecked(…)` | aucune : arithmétique modulo 2ⁿ, modélisée exactement | — |
+| `integer` | aucune : non borné | — |
+
+Comme les contrats sont mathématiques, ils peuvent décrire la valeur exacte sans précaution. Le contrat de `Mid` parle de la vraie moyenne, et seul le code doit éviter le débordement :
+
+```csharp
+public static int Mid(int lo, int hi)
+    requires 0 <= lo && lo <= hi
+    ensures result == (lo + hi) / 2
+    => lo + (hi - lo) / 2;        // (lo + hi) / 2 serait rejeté
+```
+
+Cette règle diffère du C# par défaut, où le contexte est `unchecked` et où un débordement se produit silencieusement. Ici, la sémantique de l’exécutable ne change pas : un programme vérifié est simplement un programme qui ne déborde jamais.
+
+## Sous-types
+
+Tests : `17-sous-types.cs`.
+
+Un sous-type restreint un type existant par un prédicat. Il se déclare au niveau de l’espace de noms :
+
+```csharp
+type Nat = int n where n >= 0;
+type Percent = int p where 0 <= p && p <= 100;
+```
+
+- Une valeur de `Nat` s’utilise partout où un `int` est attendu, et sa contrainte est connue sans `requires`.
+- Chaque affectation, argument ou retour vers un `Nat` doit prouver la contrainte (`SubsetConstraintViolation`).
+- Le type doit être habité : le vérificateur cherche un témoin, par défaut 0 ou la valeur par défaut du type de base (`SubsetTypeMayBeEmpty` sinon). Une forme `witness e` pourra fournir un témoin explicite.
+- À l’exécution, `Nat` est un simple `int` : aucun coût.
+
+```csharp
+public static Nat PredOk(Nat n)
+    requires n > 0
+    => n - 1;
+```
+
+## Datatypes : hiérarchies fermées de records
+
+Tests : `18-datatypes.cs`.
+
+Les datatypes algébriques de Dafny s’expriment avec des records C# et un nouveau modificateur `closed` : aucune sous-classe ne peut être déclarée en dehors du type lui-même (`ClosedTypeExtended`).
+
+```csharp
+public closed abstract record Tree
+{
+    public sealed record Leaf : Tree;
+    public sealed record Node(Tree Left, int Value, Tree Right) : Tree;
+}
+```
+
+Ce que `closed` apporte au vérificateur :
+
+- **Exhaustivité prouvée** : un `switch` sans `default` doit couvrir tous les cas (`MatchNotExhaustive`). Une précondition comme `requires t is Tree.Node` peut rendre un match partiel exhaustif.
+- **Terminaison structurelle** : les records positionnels sont immuables, donc construits de bas en haut et acycliques. Un appel récursif sur un sous-terme (`Size(l)`) termine sans `decreases`. Un appel sur un terme reconstruit n’est pas structurel (`TerminationMightFail`).
+- **Pas de `reads`** : une fonction pure sur un record immuable ne lit aucun état mutable.
+
+```csharp
+public static pure integer Size(Tree t)
+    ensures result >= 0
+    => t switch
+    {
+        Tree.Leaf => 0,
+        Tree.Node(var l, _, var r) => Size(l) + 1 + Size(r),
+    };
+```
+
+## Héritage et interfaces
+
+Tests : `19-heritage.cs`.
+
+Les contrats suivent le principe de substitution de Liskov : un objet dérivé doit pouvoir remplacer l’objet de base sans surprendre l’appelant.
+
+| Clause | Dans un override ou une implémentation | Diagnostic |
+| --- | --- | --- |
+| `requires` | peut être **affaiblie** : doit être impliquée par celle de la base | `OverridePreconditionTooStrong` |
+| `ensures` | **héritée** et combinée par conjonction ; on peut en ajouter | `InheritedPostconditionMightNotHold` |
+| `modifies`, `reads` | ne peut pas s’élargir | `ModifiesViolation`, `ReadsViolation` |
+| `throws` | ne peut pas déclarer de nouvelle exception | `UndeclaredException` |
+
+Les membres d’interface portent des contrats, terminés par `;` :
+
+```csharp
+public interface IShape
+{
+    pure integer Area()
+        ensures result >= 0;
+}
+```
+
+Une implémentation hérite du contrat sans le répéter, et doit le respecter. Un appel virtuel ou via l’interface est vérifié contre le contrat déclaré dans le type statique de l’appel. C’est ce qui rend les appels virtuels prouvables sans connaître la classe concrète.
+
+## Contrats hors bande
+
+Tests : `20-contrats-hors-bande.cs`.
+
+Le code de la BCL et des packages NuGet n’a pas de contrats. Un bloc `contracts for` leur en ajoute sans toucher à leur code. Sans lui, chaque appel à une bibliothèque serait une boîte noire impossible à utiliser dans une preuve.
+
+```csharp
+contracts for System.Collections.Generic.List<T>
+{
+    public ghost seq<T> Model { get; }
+
+    public List()
+        ensures Model == [];
+
+    public int Count { get ensures result == Model.Length; }
+
+    public void Add(T item)
+        modifies this
+        ensures Model == old(Model) + [item];
+}
+```
+
+- Chaque membre déclaré doit exister dans le type cible avec la même signature (`ContractTargetNotFound`).
+- Les contrats sont **supposés** : ils ne sont pas prouvés contre le code de la bibliothèque. Un contrat faux est donc une source d’incohérence, au même titre qu’un `assume`.
+- Un bloc peut ajouter des membres ghost (`Model`) qui n’existent pas dans le type réel.
+- Les contrats d’accesseurs se placent après `get` ou `set`.
+- Ces blocs sont prévus pour être distribués en packages de contrats (par exemple un package de contrats pour la BCL).
+
+## Compatibilité et désambiguïsation syntaxique
+
+Tests : `00-compatibilite.cs`.
+
+Aucun mot-clé réservé n’est ajouté. Tous les nouveaux mots sont **contextuels**, comme `where` ou `await` : ils n’ont un sens spécial qu’à une position précise et restent utilisables comme identifiants partout ailleurs.
+
+| Mots | Position où ils sont reconnus |
+| --- | --- |
+| `requires`, `ensures`, `modifies`, `reads`, `decreases`, `throws`, `otherwise` | entre une signature et son corps |
+| `invariant` | entre un en-tête de boucle et son corps, ou comme membre de classe |
+| `pure`, `ghost`, `lemma`, `opaque`, `owned`, `closed` | parmi les modificateurs |
+| `assert`, `assume`, `reveal`, `calc`, `forall` | en début d’instruction |
+| `result`, `old`, `fresh`, `unchanged`, `forall`, `exists`, `sum`, `count`, `min`, `max` | dans une expression de contrat ou ghost |
+| `type` | déclaration au niveau de l’espace de noms |
+| `contracts for` | déclaration au niveau de l’espace de noms |
+
+Nouveaux jetons : `==>` et `<==>`. Aucune séquence de C# valide ne produit ces jetons aujourd’hui, donc leur ajout ne casse rien.
+
+### Ambiguïtés résolues
+
+- **Instruction ou appel** : si une méthode nommée `assert` (ou `assume`, `reveal`) est visible, `assert(x);` reste un appel de méthode, avec l’avertissement `ContractKeywordShadowed`.
+- **`=>` dans une clause** : il n’introduit jamais de lambda sans parenthèses. Au niveau d’une clause, il termine la clause et ouvre le corps d’expression. Après `in <plage>`, c’est la flèche du quantificateur. Une lambda dans un contrat s’écrit avec parenthèses : `(x) => …`.
+- **`result`** : dans un `ensures`, il désigne toujours la valeur retournée. Un paramètre ou une variable locale du même nom est une erreur (`ResultIsAmbiguous`).
+- **Activation** : toute la syntaxe est derrière `LangVersion=preview` ou le flag `-features:contracts`.
+
+## Périmètre de vérification et frontières
+
+Tests : `21-visibilite.cs`, `22-perimetre.cs`.
+
+### Activation
+
+La vérification est activée par projet avec la propriété MSBuild `<VerifyContracts>true</VerifyContracts>`. Un type ou un membre peut en sortir avec `[NotVerified]`, ce qui permet une adoption progressive dans un code existant.
+
+### Appels hors du périmètre
+
+Dans du code vérifié, appeler un membre **sans contrat** (code non vérifié, package NuGet, BCL) est une erreur (`MissingContract`). La correction est un bloc `contracts for`. Le vérificateur ne suppose jamais un contrat implicite : c’est la garantie qu’une preuve ne repose sur rien de caché.
+
+Le vérificateur embarque un **prélude** minimal de contrats, toujours chargé : membres d’`object`, `string.Length` et l’indexeur de `string`, tableaux, constructeurs des exceptions de `System`. Tout le reste de la BCL (`Math`, collections, LINQ…) vient de packages de contrats séparés, versionnés avec la BCL qu’ils décrivent.
+
+Dans l’autre sens, du code non vérifié peut appeler du code vérifié ; seuls les guards `otherwise` le protègent à l’exécution. Les API publiques d’une bibliothèque vérifiée devraient donc utiliser `otherwise` sur leurs préconditions.
+
+### Visibilité des contrats
+
+Un appelant doit pouvoir lire et établir le contrat qu’on lui impose. Un `requires` ou un `ensures` ne peut donc mentionner que des membres **au moins aussi visibles** que la méthode (`ContractVisibilityViolation`). Pour exposer un état interne, on déclare une propriété `pure` ou un membre `ghost` publics. Le corps d’un prédicat (comme `Valid()`) peut lire des champs privés, et les invariants de classe aussi.
+
+### Lambdas
+
+Une lambda n’est acceptée dans du code vérifié que comme argument d’un paramètre déclaré `pure Func<…>`. Elle est alors vérifiée pure et totale (`LambdaNotPure` sinon), et le vérificateur peut raisonner sur ses appels. Les délégués sans contrat tombent sous `MissingContract`.
+
+### Stabilité des preuves
+
+Une preuve qui passe doit passer à chaque compilation. Le vérificateur fixe la graine aléatoire du solveur, utilise une limite de ressources (`rlimit`) déterministe plutôt qu’un temps réel, et vérifie chaque méthode isolément. Un dépassement est signalé `VerificationResourceExceeded`, jamais comme un succès.
+
+## Catalogue des diagnostics
+
+La suite de tests attend ces diagnostics par leur nom. Les avertissements n’empêchent pas la preuve. Toute construction hors périmètre de la v1 produit en plus `NotSupportedInVerifiedCode` (voir Décisions de conception).
+
+| Diagnostic | Niveau | Catégorie | Sens |
+| --- | --- | --- | --- |
+| `PreconditionMightNotHold` | erreur | contrats | précondition non prouvée au site d’appel |
+| `PostconditionMightNotHold` | erreur | contrats | postcondition non prouvée |
+| `ExceptionalPostconditionMightNotHold` | erreur | exceptions | postcondition `throws … ensures` non prouvée |
+| `InheritedPostconditionMightNotHold` | erreur | héritage | contrat de la base ou de l’interface violé |
+| `OverridePreconditionTooStrong` | erreur | héritage | `requires` renforcée dans un override |
+| `AssertionMightNotHold` | erreur | preuve | `assert` non prouvé |
+| `CalcStepMightNotHold` | erreur | preuve | étape de `calc` non prouvée |
+| `InvariantMightNotHoldOnEntry` | erreur | boucles | invariant faux avant la boucle |
+| `InvariantMightNotBeMaintained` | erreur | boucles | invariant non préservé par une itération |
+| `CollectionModifiedDuringIteration` | erreur | boucles | collection modifiée dans son `foreach` |
+| `InvariantMightNotHoldOnExit` | erreur | classes | invariant de classe rompu à la sortie |
+| `InvariantMightNotHoldAtCall` | erreur | classes | appel public pendant que l’invariant est rompu |
+| `OwnedObjectEscapes` | erreur | classes | objet `owned` exposé à l’extérieur |
+| `TerminationMightFail` | erreur | terminaison | mesure non décroissante ou introuvable |
+| `DecreasesStarNotAllowed` | erreur | terminaison | `decreases *` hors d’une méthode `decreases *` |
+| `ModifiesViolation` | erreur | tas | écriture hors du cadre `modifies` |
+| `ReadsViolation` | erreur | tas | lecture hors du cadre `reads` |
+| `ImpureCallInContract` | erreur | pureté | appel non pur dans un contrat |
+| `WriteInPureMethod` | erreur | pureté | écriture dans une méthode `pure` |
+| `LambdaNotPure` | erreur | pureté | lambda passée à un `pure Func` qui n’est pas pure et totale |
+| `WriteInGhostContext` | erreur | ghost | écriture du tas depuis un lemme ou du code ghost |
+| `GhostInCompiledCode` | erreur | ghost | valeur ghost qui influence le code compilé |
+| `QuantifierNotCompilable` | erreur | ghost | quantificateur non borné dans du code compilé |
+| `IndexOutOfRange` | erreur | bonne formation | index hors bornes (code ou contrat) |
+| `KeyNotInMap` | erreur | bonne formation | clé absente d’une `map` |
+| `EmptyRangeInMinMax` | erreur | bonne formation | `min` ou `max` sur une plage peut-être vide |
+| `DivisionByZero` | erreur | arithmétique | diviseur peut-être nul |
+| `OverflowPossible` | erreur | arithmétique | débordement ou conversion qui tronque |
+| `NullDereference` | erreur | nullabilité | déréférencement peut-être null |
+| `NullForgivingUnproven` | erreur | nullabilité | `!` sans preuve que la valeur est non nulle |
+| `NonNullFieldNotInitialized` | erreur | nullabilité | champ non-nullable non initialisé |
+| `NonNullArrayNotInitialized` | erreur | nullabilité | tableau non-nullable créé avec des éléments null |
+| `SubsetConstraintViolation` | erreur | sous-types | contrainte du sous-type non prouvée |
+| `SubsetTypeMayBeEmpty` | erreur | sous-types | aucun témoin pour le sous-type |
+| `MatchNotExhaustive` | erreur | datatypes | `switch` qui ne couvre pas tous les cas |
+| `ClosedTypeExtended` | erreur | datatypes | sous-classe d’un type `closed` hors du type |
+| `UndeclaredException` | erreur | exceptions | exception levée ou propagée sans déclaration |
+| `MissingContract` | erreur | périmètre | appel à un membre sans contrat depuis du code vérifié |
+| `ContractVisibilityViolation` | erreur | périmètre | contrat qui mentionne un membre moins visible que la méthode |
+| `ContractTargetNotFound` | erreur | hors bande | membre absent du type cible |
+| `VerificationResourceExceeded` | erreur | solveur | limite de ressources atteinte, preuve non conclue |
+| `OldNotAllowedHere` | erreur | syntaxe | `old` hors contexte à deux états |
+| `UnknownLabel` | erreur | syntaxe | label inconnu dans `old@label` |
+| `ResultInVoidMethod` | erreur | syntaxe | `result` dans une méthode `void` |
+| `ResultIsAmbiguous` | erreur | syntaxe | un paramètre ou une variable s’appelle `result` |
+| `ContractSyntaxError` | erreur | syntaxe | clause mal formée |
+| `AssumeStatement` | avertissement | preuve | fait admis sans preuve |
+| `NoTriggerFound` | avertissement | preuve | quantificateur sans trigger, preuve instable |
+| `ContractKeywordShadowed` | avertissement | syntaxe | un membre existant masque un mot-clé de contrat |
+
+## Décisions de conception
+
+Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) puis la **lisibilité des contrats**, avant la commodité d’adoption. Le critère de qualité visé : aucune preuve ne repose sur une hypothèse implicite.
+
+| Question | Décision | Raison |
+| --- | --- | --- |
+| Méthodologie du tas | Un seul encodage noyau : les **dynamic frames** (B). La méthodologie A (`invariant`, `owned`) est du sucre désucré vers B. | Un seul modèle du tas à rendre sound et à tester ; B est éprouvé par Dafny et couvre les structures partagées ; A garde la concision pour les cas simples. |
+| Suspension de l’invariant | Implicite : une méthode publique d’instance suppose et rétablit `Valid()`. Pas de bloc `expose`. | Le désucrage vers B rend la suspension naturelle et la réentrance est déjà couverte par la précondition `Valid()` de l’appelé. |
+| Arithmétique des contrats | Mathématique. | Un contrat décrit l’intention ; un contrat qui déborde serait lui-même un bug. Pratique d’ACSL, Why3 et Dafny. |
+| Débordement dans le code | Interdit sauf `unchecked(…)`, y compris en contexte `checked`. L’exécutable ne change pas. | Un débordement silencieux est un bug ; l’opt-out est explicite et localisé. |
+| Visibilité | Un contrat ne mentionne que des membres au moins aussi visibles que la méthode (`ContractVisibilityViolation`). | Un appelant doit pouvoir établir ce qu’on exige de lui. |
+| Exceptions | Toute exception doit être déclarée dans le code vérifié. L’adoption progressive passe par le périmètre (`VerifyContracts`, `[NotVerified]`), pas par un mode permissif. | Une exception non déclarée invalide toute postcondition de l’appelant. |
+| Code sans contrat | Appel interdit depuis du code vérifié (`MissingContract`) ; prélude minimal fourni, reste via `contracts for`. | Supposer un contrat par défaut serait une hypothèse cachée. |
+| Tableaux non-nullables | Collection expressions ou `Arrays.Create(length, init)`. Pas de nouvelle syntaxe. | Ferme le trou des NRT sans étendre le langage. |
+| `foreach` | Clause `ghost index i` sur toute collection munie d’un `Model`. | Réutilise le modèle `seq` déjà nécessaire pour les contrats. |
+| Dépliage (fuel) | 2 par défaut, `[Fuel(n)]` par fonction, `opaque` pour 0. | Compromis de Dafny entre automatisme et stabilité. |
+| Stabilité | Graine fixe, `rlimit` déterministe, une requête par méthode. | Une preuve qui passe doit toujours passer. |
+
+### Hors périmètre de la v1
+
+Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSupportedInVerifiedCode`), et prévues pour plus tard :
+
+- `async` / `await` et itérateurs `yield` ;
+- `Span<T>`, `ref struct`, `unsafe`, pointeurs ;
+- concurrence (threads, `lock`, `volatile`) ;
+- `dynamic` et réflexion ;
+- modules avec raffinement, prédicats à deux états, affectation « such that » (`:|` de Dafny).
+
+Les génériques sont supportés en v1 : un paramètre de type est opaque, et ses contraintes d’interface apportent les contrats de l’interface.
