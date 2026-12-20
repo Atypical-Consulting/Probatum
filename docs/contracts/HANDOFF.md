@@ -199,7 +199,7 @@ Exigences du § 8 :
 | 7 | suites du compilateur C# | voir « Non-régression » ci-dessous |
 | 8 | `ContractParsingTests.Fuzzing`, `FuzzingTests` | jetons aléatoires, puis cas d'acceptation abîmés et compilés de bout en bout ; `PROBATUM_FUZZING=n` allonge la campagne |
 
-**Non-régression Roslyn.** Les dix suites du compilateur C# (Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine) passent, sauf 33 tests qui obtiennent en plus l'avertissement `FV0048`. Ces tests appellent une méthode nommée `assert` et compilent avec `LangVersion=preview`, qui active les contrats (spec, « Ambiguïtés résolues »). Quand `preview` n'active pas les contrats, les 33 tests passent sans modification. La CI les exclut.
+**Non-régression Roslyn.** Les dix suites du compilateur C# (Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine) passent, sauf 33 tests qui obtiennent en plus l'avertissement `FV0048`. Ces tests appellent une méthode nommée `assert` et compilent avec `LangVersion=preview`, qui active les contrats (spec, « Ambiguïtés résolues »). Quand `preview` n'active pas les contrats, les 33 tests passent sans modification. La CI les exclut un à un, d'après `src/Verifier/Tests/roslyn-differences.txt`.
 
 ## 12. Décisions prises pendant la réalisation
 
