@@ -116,12 +116,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>The state in which the clauses of a contract are evaluated.</summary>
-        internal Scope CreateScope(MethodSymbol origin, Expr heap, Expr oldHeap, Expr? instance, ImmutableArray<Expr> arguments, Expr? result = null)
+        internal Scope CreateScope(MethodSymbol origin, Expr heap, Expr oldHeap, Expr? instance, ImmutableArray<Expr> arguments, Expr? result = null, ImmutableArray<Expr> oldArguments = default)
         {
             var scope = new Scope { Heap = heap, OldHeap = oldHeap, This = instance, TypeMap = origin.TypeSubstitution };
             var contract = _contracts.GetContract(origin);
             for (int i = 0; i < arguments.Length; i++)
                 scope = scope.With(contract.Method.Parameters[i], arguments[i]);
+
+            // The member can assign its parameters that are references.
+            if (!oldArguments.IsDefault)
+                scope = scope with { OldVariables = scope.Variables.SetItems(contract.Method.Parameters.Zip(oldArguments, (p, a) => KeyValuePair.Create((Symbol)p, a))) };
 
             return result is null ? scope : scope.With(contract.Result, result);
         }

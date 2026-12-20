@@ -352,17 +352,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private Scope CreateEntryScope(MethodSymbol origin) => _logic.CreateScope(origin, s_oldHeap, s_oldHeap, _scope.This, EntryArguments);
 
         private Scope CreateExitScope(MethodSymbol origin, Expr? result)
-        {
-            var scope = _logic.CreateScope(origin, s_heap, s_oldHeap, _scope.This, ExitArguments, result);
-            var parameters = _contracts.GetContract(origin).Method.Parameters;
-            for (int i = 0; i < parameters.Length; i++)
-            {
-                if (_method.Parameters[i].RefKind == RefKind.Ref)
-                    scope = scope with { OldVariables = scope.OldVariables.SetItem(parameters[i], EntryArguments[i]) };
-            }
-
-            return scope;
-        }
+            => _logic.CreateScope(origin, s_heap, s_oldHeap, _scope.This, ExitArguments, result, EntryArguments);
 
         private Variable? GetResult()
             => _method.ReturnsVoid || _isConstructor || _method.MethodKind == MethodKind.StaticConstructor ? null : new Variable(".result", _logic.GetSort(_method.ReturnType));

@@ -77,6 +77,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var reference = CreateBoundVariable("r", Ref);
                 var isOwned = Contains(GetRepresentation(heap, instance, type), reference);
                 var isNew = Expr.Not(IsAllocated(oldHeap, reference));
+                // True by definition. The solver would only see the set inside of a quantifier otherwise, and would not use its axioms.
+                if (method.MethodKind == MethodKind.Constructor || ContractManager.HasImplicitInvariant(method))
+                    yield return Contains(GetRepresentation(heap, instance, type), instance);
+
                 if (method.MethodKind == MethodKind.Constructor)
                 {
                     yield return HasInvariant(heap, instance, type);

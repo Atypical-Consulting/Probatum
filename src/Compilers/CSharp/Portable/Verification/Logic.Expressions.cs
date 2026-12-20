@@ -141,7 +141,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal Variable GetParameter(ParameterSymbol parameter) => new(GetName(parameter.Name, parameter), GetSort(parameter.Type));
 
         private Expr TranslateConstant(BoundExpression node, ConstantValue constant, Scope scope)
-            => constant.IsNull ? GetDefaultValue(scope.Substitute(node.Type ?? throw Unsupported(node, "an untyped 'null'")), node.Syntax)
+            // A nullable value is compared to a literal without type.
+            => constant.IsNull && node.Type is null ? Null
+                : constant.IsNull ? GetDefaultValue(scope.Substitute(node.Type!), node.Syntax)
                 : constant.IsString ? GetString(constant.StringValue!)
                 : constant.IsBoolean ? Expr.Bool(constant.BooleanValue)
                 : constant.IsChar ? Expr.Int(constant.CharValue)
@@ -394,8 +396,24 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <param name="operandType">The type of the left operand.</param>
         internal Expr ApplyBinary(BoundNode node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol operandType, TypeSymbol resultType)
         {
-            if (kind.IsLifted())
-                throw Unsupported(node, "an operator on nullable values");
+            if (kind.OperandTypes() == BinaryOperatorKind.NullableNull)
+            {
+                var (sort, none, _, _) = GetNullable(operandType);
+                left = left.Sort == sort ? left : none;
+                right = right.Sort == sort ? right : none;
+            }
+            else if (kind.IsLifted() && kind.Operator() is not (BinaryOperatorKind.Equal or BinaryOperatorKind.NotEqual))
+            {
+                if (!operandType.IsNullableType() || left.Sort != right.Sort || !kind.IsComparison())
+                    throw Unsupported(node, "an operator on nullable values");
+
+                // A comparison with null is false.
+                var none = GetNullable(operandType).None;
+                var underlying = operandType.GetNullableUnderlyingType();
+                return Expr.And(
+                    Expr.Not(Expr.Equal(left, none)), Expr.Not(Expr.Equal(right, none)),
+                    ApplyBinary(node, kind & ~BinaryOperatorKind.Lifted, GetNullableValue(left, operandType), GetNullableValue(right, operandType), underlying, resultType));
+            }
 
             var collection = ContractManager.GetGhostCollection(operandType);
             switch (kind.Operator())

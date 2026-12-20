@@ -81,7 +81,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal Sort GetSort(TypeSymbol type, SyntaxNode? syntax = null)
         {
-            switch (type.EnumUnderlyingTypeOrSelf().SpecialType)
+            switch (type.EnumUnderlyingTypeOrSelf().OriginalDefinition.SpecialType)
             {
                 case SpecialType.System_Boolean:
                     return Sort.Bool;
@@ -237,7 +237,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             Program.Axioms.Add(Expr.ForAll([value], Expr.Int(0) <= rank, [rank]));
             foreach (var constructor in DatatypeInfo.GetConstructors(datatype))
             {
-                foreach (var component in DatatypeInfo.GetComponents(constructor))
+                // A value is valid when its components are.
+                var components = DatatypeInfo.GetComponents(constructor);
+                var variables = components.SelectAsArray(c => CreateBoundVariable(c.Name, GetSort(c.Type)));
+                var created = Expr.Apply(GetConstructorName(sort, constructor), sort, variables.SelectAsArray(v => (Expr)v));
+                var areValid = Expr.And(components.Zip(variables, (c, v) => GetFacts(v, c.TypeWithAnnotations, heap: null)));
+                Program.Axioms.Add(variables.IsEmpty ? IsValid(created) : Expr.ForAll(variables, Expr.Implies(areValid, IsValid(created)), [created]));
+
+                foreach (var component in components)
                 {
                     var part = Expr.Apply(GetComponentName(sort, component), GetSort(component.Type), value);
                     var facts = GetFacts(part, component.TypeWithAnnotations, heap: null);
@@ -251,7 +258,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return sort;
         }
 
-        private static string GetConstructorName(Sort sort, NamedTypeSymbol constructor) => $"{sort}.{constructor.Name}";
+        private static string GetConstructorName(Sort sort, NamedTypeSymbol constructor)
+            // The declaration of a constructor outside of its datatype has an error. It is not a value of the datatype.
+            => DatatypeInfo.GetConstructors(constructor.OriginalDefinition.BaseTypeNoUseSiteDiagnostics.OriginalDefinition).Contains(constructor.OriginalDefinition)
+                ? $"{sort}.{constructor.Name}"
+                : throw new UnsupportedConstructException(null, $"the type '{constructor.Name}', which is not nested in its closed base type,");
 
         private static string GetComponentName(Sort sort, PropertySymbol component) => $"{sort}.{component.ContainingType.Name}.{component.Name}";
 

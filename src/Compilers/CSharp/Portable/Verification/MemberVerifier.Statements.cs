@@ -139,6 +139,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     PlaceLabel(label.Label);
                     break;
 
+                case BoundBreakStatement jump:
+                    Jump(jump.Label, jump);
+                    break;
+
+                case BoundContinueStatement jump:
+                    Jump(jump.Label, jump);
+                    break;
+
                 case BoundGotoStatement jump:
                     if (_placedLabels.Contains(jump.Label))
                         throw Logic.Unsupported(jump, "a 'goto' that goes back");

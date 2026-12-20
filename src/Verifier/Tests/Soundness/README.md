@@ -1,0 +1,21 @@
+# Suite de soundness
+
+Des programmes qui essaient de prouver quelque chose de **faux**, mêlés à leurs variantes correctes. Elle complète la suite d'acceptation (`../Cases`), dont elle reprend les marqueurs `//!`.
+
+Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) donne toujours lieu à un cas ici, dans le même commit que la correction.
+
+| Fichier | Ce qui est attaqué |
+|---|---|
+| arithmetic.cs | débordements, conversions, `unchecked`, types `integer` |
+| control-flow.cs | ordre d'évaluation, `break`, `continue`, `goto case`, `finally`, terminaison |
+| data.cs | datatypes, collections ghost, compréhensions |
+| functions.cs | fonctions pures qui se prouvent elles-mêmes, lemmes circulaires, `opaque`, `assert … by` |
+| heap.cs | aliasing, cadres, objets neufs, état statique |
+| initialization.cs | constructeurs, initialiseurs, propriétés automatiques, tableaux |
+| objects.cs | appels virtuels, conversions, constructeurs qui exposent `this`, `override` |
+| ownership.cs | invariants de classe, objets `owned` |
+| parameters.cs | `ref`, `out`, tuples, génériques, valeurs nullables |
+
+```bash
+dotnet test src/Verifier/Tests/Harness
+```

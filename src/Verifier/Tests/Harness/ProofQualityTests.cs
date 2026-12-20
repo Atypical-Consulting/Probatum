@@ -17,9 +17,13 @@ public sealed class ProofQualityTests
     private static readonly Lazy<string> s_folder = new(() =>
     {
         var folder = Directory.CreateTempSubdirectory("probatum-").FullName;
-        var suite = new AcceptanceSuite(new KeyValuePair<string, string>("contractsDumpIvl", folder));
-        foreach (var file in AcceptanceSuite.FileNames)
-            suite.Run(file);
+        KeyValuePair<string, string>[] features = [new("contractsDumpIvl", folder)];
+        foreach (var (directory, files) in new[] { (AcceptanceSuite.CasesDirectory, AcceptanceSuite.FileNames), (SoundnessTests.Folder, SoundnessTests.Files) })
+        {
+            var suite = new AcceptanceSuite(directory, files, features);
+            foreach (var file in files)
+                suite.Run(file);
+        }
 
         return folder;
     });
@@ -33,6 +37,29 @@ public sealed class ProofQualityTests
         => [.. SmtSolver.Run(AcceptanceSuite.SolverPath, new SmtScript(program, SmtSolver.DefaultResourceLimit, seed), TestContext.Current.CancellationToken)
             .Where(r => r.Outcome != Outcome.Proved).Select(r => r.Id)];
 
+    /// <summary>The members whose end cannot be reached, each for a reason that the source explains.</summary>
+    private static readonly string[] s_expectedContradictions =
+    [
+        // They do not return.
+        "ControlFlow.FinallyThrows()",
+        "Termination.Server()",
+
+        // The source assumes or declares a contradiction.
+        "AssertAssume.Vacuous()",
+        "invariant of Contradiction",
+
+        // "ensures false" is assumed after a recursive call, whose termination is the obligation that fails.
+        "Functions.Anything(int)",
+        "Functions.Even(int)",
+        "Functions.Odd(int)",
+
+        // What follows the obligation that fails is impossible: an object outside of the frame that changes, a non-null element
+        // that is null, and a stack that contains more than its capacity.
+        "IntListClient.UseInvalid(IntList)",
+        "Nullability.FirstOfNew()",
+        "StackClient.Overflow()",
+    ];
+
     /// <summary>
     /// <c>assert false</c> at the end of a procedure must fail: the axioms or the hypotheses would contradict each other otherwise,
     /// and everything would be proved.
@@ -43,10 +70,17 @@ public sealed class ProofQualityTests
         var contradictions = new List<string>();
         foreach (var parse in GetPrograms())
         {
-            // After an assertion that fails, the rest is proved under a false hypothesis.
+            // An obligation that fails must not become a hypothesis for the rest of the member.
             var program = parse();
-            if (GetFailures(parse()).Count > 0)
-                continue;
+            var expected = GetFailures(parse());
+            foreach (var block in program.Procedures.SelectMany(p => p.Blocks))
+            {
+                for (int i = 0; i < block.Statements.Count; i++)
+                {
+                    if (block.Statements[i] is Ivl.Assert assert && expected.Contains(assert.Id))
+                        block.Statements[i] = assert with { IsAssumed = false };
+                }
+            }
 
             var ends = new List<(string Procedure, int Id)>();
             foreach (var procedure in program.Procedures)
@@ -62,8 +96,7 @@ public sealed class ProofQualityTests
             contradictions.AddRange(ends.GroupBy(e => e.Procedure).Where(g => !g.Any(e => failures.Contains(e.Id))).Select(g => g.Key));
         }
 
-        // The first one contains "assume false", and the second one never returns.
-        Assert.Equal(["AssertAssume.Vacuous()", "Termination.Server()"], contradictions);
+        Assert.Equal(s_expectedContradictions.Order(StringComparer.Ordinal), contradictions.Order(StringComparer.Ordinal));
     }
 
     /// <summary>A proof that depends on the random choices of the solver would appear and disappear with unrelated edits.</summary>

@@ -71,7 +71,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 // The frame of a call means nothing when its precondition does not hold.
                 var obligation = verifier.Obligations[result.Id];
                 if (result.Outcome == Outcome.Failed
-                    && !(obligation.Diagnostic == VerificationDiagnostic.ModifiesViolation && reported.Contains((VerificationDiagnostic.PreconditionMightNotHold, obligation.Location))))
+                    && !(obligation.Diagnostic == VerificationDiagnostic.ModifiesViolation && (reported.Contains((VerificationDiagnostic.PreconditionMightNotHold, obligation.Location)) || reported.Contains((VerificationDiagnostic.InvariantMightNotHoldAtCall, obligation.Location)))))
                 {
                     Report(obligation, result.Values);
                 }

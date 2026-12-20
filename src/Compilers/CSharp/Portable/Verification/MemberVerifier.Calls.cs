@@ -183,7 +183,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             var reference = _logic.CreateBoundVariable("r", Logic.Ref);
-            Check(condition(reference), diagnostic, node, context.Bind([reference], Expr.And(Expr.Not(Expr.Equal(reference, Logic.Null)), Logic.IsIn(reference, item))));
+            var isIn = Logic.IsIn(reference, item);
+            var isObject = Expr.And(Expr.Not(Expr.Equal(reference, Logic.Null)), isIn);
+            Check(condition(reference), diagnostic, node, context.Bind([reference], isObject));
+
+            // A quantified obligation is not assumed afterwards, because it has no trigger. The next calls need this one.
+            if (!context.HasVariables)
+                Assume(context.Close(Expr.ForAll([reference], Expr.Implies(isObject, condition(reference)), [isIn])));
         }
 
         /// <summary>Forgets what a piece of code can have changed since <paramref name="before"/>.</summary>
@@ -257,6 +263,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 KeepInitialized(before);
             }
 
+            var oldArguments = arguments;
             for (int i = 0; i < targets.Length; i++)
             {
                 if (targets[i] is { } target)
@@ -285,7 +292,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 }
 
                 if (clause.Content.Condition is { } condition)
-                    Assume(_logic.Translate(condition, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments)));
+                    Assume(_logic.Translate(condition, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result: null, oldArguments)));
 
                 Throw(exception, clause.Content.Exception, node);
                 _block = origin;
@@ -308,7 +315,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Assume(invariant);
 
             foreach (var clause in contract.Ensures)
-                Assume(_logic.Translate(clause.Content, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result) with { Revealed = _scope.Revealed }));
+                Assume(_logic.Translate(clause.Content, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result, oldArguments) with { Revealed = _scope.Revealed }));
 
             if (isConstructor)
                 AssumeConstructed(method, instance!);

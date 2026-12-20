@@ -276,7 +276,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The body of a member of the source, or null. The errors are reported when the member itself is compiled.</summary>
         private static BoundNode? BindBody(MethodSymbol method)
-            => method is SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false } source && source.TryGetBodyBinder() is { } binder
+            => method is SourceMemberMethodSymbol { IsAbstract: false, IsExtern: false, IsImplicitlyDeclared: false } source && source.TryGetBodyBinder() is { } binder
                 ? binder.BindMethodBody(source.SyntaxNode, BindingDiagnosticBag.Discarded)
                 : null;
 

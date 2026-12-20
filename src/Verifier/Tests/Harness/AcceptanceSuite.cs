@@ -76,6 +76,11 @@ internal sealed class AcceptanceSuite
     public CSharpCompilation Compilation { get; }
 
     public AcceptanceSuite(params IEnumerable<KeyValuePair<string, string>> extraFeatures)
+        : this(CasesDirectory, FileNames, extraFeatures)
+    {
+    }
+
+    public AcceptanceSuite(string folder, IEnumerable<string> fileNames, IEnumerable<KeyValuePair<string, string>> extraFeatures)
     {
         var parseOptions = CSharpParseOptions.Default
             .WithLanguageVersion(LanguageVersion.Preview)
@@ -84,18 +89,19 @@ internal sealed class AcceptanceSuite
         Compilation = CSharpCompilation.Create(
             "Cases",
             [
-                .. FileNames.Select(name => SyntaxFactory.ParseSyntaxTree(ReadCase(name), parseOptions, name)),
+                .. fileNames.Select(name => SyntaxFactory.ParseSyntaxTree(Read(Path.Combine(folder, name)), parseOptions, name)),
                 SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs"),
             ],
             [.. Basic.Reference.Assemblies.Net110.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location)],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
-    public static SourceText ReadCase(string fileName)
-        => SourceText.From(File.ReadAllText(Path.Combine(CasesDirectory, fileName)), Encoding.UTF8);
+    public static SourceText ReadCase(string fileName) => Read(Path.Combine(CasesDirectory, fileName));
+
+    private static SourceText Read(string path) => SourceText.From(File.ReadAllText(path), Encoding.UTF8);
 
     public static string GetMilestone(string fileName)
-        => s_milestones[fileName[..2]];
+        => s_milestones.GetValueOrDefault(fileName[..2], "soundness");
 
     public CaseResult Run(string fileName)
     {

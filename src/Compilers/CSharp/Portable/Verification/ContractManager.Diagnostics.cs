@@ -34,9 +34,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Prove(method, body, initializers, diagnostics, cancellationToken);
         }
 
-        /// <summary>The compiler writes the member, and the logic interprets it: the constructors of the datatypes.</summary>
+        /// <summary>
+        /// The compiler writes the member, and the logic interprets it: the constructors of the datatypes, and the accessors that
+        /// every caller replaces by the field.
+        /// </summary>
         private static bool IsTrusted(MethodSymbol method)
-            => method.MethodKind == MethodKind.Constructor && DatatypeInfo.IsDatatype(method.ContainingType);
+            => method.MethodKind == MethodKind.Constructor && DatatypeInfo.IsDatatype(method.ContainingType)
+                || method.AssociatedSymbol is PropertySymbol property && Logic.GetStoredField(property) is object && GetBaseMethods(method).IsEmpty;
 
         /// <summary>Reports the errors of the declaration of a type.</summary>
         internal void CheckType(SourceMemberContainerTypeSymbol type, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)

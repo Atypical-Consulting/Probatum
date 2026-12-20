@@ -6,20 +6,25 @@ using Verifier.Acceptance;
 
 // The test platforms start this executable with their own arguments. These options select the report mode instead:
 //   --report               run all the cases and print a report per file and per milestone
+//   --folder <folder>      use the cases of another folder
 //   --only <prefix>        same, for the cases whose file name starts with the prefix
 //   --dump-ivl <folder>    also write the intermediate program of each verified member
 //   --dump-smt <folder>    also write the solver query of each verified member
-string[] options = ["--report", "--only", "--dump-ivl", "--dump-smt"];
+string[] options = ["--report", "--folder", "--only", "--dump-ivl", "--dump-smt"];
 if (!args.Any(options.Contains))
     return await Xunit.Runner.InProc.SystemConsole.ConsoleRunner.Run(args);
 
 var features = new List<KeyValuePair<string, string>>();
 var prefix = "";
+var folder = AcceptanceSuite.CasesDirectory;
 for (int i = 0; i < args.Length; i++)
 {
     switch (args[i])
     {
         case "--report":
+            break;
+        case "--folder" when i + 1 < args.Length:
+            folder = Path.GetFullPath(args[++i]);
             break;
         case "--only" when i + 1 < args.Length:
             prefix = args[++i];
@@ -33,8 +38,9 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 
-var suite = new AcceptanceSuite(features);
-var results = AcceptanceSuite.FileNames.Where(f => f.StartsWith(prefix, StringComparison.Ordinal)).Select(suite.Run).ToList();
+string[] files = [.. Directory.EnumerateFiles(folder, "*.cs").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)];
+var suite = new AcceptanceSuite(folder, files, features);
+var results = files.Where(f => f.StartsWith(prefix, StringComparison.Ordinal)).Select(suite.Run).ToList();
 foreach (var result in results)
     Console.Write(result.Describe());
 

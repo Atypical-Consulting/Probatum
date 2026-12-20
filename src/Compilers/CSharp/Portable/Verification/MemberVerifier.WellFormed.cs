@@ -100,6 +100,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (receiver is not null && !property.IsStatic)
                     {
                         CheckNotNull(receiver, scope, context);
+                        if (receiver.Type!.IsNullableType() && property.Name == "Value")
+                            CheckConversion(node, isExplicit: true, _logic.Translate(receiver, scope), scope.Substitute(receiver.Type), scope.Substitute(node.Type), context);
+
                         if (Logic.GetStoredField(property) is not null && _logic.GetSort(scope.Substitute(receiver.Type!)) == Logic.Ref)
                         {
                             CheckRead(node, _logic.Translate(receiver, scope), scope, context);
@@ -271,7 +274,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (node is BoundThisReference or BoundBaseReference || node.Type is null || _logic.GetNull(scope.Substitute(node.Type)) is not { } none)
                 return;
 
-            // "HasValue" accepts the absence of a value.
+            // "HasValue" accepts the absence of a value, and "Value" checks it.
             if (node.Type.IsNullableType())
                 return;
 
