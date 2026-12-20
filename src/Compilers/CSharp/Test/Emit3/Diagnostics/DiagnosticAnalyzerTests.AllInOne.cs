@@ -33,7 +33,18 @@ namespace Microsoft.CodeAnalysis.CSharp.UnitTests
             CreateCompilationWithMscorlib461(source).VerifyAnalyzerDiagnostics(new[] { analyzer }, options);
             analyzer.VerifyAllAnalyzerMembersWereCalled();
             analyzer.VerifyAnalyzeSymbolCalledForAllSymbolKinds();
-            analyzer.VerifyAnalyzeNodeCalledForAllSyntaxKinds([]);
+            analyzer.VerifyAnalyzeNodeCalledForAllSyntaxKinds(
+            [
+                // AllInOneCSharpCode has no contracts.
+                SyntaxKind.RequiresClause, SyntaxKind.OtherwiseClause, SyntaxKind.EnsuresClause, SyntaxKind.ModifiesClause,
+                SyntaxKind.ReadsClause, SyntaxKind.DecreasesClause, SyntaxKind.ThrowsClause, SyntaxKind.InvariantClause,
+                SyntaxKind.GhostIndexClause, SyntaxKind.ForAllExpression, SyntaxKind.ExistsExpression, SyntaxKind.SumExpression,
+                SyntaxKind.CountExpression, SyntaxKind.MinExpression, SyntaxKind.MaxExpression, SyntaxKind.QuantifierVariable,
+                SyntaxKind.TriggerClause, SyntaxKind.OldExpression, SyntaxKind.ImplicationExpression, SyntaxKind.EquivalenceExpression,
+                SyntaxKind.MembershipExpression, SyntaxKind.AssertStatement, SyntaxKind.AssumeStatement, SyntaxKind.RevealStatement,
+                SyntaxKind.CalcStatement, SyntaxKind.CalcStep, SyntaxKind.ForAllStatement, SyntaxKind.InvariantDeclaration,
+                SyntaxKind.ContractsForDeclaration, SyntaxKind.SubsetTypeDeclaration,
+            ]);
             analyzer.VerifyOnCodeBlockCalledForAllSymbolAndMethodKinds(symbolKindsWithNoCodeBlocks);
         }
 
