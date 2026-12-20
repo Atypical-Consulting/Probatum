@@ -116,16 +116,20 @@ internal sealed class AcceptanceSuite
         var expected = ExpectedDiagnostic.ReadMarkers(fileName, tree.GetText());
 
         var stopwatch = Stopwatch.StartNew();
-        var diagnostics = Compilation.GetSemanticModel(tree).GetDiagnostics();
+        var obtained = GetDiagnostics(Compilation, tree);
         stopwatch.Stop();
 
-        var obtained = diagnostics.Where(IsRelevant).Select(d => (Diagnostic: d, Key: GetKey(d))).ToImmutableArray();
         return new CaseResult(
             fileName,
             Missing: [.. expected.Except(obtained.Select(o => o.Key))],
             Unexpected: [.. obtained.Where(o => !expected.Contains(o.Key)).Select(o => o.Diagnostic)],
             ExpectedCount: expected.Length,
             stopwatch.Elapsed);
+    }
+
+    public static ImmutableArray<(Diagnostic Diagnostic, ExpectedDiagnostic Key)> GetDiagnostics(CSharpCompilation compilation, SyntaxTree tree)
+    {
+        return [.. compilation.GetSemanticModel(tree).GetDiagnostics().Where(IsRelevant).Select(d => (d, GetKey(d)))];
 
         // Every error counts, whoever reports it. The warnings of the standard compiler do not.
         static bool IsRelevant(Diagnostic diagnostic)

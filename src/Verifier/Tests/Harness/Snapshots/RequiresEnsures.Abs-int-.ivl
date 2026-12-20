@@ -1,0 +1,38 @@
+(program |RequiresEnsures.Abs(int)|
+  (procedure |contract of RequiresEnsures.Abs(int)|
+    (inputs (.heap Heap) (x Int) (.result Int))
+    (block entry.1
+      (assume (heap.good .heap))
+      (assign (.old.heap Heap) .heap)
+      (assume (and (<= (- 2147483648) x) (<= x 2147483647)))
+      (assign (.old.x Int) x)
+      (assume (not (= .old.x (- 2147483648))))
+      (havoc (.heap Heap))
+      (assume (heap.good .heap))
+      (assume (forall ((|r?1| Ref) (|f?2| Field)) (! (=> (heap.allocated .old.heap |r?1|) (= (heap.read .heap |r?1| |f?2|) (heap.read .old.heap |r?1| |f?2|))) :pattern ((heap.read .heap |r?1| |f?2|)))))
+      (assume (forall ((|r?3| Ref)) (! (=> (heap.allocated .old.heap |r?3|) (heap.allocated .heap |r?3|)) :pattern ((heap.allocated .heap |r?3|)) :pattern ((heap.allocated .old.heap |r?3|)))))
+      (goto proof.2 block.3))
+    (block proof.2
+      (assume (and (<= (- 2147483648) .result) (<= .result 2147483647)))
+      (assume (<= 0 .result))
+      (assume (or (= .result .old.x) (= .result (- 0 .old.x))))
+      (goto))
+    (block block.3
+      (goto))
+  )
+  (procedure |RequiresEnsures.Abs(int)|
+    (inputs (.heap Heap) (x Int))
+    (block entry.4
+      (assume (heap.good .heap))
+      (assign (.old.heap Heap) .heap)
+      (assume (and (<= (- 2147483648) x) (<= x 2147483647)))
+      (assign (.old.x Int) x)
+      (assume (not (= .old.x (- 2147483648))))
+      (assert 0 (=> (< x 0) (<= (- 2147483648) (- 0 x))) (x x))
+      (assert 1 (=> (< x 0) (<= (- 0 x) 2147483647)) (x x))
+      (assign (.result Int) (ite (< x 0) (- 0 x) x))
+      (assert 2 (<= 0 .result) (x x))
+      (assert 3 (or (= .result .old.x) (= .result (- 0 .old.x))) (x x))
+      (goto))
+  )
+)

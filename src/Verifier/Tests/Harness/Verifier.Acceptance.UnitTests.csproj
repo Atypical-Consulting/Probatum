@@ -21,6 +21,8 @@
   <ItemGroup>
     <None Include="..\Cases\*" LinkBase="Cases" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Soundness\*" LinkBase="Soundness" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Snapshots\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="expected-failures.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="surviving-mutations.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -11,6 +11,9 @@ public sealed class AcceptanceTests
 {
     private static readonly Lazy<AcceptanceSuite> s_suite = new(() => new AcceptanceSuite());
 
+    /// <summary>For each file, on the machines of the continuous integration.</summary>
+    private static readonly TimeSpan s_budget = TimeSpan.FromSeconds(10);
+
     public static TheoryData<string> FileNames => [.. AcceptanceSuite.FileNames];
 
     [Fact]
@@ -38,5 +41,7 @@ public sealed class AcceptanceTests
             Assert.False(result.Passed, $"{fileName} passes: remove it from expected-failures.txt");
         else
             Assert.True(result.Passed, result.Describe());
+
+        Assert.True(result.Duration < s_budget, $"{fileName} takes {result.Duration.TotalSeconds:0.0} s");
     }
 }
