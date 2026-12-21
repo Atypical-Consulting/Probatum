@@ -49,6 +49,7 @@
 22-perimetre.cs(16) Perimeter.Prelude: 0 -> (0 + 1)
 
 # Another property of the same code, which is also true: it is weaker, or the facts imply it too.
+12-invariants-classe.cs(107) Gauge.InRange: 100 -> (100 + 1)
 02-old-labels.cs(30) Counter.Swap: 0 -> (0 + 1)
 03-assert-assume.cs(11) AssertAssume.Arith: 2000 -> (2000 + 1)
 03-assert-assume.cs(38) AssertAssume.Stepwise: 100 -> (100 + 1)
@@ -111,6 +112,7 @@
 22-perimetre.cs(36) Perimeter.Native: x < 0 -> >=
 
 # Another value for which the contract holds.
+12-invariants-classe.cs(103) Gauge.Gauge: 0 -> (0 + 1)
 01-requires-ensures.cs(12) RequiresEnsures.Abs: 0 -> (0 + 1)
 05-terminaison.cs(17) Termination.Ack: 1 -> (1 + 1)
 05-terminaison.cs(18) Termination.Ack: 1 -> (1 + 1)

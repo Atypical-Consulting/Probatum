@@ -125,7 +125,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckTermination(BoundExpression node, EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments, Context context)
         {
-            if (_contract.HasDecreasesStar)
+            // A class invariant or a subset type has no contract of its own and no recursion group: only the callee is checked.
+            if (_contract is { HasDecreasesStar: true })
                 return;
 
             if (contract.HasDecreasesStar)

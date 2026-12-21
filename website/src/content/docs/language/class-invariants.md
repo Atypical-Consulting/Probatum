@@ -81,6 +81,7 @@ A third `Push` on a stack of capacity 2 would fail with `FV0001`: the preconditi
 - Each public method may assume it on entry and must restore it on exit (`FV0011`, `InvariantMightNotHoldOnExit`, reported on the signature of the method).
 - During a method, the invariant is **suspended**: it may be temporarily false.
 - A public call on `this` while the invariant is broken is forbidden (`FV0012`, `InvariantMightNotHoldAtCall`). This is what protects against reentrance.
+- The invariant can call `pure` functions that are private or static. A public `pure` member of the instance requires the invariant itself, so calling it from the invariant fails with `FV0012`.
 
 ```csharp
 public void Corrupt()          // error FV0011: the invariant might not hold on exit
