@@ -188,7 +188,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (!IsOverridable(method) && _contracts.GetPureBody(method) is { HasAnyErrors: false } body)
             {
                 var group = _contracts.GetRecursionGroup(method);
-                var scope = CreateScope(method, heap, heap, instance, arguments) with { Fuel = s_fuel, FueledGroup = group };
+                var scope = CreateScope(method, heap, heap, instance, arguments) with { Fuel = s_fuel, FueledGroup = group, IsCompiled = !_contracts.IsGhost(method) };
                 try
                 {
                     // The contract binds the parameters of the definition part of a partial method, and the body the ones of the other part.

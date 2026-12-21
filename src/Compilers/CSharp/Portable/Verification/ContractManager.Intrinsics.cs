@@ -127,7 +127,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (type.IsNullableType())
                     return isStructural(type.GetNullableUnderlyingType());
 
-                if (type.IsArray() || type.IsEnumType() || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String || type.SpecialType.IsIntegralType() || type.Equals(IntegerType))
+                if (type.IsArray() || type.IsEnumType() || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_Decimal or SpecialType.System_String || type.SpecialType.IsIntegralType() || type.Equals(IntegerType))
                     return true;
 
                 if (type is not NamedTypeSymbol named)

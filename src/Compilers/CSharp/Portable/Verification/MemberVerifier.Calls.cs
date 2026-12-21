@@ -80,7 +80,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The types of the parameters are preconditions too.</summary>
         private void CheckArgument(BoundExpression node, Expr value, ParameterSymbol parameter, MethodSymbol method, Context context)
             => CheckValue(
-                node, value, parameter.TypeWithAnnotations, _contracts.GetSubsetType(parameter), _scope, context,
+                node, value, parameter.TypeWithAnnotations, _contracts.GetSubsetType(parameter), CurrentScope, context,
                 VerificationDiagnostic.PreconditionMightNotHold, method.AssociatedSymbol ?? method);
 
         #endregion
@@ -89,7 +89,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private ImmutableArray<Expr> _measure = [];
 
-        private void SetMeasure() => _measure = GetMeasure(_contract, s_oldHeap, _scope.This, EntryArguments);
+        private void SetMeasure() => _measure = GetMeasure(_contract, s_oldHeap, CurrentScope.This, EntryArguments);
 
         /// <summary>The numbers that decrease at each recursive call, in lexicographic order.</summary>
         private ImmutableArray<Expr> GetMeasure(EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments)
@@ -137,7 +137,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>In the postcondition of a function, the same call is another name of the result.</summary>
         private bool IsCallToItself(MethodSymbol method, Expr? instance, ImmutableArray<Expr> arguments)
-            => _isPostcondition && method.OriginalDefinition == (object)_method && Equals(instance, _scope.This) && arguments.SequenceEqual(EntryArguments);
+            => _isPostcondition && method.OriginalDefinition == (object)_method && Equals(instance, CurrentScope.This) && arguments.SequenceEqual(EntryArguments);
 
         #endregion
 
@@ -156,7 +156,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private ImmutableArray<Expr> GetFrame()
             => _method.MethodKind == MethodKind.StaticConstructor
                 ? [_logic.GetStaticObject(_method.ContainingType)]
-                : GetModifies(_contract, s_oldHeap, _scope.This, EntryArguments);
+                : GetModifies(_contract, s_oldHeap, CurrentScope.This, EntryArguments);
 
         private ImmutableArray<Expr> GetModifies(EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments)
             => contract.Modifies.SelectAsArray(c => _logic.GetFrameItem(heap, _logic.Translate(c.Content, _logic.CreateScope(c.Origin, heap, heap, instance, arguments)), c.Content.Type));
@@ -244,8 +244,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return resultSort is null ? null : CreateTemporary("unknown", resultSort);
 
             var contract = _contracts.GetEffectiveContract(method);
-            CheckCall(node, contract, instance, arguments, nodes, _scope, CurrentContext);
-            if (_isConstructor && !(isConstructor && Equals(instance, _scope.This)) && (Equals(instance, _scope.This) || arguments.Contains(_scope.This!)))
+            CheckCall(node, contract, instance, arguments, nodes, CurrentScope, CurrentContext);
+            if (_isConstructor && !(isConstructor && Equals(instance, CurrentScope.This)) && (Equals(instance, CurrentScope.This) || arguments.Contains(CurrentScope.This!)))
                 CheckInitialized(node.Syntax.Location);
 
             // The contract speaks of the values at the time of the call.
@@ -316,7 +316,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Assume(invariant);
 
             foreach (var clause in contract.Ensures)
-                Assume(_logic.Translate(clause.Content, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result, oldArguments) with { Revealed = _scope.Revealed }));
+                Assume(_logic.Translate(clause.Content, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result, oldArguments) with { Revealed = CurrentScope.Revealed }));
 
             if (isConstructor)
                 AssumeConstructed(method, instance!);
@@ -367,7 +367,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckInitialized(Location location)
         {
-            foreach (var (field, diagnostic, condition) in GetInitializedFields(s_heap, _method.ContainingType, _scope.This!))
+            foreach (var (field, diagnostic, condition) in GetInitializedFields(s_heap, _method.ContainingType, CurrentScope.This!))
                 Check(condition, diagnostic, location, CurrentContext, related: field.GetFirstLocationOrNone(), field.AssociatedSymbol ?? field);
         }
 
@@ -379,7 +379,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             for (var type = _method.ContainingType; type is not null && type.DeclaringCompilation is not null; type = type.BaseTypeNoUseSiteDiagnostics)
             {
-                foreach (var (was, isNow) in GetInitializedFields(before, type, _scope.This!).Zip(GetInitializedFields(s_heap, type, _scope.This!), (b, a) => (b, a)))
+                foreach (var (was, isNow) in GetInitializedFields(before, type, CurrentScope.This!).Zip(GetInitializedFields(s_heap, type, CurrentScope.This!), (b, a) => (b, a)))
                     Assume(Expr.Implies(was.Condition, isNow.Condition));
             }
         }
@@ -432,8 +432,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 }
 
                 StartProcedure($"override of {parent}");
-                AssumeEntry(_logic.GetRequiredInvariants(parent, s_heap, _scope.This, _method.Parameters.SelectAsArray(p => (Expr)_logic.GetParameter(p))));
-                foreach (var invariant in _logic.GetRequiredInvariants(_method, s_heap, _scope.This, EntryArguments))
+                AssumeEntry(_logic.GetRequiredInvariants(parent, s_heap, CurrentScope.This, _method.Parameters.SelectAsArray(p => (Expr)_logic.GetParameter(p))));
+                foreach (var invariant in _logic.GetRequiredInvariants(_method, s_heap, CurrentScope.This, EntryArguments))
                     Check(invariant, VerificationDiagnostic.OverridePreconditionTooStrong, MemberLocation, CurrentContext, related: null, parent);
 
                 foreach (var clause in contract.Requires)
@@ -442,11 +442,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var clause in own.Requires)
                     Check(_logic.Translate(clause.Condition, CreateEntryScope(_method)), VerificationDiagnostic.OverridePreconditionTooStrong, clause.Condition, CurrentContext, parent);
 
-                var modifies = GetModifies(contract, s_oldHeap, _scope.This, EntryArguments);
+                var modifies = GetModifies(contract, s_oldHeap, CurrentScope.This, EntryArguments);
                 foreach (var clause in own.Modifies)
                     CheckFrameItem(_logic.Translate(clause, CreateEntryScope(_method)), r => Logic.IsIn(r, modifies), VerificationDiagnostic.ModifiesViolation, clause, CurrentContext);
 
-                var reads = _logic.GetReads(contract, s_oldHeap, _scope.This, EntryArguments);
+                var reads = _logic.GetReads(contract, s_oldHeap, CurrentScope.This, EntryArguments);
                 foreach (var clause in own.Reads)
                     CheckFrameItem(_logic.Translate(clause, CreateEntryScope(_method)), r => Logic.IsIn(r, reads), VerificationDiagnostic.ReadsViolation, clause, CurrentContext);
             }

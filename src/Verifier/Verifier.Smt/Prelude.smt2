@@ -19,6 +19,58 @@
 ; The value of x modulo size in the interval that starts at low: the arithmetic of unchecked(...).
 (define int.wrap ((x Int) (low Int) (size Int)) Int (+ low (mod (- x low) size)))
 
+; ---------------------------------------------------------------------------------------------------------------------
+; The type decimal: n / 10^s, where |n| < 2^96 and 0 <= s <= 28.
+;
+; The operators +, -, * and / compute the exact real number, then round it: to the greatest scale for which the result
+; fits, and to the even neighbor in the middle. "round" is this function; DecimalTests compares it with the runtime. Its
+; definition is not given to the solver: the axioms say what the proofs need. They are true for every real number when
+; "round" is the identity outside of the range of the type (the translator proves that the exact result is inside).
+;
+; The only instance is T = Real: the template keeps these axioms out of the proofs without decimal.
+
+(template Decimal (T)
+  (function decimal.round<T> (T) T)
+  (function decimal.negate<T> (T) T)
+  (function decimal.of_int<T> (Int) T)
+
+  ; The rounding keeps the order: a finer scale is only used for smaller numbers.
+  (axiom decimal.round_monotone (forall ((x T) (y T))
+    (! (=> (<= x y) (<= (decimal.round<T> x) (decimal.round<T> y))) :pattern ((decimal.round<T> x) (decimal.round<T> y)))))
+
+  ; The result of a rounding is a decimal, which a second rounding does not change.
+  (axiom decimal.round_twice (forall ((x T))
+    (! (= (decimal.round<T> (decimal.round<T> x)) (decimal.round<T> x)) :pattern ((decimal.round<T> x)))))
+
+  ; The error is at most half of a unit of the scale. That is 10^-28 / 2 for the greatest scale. A smaller scale s is only used
+  ; when |x| * 10^(s + 1) > 2^96 - 1, so that 10^-s / 2 < |x| * 10^-28. The sum of the two bounds needs no distinction.
+  (axiom decimal.round_error (forall ((x T))
+    (! (and (<= (- (decimal.round<T> x) x) (* 0.0000000000000000000000000001 (+ 1.0 (ite (<= 0.0 x) x (- x)))))
+            (<= (- x (decimal.round<T> x)) (* 0.0000000000000000000000000001 (+ 1.0 (ite (<= 0.0 x) x (- x))))))
+      :pattern ((decimal.round<T> x)))))
+
+  ; Zero and the bounds of the type are decimals.
+  (axiom decimal.round_zero (= (decimal.round<T> 0.0) 0.0))
+  (axiom decimal.round_max (= (decimal.round<T> 79228162514264337593543950335.0) 79228162514264337593543950335.0))
+  (axiom decimal.round_min (= (decimal.round<T> (- 79228162514264337593543950335.0)) (- 79228162514264337593543950335.0)))
+
+  ; n / 10^s is a decimal: a proof that a result is exact gives n, like a number of cents. The scales after 8 are left out.
+  (axiom decimal.round_scaled (forall ((x T) (n Int))
+    (! (=> (and (<= (- 79228162514264337593543950335) n) (<= n 79228162514264337593543950335)
+                (or (= (* 1.0 x) (decimal.of_int<T> n)) (= (* 10.0 x) (decimal.of_int<T> n)) (= (* 100.0 x) (decimal.of_int<T> n)) (= (* 1000.0 x) (decimal.of_int<T> n)) (= (* 10000.0 x) (decimal.of_int<T> n)) (= (* 100000.0 x) (decimal.of_int<T> n)) (= (* 1000000.0 x) (decimal.of_int<T> n)) (= (* 10000000.0 x) (decimal.of_int<T> n)) (= (* 100000000.0 x) (decimal.of_int<T> n))))
+           (= (decimal.round<T> x) x))
+      :pattern ((decimal.round<T> x) (decimal.of_int<T> n)))))
+
+  ; The sign is separate from the number: the opposite of a decimal is exact, and the rounding is symmetric.
+  (axiom decimal.negate_value (forall ((x T))
+    (! (and (= (decimal.negate<T> x) (- x)) (= (decimal.round<T> (- x)) (- (decimal.round<T> x)))) :pattern ((decimal.negate<T> x)))))
+
+  ; The conversion from an integer is exact. It is a function so that it can be a trigger.
+  (axiom decimal.of_int_value (forall ((n Int)) (! (= (decimal.of_int<T> n) (to_real n)) :pattern ((decimal.of_int<T> n)))))
+  (axiom decimal.of_int_exact (forall ((n Int))
+    (! (=> (and (<= (- 79228162514264337593543950335) n) (<= n 79228162514264337593543950335)) (= (decimal.round<T> (decimal.of_int<T> n)) (decimal.of_int<T> n)))
+      :pattern ((decimal.of_int<T> n))))))
+
 ; The unfolding depth of the pure functions: a definition can be used while there is some fuel left.
 (sort Fuel)
 (function fuel.zero () Fuel)

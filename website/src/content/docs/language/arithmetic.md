@@ -1,6 +1,6 @@
 ---
 title: Arithmetic
-description: Overflow, conversions and division in verified code, unchecked arithmetic, the unbounded integer type, and mathematical arithmetic in contracts.
+description: Overflow, conversions and division in verified code, unchecked arithmetic, the unbounded integer type, the rounding of decimal, and mathematical arithmetic in contracts.
 sidebar:
   order: 3
 ---
@@ -14,6 +14,7 @@ Compiled code keeps the semantics of C#, but the verifier requires the dangerous
 | `/`, `%` | the divisor is not zero, and no `MinValue / -1` | `FV0027` `DivisionByZero`, `FV0028` `OverflowPossible` |
 | `unchecked(...)` | none: arithmetic modulo 2<sup>n</sup>, modelled exactly | none |
 | `integer` | none: unbounded | none |
+| `+`, `-`, `*`, `/`, `++`, `--` on `decimal` | the result is in the range of the type, even in `unchecked` | `FV0028` `OverflowPossible` |
 
 ```csharp
 public static int AddBad(int a, int b) => a + b;   // error FV0028
@@ -91,6 +92,94 @@ public static void Truncation()
 }
 ```
 
+## decimal
+
+A `decimal` has at most 28 or 29 significant digits, so its operators round. The verifier keeps the two values apart:
+
+- in **compiled code**, `+`, `-`, `*` and `/` round their result, as they do at run time;
+- in **contracts and ghost code**, the arithmetic is exact.
+
+```csharp
+public static void Third()
+{
+    decimal one = 1;
+    decimal third = one / 3;
+    assert 0 < third && third < 1;
+    assert third * 3 == 1;        // error FV0006: third is rounded
+}
+```
+
+The rounding keeps the order, which is enough for most business rules:
+
+```csharp
+public static decimal Discount(decimal price, decimal rate)
+    requires 0 <= price
+    requires 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= price
+    => price * rate;
+```
+
+The error of a rounding is at most 10<sup>-28</sup> × (1 + |x|) for an exact result x, so a tolerance can be proved too:
+
+```csharp
+public static decimal Product(decimal a, decimal b)
+    requires 0 <= a && a <= 1000 && 0 <= b && b <= 1000
+    ensures result - a * b <= 0.000001m
+    ensures a * b - result <= 0.000001m
+    => a * b;
+```
+
+### Exact amounts
+
+`ensures result == a + b` asks for a proof that nothing is rounded, and it fails for arbitrary values. It holds when the result is a whole number of cents, and the proof needs that number:
+
+```csharp
+public static decimal AddCents(decimal a, decimal b)
+    requires exists long cents => a + b == cents / 100m
+    ensures result == a + b
+    => a + b;
+```
+
+In a class, a ghost field gives the number of cents:
+
+```csharp
+public class Purse
+{
+    private decimal _balance;
+    private ghost long _cents;
+
+    invariant _balance * 100 == _cents;
+    invariant 0 <= _cents && _cents <= 1000000000;
+
+    public pure decimal Balance => _balance;
+
+    public bool Add(long cents)
+        requires 0 < cents && cents <= 1000000
+        modifies this
+        ensures result ==> Balance == old(Balance) + cents / 100m
+    {
+        decimal amount = cents / 100m;
+        if (_balance + amount > 10000000)
+            return false;
+
+        _balance += amount;
+        _cents += cents;
+        return true;
+    }
+}
+```
+
+This works up to 8 decimal places.
+
+### Rules
+
+- A result out of the range is refused with `FV0028`, even in `unchecked(...)`: `decimal` always throws an `OverflowException`.
+- The condition of an `otherwise` guard runs, so its operations must be exact (`FV0028`). Otherwise, the guard and the precondition could disagree.
+- The conversion from an integer is exact.
+- A constant expression such as `1m / 3` has the rounded value that the compiler computes, even in a contract.
+- `1.0m` and `1.00m` are the same value. Nothing is known of the members that show the scale: `ToString` is not pure, and `GetBits` has no contract (`FV0038`).
+- `%` and the conversions from `decimal` to another type are not supported (`FV0049`).
+
 ## Not supported
 
-Floating point (`float`, `double`) and `decimal` are not supported in verified code in v1 (`FV0049`, `NotSupportedInVerifiedCode`). A negative array size is reported as `FV0028`. See [Known limits](/Probatum/reference/limits/).
+Floating point (`float`, `double`) is not supported in verified code in v1 (`FV0049`, `NotSupportedInVerifiedCode`). A negative array size is reported as `FV0028`. See [Known limits](/Probatum/reference/limits/).

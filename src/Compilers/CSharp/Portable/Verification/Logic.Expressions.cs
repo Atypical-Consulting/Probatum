@@ -158,6 +158,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 : constant.IsString ? GetString(constant.StringValue!)
                 : constant.IsBoolean ? Expr.Bool(constant.BooleanValue)
                 : constant.IsChar ? Expr.Int(constant.CharValue)
+                : constant.IsDecimal ? GetDecimal(constant.DecimalValue)
                 : constant.IsIntegral ? Expr.Int(constant.IsUnsigned ? constant.UInt64Value : constant.Int64Value)
                 : constant.IsDefaultValue ? GetDefaultValue(scope.Substitute(node.Type!), node.Syntax)
                 : throw Unsupported(node, "a floating-point value");
@@ -372,8 +373,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return node.OperatorKind.Operator() switch
             {
                 UnaryOperatorKind.LogicalNegation => Expr.Not(operand),
-                UnaryOperatorKind.UnaryPlus when operand.Sort == Sort.Int => operand,
+                UnaryOperatorKind.UnaryPlus when operand.Sort == Sort.Int || operand.Sort == Sort.Real => operand,
                 UnaryOperatorKind.UnaryMinus when operand.Sort == Sort.Int => ApplyArithmetic(Expr.Int(0) - operand, node.Type, node.Syntax),
+                UnaryOperatorKind.UnaryMinus when operand.Sort == Sort.Real => Expr.Apply("decimal.negate<Real>", Sort.Real, operand),
                 _ => throw Unsupported(node, "this operator"),
             };
         }
@@ -389,11 +391,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (kind.IsUserDefined() && node.BinaryOperatorMethod is { } method && !_contracts.IsIntrinsic(method) && !_contracts.IsDatatypeMember(method))
                 return Call(node.Syntax, scope.Substitute(method), instance: null, [left, right], scope);
 
-            return ApplyBinary(node, kind, left, right, scope.Substitute(node.Left.Type ?? node.Right.Type ?? node.Type), scope.Substitute(node.Type));
+            return ApplyBinary(node, kind, left, right, scope.Substitute(node.Left.Type ?? node.Right.Type ?? node.Type), scope.Substitute(node.Type), scope.IsCompiled);
         }
 
         /// <param name="operandType">The type of the left operand.</param>
-        internal Expr ApplyBinary(BoundNode node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol operandType, TypeSymbol resultType)
+        /// <param name="isCompiled">See <see cref="Scope.IsCompiled"/>.</param>
+        internal Expr ApplyBinary(BoundNode node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol operandType, TypeSymbol resultType, bool isCompiled)
         {
             if (kind.OperandTypes() == BinaryOperatorKind.NullableNull)
             {
@@ -411,7 +414,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var underlying = operandType.GetNullableUnderlyingType();
                 return Expr.And(
                     Expr.Not(Expr.Equal(left, none)), Expr.Not(Expr.Equal(right, none)),
-                    ApplyBinary(node, kind & ~BinaryOperatorKind.Lifted, GetNullableValue(left, operandType), GetNullableValue(right, operandType), underlying, resultType));
+                    ApplyBinary(node, kind & ~BinaryOperatorKind.Lifted, GetNullableValue(left, operandType), GetNullableValue(right, operandType), underlying, resultType, isCompiled));
             }
 
             var collection = ContractManager.GetGhostCollection(operandType);
@@ -449,6 +452,21 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 };
             }
 
+            if (left.Sort == Sort.Real && right.Sort == Sort.Real)
+            {
+                if (GetDecimalResult(kind, left, right) is { } exact)
+                    return isCompiled ? Round(exact) : exact;
+
+                return kind.Operator() switch
+                {
+                    BinaryOperatorKind.LessThan => left < right,
+                    BinaryOperatorKind.LessThanOrEqual => left <= right,
+                    BinaryOperatorKind.GreaterThan => left > right,
+                    BinaryOperatorKind.GreaterThanOrEqual => left >= right,
+                    _ => throw Unsupported(node, "this operator"),
+                };
+            }
+
             if (left.Sort != Sort.Int || right.Sort != Sort.Int)
                 throw Unsupported(node, "this operator");
 
@@ -466,6 +484,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 _ => throw Unsupported(node, "this operator"),
             };
         }
+
+        /// <summary>The mathematical result of an arithmetic operator of <c>decimal</c>, or null for another operator.</summary>
+        internal static Expr? GetDecimalResult(BinaryOperatorKind kind, Expr left, Expr right) => kind.Operator() switch
+        {
+            BinaryOperatorKind.Addition => left + right,
+            BinaryOperatorKind.Subtraction => left - right,
+            BinaryOperatorKind.Multiplication => left * right,
+            BinaryOperatorKind.Division => left / right,
+            _ => null,
+        };
 
         /// <summary>The equality of the source. The one of two collections compares their elements.</summary>
         internal static Expr AreEqual(Expr left, Expr right, BoundNode? node = null)
@@ -580,6 +608,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return IsTruncating(source, target) && IsUnchecked(node.Syntax) ? Wrap(operand, target) : operand;
             }
 
+            if (sort == Sort.Real && operand.Sort == Sort.Int && IsInteger(source))
+                return ToDecimal(operand);
+
             if (target.IsNullableType() && operand.Sort == GetNullable(target).Value.Sort)
                 return Expr.Apply(GetNullable(target).Some, sort, operand);
 
@@ -588,6 +619,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             throw Unsupported(node, $"the conversion from '{GetTypeName(source)}' to '{GetTypeName(target)}'");
         }
+
+        internal static Expr ToDecimal(Expr integer) => Expr.Apply("decimal.of_int<Real>", Sort.Real, integer);
+
+        private bool IsInteger(TypeSymbol type) => GetRange(type) is not null || type.Equals(_contracts.IntegerType);
 
         /// <summary>Some values of the source type do not exist in the target type.</summary>
         internal static bool IsTruncating(TypeSymbol source, TypeSymbol target)
@@ -636,7 +671,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         : Expr.Equal(Unwrap(constant.Value), Translate(constant.Value, scope));
 
                 case BoundRelationalPattern relational:
-                    return ApplyBinary(pattern, relational.Relation, Unwrap(relational.Value), Translate(relational.Value, scope), scope.Substitute(relational.Value.Type!), scope.Substitute(relational.Value.Type!));
+                    return ApplyBinary(pattern, relational.Relation, Unwrap(relational.Value), Translate(relational.Value, scope), scope.Substitute(relational.Value.Type!), scope.Substitute(relational.Value.Type!), scope.IsCompiled);
 
                 case BoundNegatedPattern negated:
                     return Expr.Not(Match(value, type, negated.Negated, scope));
@@ -1006,7 +1041,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         private static bool IsOperator(string function)
-            => function is "+" or "-" or "*" or "<" or "<=" or "=" or "=>" or "and" or "or" or "not" or "ite" or "int.div" or "int.rem" or "int.wrap";
+            => function is "+" or "-" or "*" or "<" or "<=" or "=" or "=>" or "and" or "or" or "not" or "ite" or "int.div" or "int.rem" or "int.wrap"
+                or "/" or "decimal.round<Real>" or "decimal.negate<Real>";
 
         /// <summary>These terms never appear alone, so that they say nothing about the use of a variable.</summary>
         private static bool IsConstructor(string function) => function == "element" || function.StartsWith("box<", StringComparison.Ordinal);
