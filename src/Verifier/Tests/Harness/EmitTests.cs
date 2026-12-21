@@ -556,4 +556,68 @@ public sealed class EmitTests
                 }
                 """, Reference(library, isCompiled: true))));
     }
+
+    [Fact]
+    public void AnalyzersSeeTheSpecificationAsOpaqueNodes()
+    {
+        // The .NET analyzers run on every build of a new project: they ask for the operations and the control flow graph of each
+        // body, which must not fail on the statements of the specification language.
+        var compilation = Compile("Analyzed", """
+            public class Counter
+            {
+                private int _n;
+
+                public int Count(int x)
+                    requires 0 <= x && x < 100
+                    modifies this
+                    ensures result == x
+                {
+                    ghost int before = x;
+                    assume before == x;
+                    int n = 0;
+                    while (n < x)
+                        invariant 0 <= n && n <= x
+                        decreases x - n
+                    {
+                        n++;
+                    }
+                    assert n == before;
+                    _n = n;
+                    return n;
+                }
+            }
+            """);
+        Assert.Empty(GetErrors(compilation));
+
+        var analyzer = new OperationAnalyzer();
+        var diagnostics = new Microsoft.CodeAnalysis.Diagnostics.CompilationWithAnalyzers(
+            compilation, [analyzer], (Microsoft.CodeAnalysis.Diagnostics.AnalyzerOptions?)null).GetAllDiagnosticsAsync().GetAwaiter().GetResult();
+
+        Assert.DoesNotContain(diagnostics, d => d.Id == "AD0001");
+        Assert.True(analyzer.Graphs > 0);
+    }
+
+    [Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer(LanguageNames.CSharp)]
+    private sealed class OperationAnalyzer : Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer
+    {
+        public int Graphs;
+
+        // The driver skips an analyzer that reports nothing, so this one declares a diagnostic that it never reports.
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            [new DiagnosticDescriptor("TEST0001", "Operations", "Operations", "Test", DiagnosticSeverity.Warning, isEnabledByDefault: true)];
+
+        public override void Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext context)
+        {
+            context.ConfigureGeneratedCodeAnalysis(Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags.None);
+            context.RegisterOperationBlockAction(c =>
+            {
+                foreach (var block in c.OperationBlocks)
+                {
+                    _ = Microsoft.CodeAnalysis.Operations.OperationExtensions.Descendants(block).Count();
+                    _ = c.GetControlFlowGraph(block).Blocks.Length;
+                    System.Threading.Interlocked.Increment(ref Graphs);
+                }
+            });
+        }
+    }
 }

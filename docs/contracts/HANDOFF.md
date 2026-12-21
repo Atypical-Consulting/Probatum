@@ -67,6 +67,7 @@ Garder ce diff aussi petit que possible : il sera rebasé sur chaque version de 
 | `Parser/Lexer.cs`, `Parser/LanguageParser.cs` | lexing et parsing, derrière `MessageID` + `-features:contracts` |
 | `Binder/` | binder des expressions de contrat (`ContractBinder`), contexte ghost, `result`, `old` |
 | `BoundTree/BoundNodes.xml` | nœuds liés des contrats et du ghost |
+| `Operations/CSharpOperationFactory.cs` | les nœuds des contrats deviennent des `NoneOperation` sans enfants : les analyseurs .NET, actifs par défaut, demandent les opérations de chaque corps |
 | `Errors/ErrorCode.cs`, `CSharpResources.resx` | erreurs de **syntaxe et de binding** uniquement |
 | `Compiler/MethodCompiler.cs` | appel du vérificateur par méthode, après l'analyse de flux, avant l'emit |
 | `Lowering/LocalRewriter/` | effacement du ghost, génération des guards `otherwise` |
