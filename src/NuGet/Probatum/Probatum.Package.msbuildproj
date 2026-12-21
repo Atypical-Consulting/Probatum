@@ -1,0 +1,81 @@
+<!-- Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license. See the LICENSE file in the project root for more information. -->
+<!--
+  The package of Probatum: the compiler of this repository with the verifier, laid out like Microsoft.Net.Compilers.Toolset so that it
+  replaces the compiler of the SDK and of Visual Studio, the prelude Probatum.Contracts, the MSBuild settings of VerifyContracts and the
+  script that installs the pinned solver. The release workflow gives the version: dotnet pack -p:PackageVersion=X.Y.Z.
+-->
+<Project Sdk="Microsoft.Build.NoTargets">
+  <PropertyGroup>
+    <TargetFrameworks>net472;$(NetRoslyn)</TargetFrameworks>
+
+    <IsPackable>true</IsPackable>
+    <NuspecPackageId>Probatum</NuspecPackageId>
+    <PackageId>Probatum</PackageId>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <Authors>Atypical Consulting</Authors>
+    <Copyright>Copyright (c) .NET Foundation and Contributors, Atypical Consulting</Copyright>
+    <PackageProjectUrl>https://atypical-consulting.github.io/Probatum/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Atypical-Consulting/Probatum</RepositoryUrl>
+    <PackageTags>csharp;roslyn;formal-verification;design-by-contract;z3;smt;compiler</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageIconFullPath>$(MSBuildThisFileDirectory)icon.png</PackageIconFullPath>
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <PackageDescription>C# with contracts that the compiler proves. Referencing this package builds the project with the compiler of Probatum, a fork of Roslyn with a formal verifier: set VerifyContracts to true, and the build fails when a requires, ensures, invariant or assert cannot be proved. The pinned version of Z3 is downloaded and checked on the first build.</PackageDescription>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_GetFiles</TargetsForTfmSpecificContentInPackage>
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+
+    <_InitializeArtifactsTargetName Condition="'$(TargetFramework)' == 'net472'">InitializeDesktopCompilerArtifacts</_InitializeArtifactsTargetName>
+    <_InitializeArtifactsTargetName Condition="'$(TargetFramework)' != 'net472'">InitializeCoreClrCompilerArtifacts</_InitializeArtifactsTargetName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Compilers\CSharp\csc\AnyCpu\csc.csproj" PrivateAssets="All"/>
+    <ProjectReference Include="..\..\Compilers\VisualBasic\vbc\AnyCpu\vbc.csproj" PrivateAssets="All"/>
+    <ProjectReference Include="..\..\Interactive\csi\csi.csproj" PrivateAssets="All"/>
+    <ProjectReference Include="..\..\Compilers\Core\MSBuildTask\MSBuild\Microsoft.Build.Tasks.CodeAnalysis.csproj" PrivateAssets="All"/>
+    <ProjectReference Include="..\..\Compilers\Core\MSBuildTask\Sdk\Microsoft.Build.Tasks.CodeAnalysis.Sdk.csproj" PrivateAssets="All" Condition="'$(TargetFramework)' == 'net472'" />
+    <ProjectReference Include="..\..\Compilers\Server\VBCSCompiler\AnyCpu\VBCSCompiler.csproj" PrivateAssets="All"/>
+    <ProjectReference Include="..\..\Verifier\Verifier.Prelude\Verifier.Prelude.csproj" PrivateAssets="All" Condition="'$(TargetFramework)' != 'net472'" />
+
+    <ProjectReference Update="@(ProjectReference)"
+                      Targets="Publish"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      Condition="'$(TargetFramework)' != 'net472'"
+                      SetTargetFramework="TargetFramework=$(TargetFramework)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="build\**\*.*" PackagePath="build\" />
+    <Content Include="buildMultiTargeting\**\*.*" PackagePath="buildMultiTargeting\" />
+    <Content Include="..\Microsoft.Net.Compilers.Toolset\AnyCpu\build\Microsoft.Net.Compilers.Toolset.props" PackagePath="build\Probatum.Toolset.props" />
+    <Content Include="..\..\Verifier\restore-solver.cs" PackagePath="tools\restore-solver.cs" />
+    <Content Include="README.md" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="_GetFiles" DependsOnTargets="Build;$(_InitializeArtifactsTargetName)">
+    <ItemGroup>
+      <!-- The verifier runs in the compiler: its assemblies go next to Microsoft.CodeAnalysis.CSharp.dll -->
+      <CoreClrCompilerBinArtifact Include="$(ArtifactsBinDir)csc\$(Configuration)\$(TargetFramework)\publish\Verifier.*.dll" />
+      <_File Include="$(ArtifactsBinDir)Verifier.Ivl\$(Configuration)\netstandard2.0\Verifier.Ivl.dll;$(ArtifactsBinDir)Verifier.Smt\$(Configuration)\netstandard2.0\Verifier.Smt.dll;$(ArtifactsBinDir)Verifier.VcGen\$(Configuration)\netstandard2.0\Verifier.VcGen.dll" TargetDir="tasks/net472" Condition="'$(TargetFramework)' == 'net472'" />
+
+      <_File Include="@(DesktopCompilerArtifact)" TargetDir="tasks/net472"/>
+      <_File Include="@(DesktopCompilerResourceArtifact)" TargetDir="tasks/net472"/>
+      <_File Include="@(CoreClrCompilerToolsArtifact)" TargetDir="tasks/netcore"/>
+      <_File Include="@(CoreClrCompilerBinArtifact)" TargetDir="tasks/netcore/bincore"/>
+      <_File Include="@(CoreClrCompilerBinRuntimesArtifact)" TargetDir="tasks/netcore/bincore/runtimes"/>
+      <_File Include="@(BridgeCompilerArtifact)" TargetDir="tasks/netcore/binfx"/>
+      <_File Include="@(BridgeCompilerResourceArtifact)" TargetDir="tasks/netcore/binfx"/>
+      <_File Include="$(ArtifactsBinDir)Verifier.Prelude\$(Configuration)\$(TargetFramework)\Probatum.Contracts.dll;$(ArtifactsBinDir)Verifier.Prelude\$(Configuration)\$(TargetFramework)\Probatum.Contracts.xml" TargetDir="contracts" Condition="'$(TargetFramework)' != 'net472'" />
+
+      <_FileWithPath Include="@(_File)" TargetPath="%(_File.TargetDir)/%(_File.RecursiveDir)%(_File.FileName)%(_File.Extension)" />
+
+      <TfmSpecificPackageFile Include="@(_FileWithPath)" PackagePath="%(_FileWithPath.TargetPath)" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="..\Microsoft.Net.Compilers.Toolset\DesktopCompilerArtifacts.targets" Condition="'$(TargetFramework)' == 'net472'" />
+  <Import Project="..\Microsoft.Net.Compilers.Toolset\CoreClrCompilerArtifacts.targets" Condition="'$(TargetFramework)' != 'net472'" />
+</Project>
