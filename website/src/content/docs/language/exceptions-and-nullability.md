@@ -1,0 +1,161 @@
+---
+title: Exceptions and nullability
+description: Declared exceptions with otherwise and throws, exceptional postconditions, programming errors, and nullable reference types turned into proved guarantees.
+sidebar:
+  order: 11
+---
+
+## Exceptions
+
+A method can only throw the exceptions it **declares**. Two clauses declare an exception:
+
+- `requires P otherwise E`: `E` is thrown by the generated guard (see [otherwise](/Probatum/language/method-contracts/#otherwise));
+- `throws E ensures Q`: the method may throw `E`, and when it does, `Q` is true.
+
+```csharp
+public class Account
+{
+    public int Balance;
+
+    public void Withdraw(int amount)
+        requires amount > 0 otherwise ArgumentOutOfRangeException
+        modifies this
+        ensures Balance == old(Balance) - amount
+        throws InvalidOperationException ensures Balance == old(Balance)
+    {
+        if (amount > Balance) throw new InvalidOperationException();
+        Balance -= amount;
+    }
+}
+```
+
+- `ensures` without `throws` applies only to the normal return.
+- `throws E ensures Q` applies to `E` and its subclasses. `throws E` alone is allowed (no guarantee about the state).
+- Throwing or letting propagate an undeclared exception is an error (`FV0037`, `UndeclaredException`), including when it comes from a call.
+- A false exceptional postcondition produces `FV0003` (`ExceptionalPostconditionMightNotHold`).
+- In a `try`/`catch`, the block `catch (E)` can assume the exceptional postcondition of the call that threw it.
+
+```csharp
+public static bool TryWithdraw(Account a, int amount)
+    requires amount > 0
+    modifies a
+    ensures result ==> a.Balance == old(a.Balance) - amount
+    ensures !result ==> a.Balance == old(a.Balance)
+{
+    try { a.Withdraw(amount); return true; }
+    catch (InvalidOperationException) { return false; }
+}
+```
+
+The errors:
+
+```csharp
+public void WithdrawBad(int amount)
+    requires amount > 0 && Balance >= 0
+    modifies this
+    throws InvalidOperationException ensures Balance == old(Balance)   // error FV0003
+{
+    Balance -= amount;   // the state changes before the exception
+    if (Balance < 0) throw new InvalidOperationException();
+}
+
+public void Close()
+{
+    throw new NotSupportedException();   // error FV0037: not declared
+}
+
+public void Forward(int amount)
+    requires amount > 0
+    modifies this
+{
+    Withdraw(amount);   // error FV0037: InvalidOperationException propagates and is not declared
+}
+
+public static void CallWithZero(Account a)
+    modifies a
+{
+    try { a.Withdraw(0); }   // error FV0001: otherwise does not exempt from the proof
+    catch (InvalidOperationException) { }
+}
+```
+
+Programming errors (`IndexOutOfRangeException`, `NullReferenceException`, `DivideByZeroException`, overflows) are not declared: they must be proved impossible.
+
+An exception that is not declared would invalidate every postcondition of the caller, so there is no permissive mode: progressive adoption goes through the scope of verification (`VerifyContracts`, `[NotVerified]`). See [Adopting Probatum](/Probatum/guides/adopting/).
+
+## Nullability
+
+With `#nullable enable` (or `<Nullable>enable</Nullable>`), the nullable reference types of C# become **proved guarantees**. The warnings of the standard compiler become proof errors, and the known holes of nullable reference types are closed.
+
+| Situation | Standard C# | Probatum |
+| --- | --- | --- |
+| dereference of an untested `string?` | warning | error `FV0029` `NullDereference` |
+| `s!` | accepted without check | `s != null` must be proved (`FV0030`, `NullForgivingUnproven`) |
+| `null!` | accepted | error `FV0030` `NullForgivingUnproven` |
+| `new string[3]` | accepted, the elements are null | error `FV0032` `NonNullArrayNotInitialized` |
+| non-nullable field not initialized by the constructor | warning | error `FV0031` `NonNullFieldNotInitialized` |
+
+Non-nullable types spare you from writing `requires a != null` everywhere: a non-nullable parameter is an implicit precondition. A `T?` combines naturally with contracts:
+
+```csharp
+public static int Len(string s) => s.Length;
+
+public static int LenOrZero(string? s)
+    ensures s == null ==> result == 0
+    => s == null ? 0 : s.Length;
+
+public static int BangOk(string? s)
+    requires s != null
+    => s!.Length;   // ! is proved by the precondition
+```
+
+The errors:
+
+```csharp
+public static int LenBad(string? s) => s.Length;      // error FV0029
+public static int Bang(string? s) => s!.Length;       // error FV0030
+public static string Liar() => null!;                 // error FV0030
+public static int ForwardBad(string? s) => Len(s);    // error FV0001: the parameter of Len is not nullable
+
+public class Person
+{
+    public string Name;
+
+    public Person() { }                               // error FV0031
+}
+```
+
+:::note
+The nullable analysis of the standard compiler still runs, and it does not read contracts: after `requires s != null`, a call `Len(s)` still gets the usual warning `CS8604`. Write `Len(s!)`: the verifier proves the `!`.
+:::
+
+### Arrays of non-nullable elements
+
+To create an array of non-nullable elements, two forms are accepted: a collection expression (`["a", "b"]`), or the intrinsic `Arrays.Create<T>(int length, pure Func<int, T> init)`, which guarantees `result[i] == init(i)` for every `i`. Otherwise, use a `string?[]`.
+
+```csharp
+public static string FirstOfLiteral()
+{
+    string[] a = ["x", "y"];
+    return a[0];
+}
+
+public static string FirstOfCreate(int n)
+    requires n > 0
+{
+    string[] a = Arrays.Create(n, i => "item");
+    return a[0];
+}
+
+public static string FirstOfNew()
+{
+    string[] a = new string[3];   // error FV0032: The elements of this non-nullable array are null
+    return a[0];
+}
+```
+
+The lambda given to `Arrays.Create` must be pure and total (`FV0020`, `LambdaNotPure`), see [Lambdas](/Probatum/language/boundaries/#lambdas-and-delegates).
+
+### Outside of #nullable enable
+
+A reference type outside of a `#nullable enable` context is treated as non-nullable (see [Known limits](/Probatum/reference/limits/)).
