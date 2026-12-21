@@ -3,7 +3,8 @@
 # wrong implementation of the sample does not compile. Usage: smoke-package.sh <folder of the .nupkg> <version>
 set -euo pipefail
 
-packages="$(cd "$1" && pwd)"
+# pwd -W gives a Windows path under Git Bash, which dotnet needs for a local source.
+packages="$(cd "$1" && { pwd -W 2>/dev/null || pwd; })"
 version="$2"
 repository="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
