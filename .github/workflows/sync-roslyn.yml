@@ -1,0 +1,101 @@
+name: Sync with Roslyn
+
+# Every Monday, merges the main branch of dotnet/roslyn into features/contracts, runs every test of contracts.yml on the merge, and
+# moves the branch only when they pass. A conflict or a failure opens an issue instead: nothing reaches the branch untested.
+# .github/scripts/sync-roslyn.sh explains why the merge keeps our .github, which lets the token of the workflow push it.
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-roslyn
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: features/contracts
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge dotnet/roslyn
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/dotnet/roslyn.git
+          git fetch --filter=blob:none upstream main
+          before=$(git rev-parse HEAD)
+          if ! bash .github/scripts/sync-roslyn.sh upstream/main > merge.log; then
+            { echo "### The merge has conflicts"; echo '```'; cat merge.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat merge.log
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            git push --force origin HEAD:refs/heads/sync/roslyn
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    name: Test
+    needs: merge
+    if: needs.merge.outputs.sha != ''
+    uses: ./.github/workflows/contracts.yml
+    with:
+      ref: ${{ needs.merge.outputs.sha }}
+
+  advance:
+    name: Move features/contracts
+    needs: [merge, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      # A fast-forward only: a commit pushed during the tests makes it fail, and the next run merges again.
+      - name: Fast-forward the branch to the tested merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/features/contracts" -f sha=${{ needs.merge.outputs.sha }} -F force=false > /dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/sync/roslyn"
+          # A push with the token of the workflow starts no workflow: release-please is started by hand.
+          gh workflow run release-please.yml --repo "$GITHUB_REPOSITORY" --ref features/contracts
+
+  report:
+    name: Report
+    needs: [merge, test, advance]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue of the failed merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The weekly merge with Roslyn failed"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          body="The merge of the main branch of dotnet/roslyn did not reach features/contracts: $RUN. The summary of the run lists the conflicts, or the job that failed. To fix it, merge by hand with .github/scripts/sync-roslyn.sh, resolve, test, and push."
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label sync
+          fi
