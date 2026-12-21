@@ -47,10 +47,10 @@ In the other direction, unverified code can call verified code; only the `otherw
 
 The verifier ships a minimal **prelude** of contracts, always loaded:
 
-- the members of `object`;
-- `string.Length` and the indexer of `string`;
-- arrays;
-- the constructors of the exceptions of `System`.
+- the constructor, `ReferenceEquals`, `Equals`, `GetHashCode` and `ToString` of `object`;
+- `string.Length`, the indexer of `string` and `string.IsNullOrEmpty`;
+- arrays and `Arrays.Create`;
+- the constructors of the common exceptions: `Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `DivideByZeroException`, `FormatException`, `IndexOutOfRangeException`, `InvalidCastException`, `InvalidOperationException`, `KeyNotFoundException`, `NotImplementedException`, `NotSupportedException`, `NullReferenceException`, `OverflowException`, `TimeoutException`.
 
 Everything else in the BCL (`Math`, collections, LINQ...) comes from separate packages of contracts, versioned with the BCL they describe, or from your own `contracts for` blocks.
 

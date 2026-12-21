@@ -44,6 +44,6 @@ The contracts of an assembly travel with it, except for: generic or virtual ghos
 
 ## Other points
 
-- The prelude is minimal: the members of `object`, `string.Length` and the indexer of `string`, arrays, and the constructors of the exceptions of `System`. The rest of the BCL needs `contracts for` blocks.
+- The prelude is minimal: `object`, `string.Length`, the indexer of `string` and `string.IsNullOrEmpty`, arrays and `Arrays.Create`, and the constructors of the common exceptions (see [the prelude](/Probatum/language/boundaries/#the-prelude)). The rest of the BCL needs `contracts for` blocks.
 - The verifier does not evaluate calls on literal values: `Sum(100) == 5050` needs a lemma, not a computation.
 - The solver is Z3, at the pinned version 5.5.0 only.
