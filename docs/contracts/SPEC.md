@@ -605,6 +605,88 @@ public static int LenOrZero(string? s)
 
 Pour créer un tableau d’éléments non-nullables, deux formes sont acceptées : une collection expression (`["a", "b"]`), ou l’intrinsèque `Arrays.Create<T>(int length, pure Func<int, T> init)`, qui garantit `result[i] == init(i)` pour tout `i`. Sinon, il faut un `string?[]`.
 
+### Types valeur nullables
+
+Tests : `26-nullables.cs`.
+
+Un `T?` de type valeur vaut `null` ou contient une valeur. Un opérateur arithmétique donne `null` dès qu’un opérande est `null`, et rien n’est alors calculé : ses obligations (débordement, diviseur nul) ne portent que sur le cas où les deux valeurs existent. Une comparaison `<`, `<=`, `>`, `>=` avec `null` est fausse. `&` et `|` sur `bool?` suivent la logique à trois valeurs de C#.
+
+```csharp
+public static decimal? Discount(decimal price, decimal? rate)
+    requires 0 <= price
+    requires rate != null ==> 0 <= rate && rate <= 1
+    ensures rate != null ==> 0 <= result && result <= price
+    => price * rate;
+```
+
+- `x ??= e` n’évalue `e` que si `x` est `null` ;
+- une conversion porte sur le contenu : `(byte?)x` a les mêmes obligations que `(byte)x`, que `x` soit nullable ou non (`OverflowPossible`) ;
+- un opérateur défini par l’utilisateur n’est pas supporté sur des valeurs nullables (`NotSupportedInVerifiedCode`).
+
+## Fonctions locales
+
+Tests : `27-fonctions-locales.cs`.
+
+Une fonction locale n’a pas de contrat. Le vérificateur remplace chaque appel par le corps de la fonction, dans l’état de l’appel : l’effet sur les variables capturées et sur les champs est donc connu exactement, et les vérifications du corps sont refaites pour chaque appel.
+
+```csharp
+public static int SumOfSquares(int a, int b)
+    requires -100 <= a && a <= 100
+    requires -100 <= b && b <= 100
+    ensures result == a * a + b * b
+{
+    int sum = 0;
+    void Add(int x) => sum += x * x;
+    Add(a);
+    Add(b);
+    return sum;
+}
+```
+
+- `old(e)`, dans le corps, est la valeur à l’entrée du membre. Pour un paramètre de la fonction, c’est la valeur reçue ;
+- une fonction qui n’est jamais appelée ne s’exécute pas : son corps n’est pas vérifié ;
+- une fonction locale n’est pas `pure` : un contrat, du code `ghost` ou un membre `pure` ne l’appelle pas (`ImpureCallInContract`, `WriteInGhostContext`) ;
+- une fonction récursive, générique, asynchrone, qui est un itérateur, qui a un paramètre par référence, ou qui est convertie en délégué n’est pas supportée (`NotSupportedInVerifiedCode`). Il en va de même au-delà de 256 appels remplacés dans un membre.
+
+## async et await
+
+Tests : `28-async.cs`.
+
+Le contrat d’une méthode qui retourne `Task`, `Task<T>`, `ValueTask` ou `ValueTask<T>` décrit la **fin de la tâche** : `result` est la valeur que donne `await`, de type `T`, les `ensures` valent quand la tâche se termine, et un `throws` est une exception que l’`await` propage.
+
+```csharp
+public interface IPrices
+{
+    Task<decimal> GetPrice(int product)
+        requires product > 0
+        ensures 0 <= result && result <= 1000;
+}
+
+public async Task<decimal> Total(int product, int quantity)
+    requires product > 0 && 0 <= quantity && quantity <= 100
+    ensures 0 <= result && result <= 100000
+{
+    decimal price = await _prices.GetPrice(product);
+    return price * quantity;
+}
+```
+
+Pendant un `await`, un autre code peut s’exécuter et modifier n’importe quel objet. Après l’`await` :
+
+- les variables locales, les valeurs déjà lues, les champs `readonly` et la longueur des tableaux sont conservés ;
+- rien n’est connu des autres champs ni des éléments des tableaux, même pour un objet que le membre a créé, et les invariants de classe ne sont plus connus. Un test, ou un `assume` explicite, redonne l’information ;
+- un `ensures` de l’appelé qui parle du tas valait à la fin de la tâche, et peut ne plus valoir quand l’appelant reprend. Un `ensures` sur `result` est conservé.
+
+Règles :
+
+- l’opérande de `await` est directement l’appel d’une méthode qui a un contrat, avec ou sans `ConfigureAwait`. Une tâche gardée dans une variable, passée en argument ou oubliée n’est pas supportée (`NotSupportedInVerifiedCode`) ;
+- une méthode vérifiée qui retourne une tâche est `async`, et une méthode `async` retourne une tâche : `async void` et les autres types ne sont pas supportés. Une méthode sans `async`, comme `Task F() => G();`, est donc refusée ;
+- les invariants de classe que le membre suppose à l’entrée doivent valoir à chaque `await` (`InvariantMightNotHoldAtCall`), parce que l’autre code voit les objets ;
+- un `await` dans un `foreach` sur un tableau ou une collection n’est pas supporté : l’autre code peut changer la collection ;
+- le guard `otherwise` d’une méthode `async` fait partie du corps : l’exception est dans la tâche.
+
+Le vérificateur suppose que l’autre code ne s’exécute que pendant les `await` : deux threads qui modifient le même objet en même temps restent hors du périmètre.
+
 ## Arithmétique
 
 Tests : `16-arithmetique.cs`.
@@ -619,6 +701,11 @@ Le code compilé garde la sémantique de C#, mais le vérificateur exige que les
 | `unchecked(…)` | aucune : arithmétique modulo 2ⁿ, modélisée exactement | — |
 | `integer` | aucune : non borné | — |
 | `+`, `-`, `*`, `/`, `++`, `--` sur `decimal` | résultat dans l’intervalle du type, même dans `unchecked` | `OverflowPossible` |
+| `/`, `%` sur `decimal` | diviseur non nul | `DivisionByZero` |
+| `(int)x` pour un `decimal x` | partie entière dans l’intervalle cible, même dans `unchecked` | `OverflowPossible` |
+| `+`, `-`, `*`, `/`, `++`, `--` sur `double` et `float` | aucune pour le débordement : le résultat peut être un infini ou NaN | — |
+| `/` sur `double` et `float` | diviseur différent de zéro | `DivisionByZero` |
+| `(int)x` pour un `double` ou un `float x` | nombre fini, partie entière dans l’intervalle cible, même dans `unchecked` | `OverflowPossible` |
 
 Comme les contrats sont mathématiques, ils peuvent décrire la valeur exacte sans précaution. Le contrat de `Mid` parle de la vraie moyenne, et seul le code doit éviter le débordement :
 
@@ -670,7 +757,74 @@ Règles :
 - la conversion d’un entier vers `decimal` est exacte. Depuis `integer`, elle doit tenir dans l’intervalle ;
 - une expression constante, comme `1m / 3`, a la valeur que le compilateur calcule, donc arrondie, même dans un contrat ;
 - `1.0m` et `1.00m` sont égaux et ne se distinguent pas. Rien n’est connu des membres qui montrent l’échelle : `ToString` n’est pas pur, et `GetBits` n’a pas de contrat (`MissingContract`) ;
-- `%` et les conversions de `decimal` vers un autre type ne sont pas supportés en v1 (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
+- `%` est exact, dans le code comme dans les contrats, et son diviseur doit être non nul (`DivisionByZero`). Le reste a le signe du dividende ;
+- la conversion d’un `decimal` vers un type entier, `char` ou un enum supprime les décimales : elle va vers zéro. La partie entière doit tenir dans le type (`OverflowPossible`), même dans `unchecked`. Vers `integer`, elle n’a pas d’obligation ;
+- les conversions entre `decimal` et la virgule flottante ne sont pas supportées (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
+
+```csharp
+// Arrondit un prix aux cinq centimes inférieurs.
+public static decimal ToFiveCents(decimal price)
+    requires 0 <= price && price <= 1000000
+    ensures 0 <= result && result <= price
+    => price - price % 0.05m;
+```
+
+### double et float
+
+Tests : `29-virgule-flottante.cs`.
+
+Une valeur est un nombre de 53 ou 24 bits significatifs, un infini ou NaN. Contrairement à `decimal`, les opérateurs ont **le même sens dans les contrats et dans le code** : ils arrondissent, comme la machine. `ensures result == a + b` est donc prouvé pour `=> a + b` dès que le résultat n’est pas NaN, et `0.1 + 0.2 == 0.3` est faux partout. Un contrat qui serait exact ne pourrait pas parler de NaN ni des infinis, et le vérificateur montrerait des écarts que le programme ne peut pas observer.
+
+```csharp
+public static double Discount(double price, double rate)
+    requires 0 <= price && price <= 1000000
+    requires 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= price
+    => price * rate;
+```
+
+Ce que le vérificateur sait d’un opérateur dont les opérandes sont des nombres :
+
+- le résultat est l’arrondi du résultat exact. L’arrondi conserve l’ordre et ne change pas un nombre du type. Son écart avec le nombre exact `x` est au plus `1,2 * 10^-16 * |x| + 10^-40` pour `double`, et `6 * 10^-8 * |x| + 10^-40` pour `float` ;
+- le résultat est un nombre si le résultat exact est dans les limites du type. Sinon, il peut être un infini.
+
+Règles :
+
+- `==` est celui de C# : NaN est différent de lui-même, et `0.0 == -0.0`. Toute comparaison avec NaN est fausse, de sorte que `!(x < y)` ne donne pas `x >= y`. Un paramètre peut être NaN : `requires 0 <= x` l’exclut, comme toute comparaison ;
+- le motif `double.NaN` reconnaît NaN, et l’égalité des records aussi, parce qu’elle utilise `Equals` ;
+- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, et ceux de `float`, sont connus du vérificateur. Les autres membres, comme `Math.Sqrt`, demandent un contrat ;
+- le vérificateur ne connaît pas le signe de zéro, dont dépend `1 / 0.0` : le diviseur doit être différent de zéro. Rien n’est connu du quotient par un infini ;
+- une opération qui a un infini ou NaN pour opérande ne donne pas un nombre, et rien d’autre n’est connu de son résultat ;
+- la conversion d’un entier est exacte jusqu’à `2^53` pour `double` et `2^24` pour `float` ; au-delà, elle arrondit. `float` vers `double` est exact, et `double` vers `float` arrondit ;
+- hors de l’intervalle du type, la conversion vers un entier donne une valeur que C# ne spécifie pas : elle est refusée, même dans `unchecked` ;
+- `%` et les conversions depuis et vers `decimal` et `integer` ne sont pas supportés (`NotSupportedInVerifiedCode`). Un `double` n’est pas une mesure de terminaison.
+
+Le solveur ne cherche pas les nombres exacts. Une borne arrondie se prouve en citant le nombre qui la donne :
+
+```csharp
+double sum = a + b;               // a et b entre 0 et 100
+assert sum <= 200;                // 200 est un double : l’arrondi ne le dépasse pas
+return sum / 2;                   // au plus 100
+```
+
+## Chaînes interpolées
+
+Tests : `25-chaines-interpolees.cs`.
+
+Une chaîne interpolée du code compilé n’est jamais `null`, et rien d’autre n’est connu de son texte : ni son contenu, ni sa longueur. Le format d’un nombre dépend de la culture courante, que les contrats ne décrivent pas. Deux évaluations de `$"{x}"` ne sont donc pas supposées égales.
+
+```csharp
+if (amount > balance)
+    throw new InvalidOperationException($"Solde insuffisant : {balance}");
+```
+
+Règles :
+
+- un trou est une expression comme une autre : ses obligations sont prouvées et ses effets ont lieu, de gauche à droite ;
+- un trou contient une valeur de type `string`, `bool`, `char`, `decimal` ou d’un type entier de `sbyte` à `ulong`. Un `string` nul donne un texte vide. Tout autre type appellerait un `ToString` inconnu : il est refusé (`NotSupportedInVerifiedCode`), comme un alignement (`{x,10}`) ou un format (`{x:F2}`) ;
+- une chaîne interpolée est refusée dans une clause et dans un membre `pure`, où une expression a toujours la même valeur (`NotSupportedInVerifiedCode`) ;
+- la conversion vers `FormattableString` ou vers un autre *handler* est refusée ;
+- une chaîne que le compilateur calcule, comme `$"a {"b"}"`, est une constante, permise partout.
 
 ## Sous-types
 
@@ -915,6 +1069,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 | Suspension de l’invariant | Implicite : une méthode publique d’instance suppose et rétablit `Valid()`. Pas de bloc `expose`. | Le désucrage vers B rend la suspension naturelle et la réentrance est déjà couverte par la précondition `Valid()` de l’appelé. |
 | Arithmétique des contrats | Mathématique. | Un contrat décrit l’intention ; un contrat qui déborde serait lui-même un bug. Pratique d’ACSL, Why3 et Dafny. |
 | Arithmétique de `decimal` | Exacte dans les contrats, arrondie dans le code compilé. | Un contrat reste mathématique. Traiter `decimal` comme un réel partout prouverait `1m / 3 * 3 == 1`, qui est faux. |
+| Arithmétique de `double` et `float` | Celle de la machine, dans les contrats comme dans le code. | Un infini et NaN n’ont pas de valeur exacte. Un `double` traité comme un réel prouverait `x == x` et `0.1 + 0.2 == 0.3`, qui sont faux. |
 | Débordement dans le code | Interdit sauf `unchecked(…)`, y compris en contexte `checked`. L’exécutable ne change pas. | Un débordement silencieux est un bug ; l’opt-out est explicite et localisé. |
 | Visibilité | Un contrat ne mentionne que des membres au moins aussi visibles que la méthode (`ContractVisibilityViolation`). | Un appelant doit pouvoir établir ce qu’on exige de lui. |
 | Exceptions | Toute exception doit être déclarée dans le code vérifié. L’adoption progressive passe par le périmètre (`VerifyContracts`, `[NotVerified]`), pas par un mode permissif. | Une exception non déclarée invalide toute postcondition de l’appelant. |
@@ -928,7 +1083,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 
 Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSupportedInVerifiedCode`), et prévues pour plus tard :
 
-- `async` / `await` et itérateurs `yield` ;
+- itérateurs `yield`, `await foreach` et `await using` ;
 - `Span<T>`, `ref struct`, `unsafe`, pointeurs ;
 - concurrence (threads, `lock`, `volatile`) ;
 - `dynamic` et réflexion ;
@@ -942,9 +1097,9 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| `%` de `double` et `float`, leurs conversions depuis et vers `decimal` et `integer`, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
-| opérateurs sur des valeurs nullables (`a + b` sur `int?`, `??=`), covariance des tableaux | `NotSupportedInVerifiedCode` |
+| opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
 | conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |
@@ -952,6 +1107,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
 | deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
 | classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |
+| tâche qui n’est pas attendue là où elle est créée, méthode qui retourne une tâche sans `async`, `async void`, `await` dans un `foreach` | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |

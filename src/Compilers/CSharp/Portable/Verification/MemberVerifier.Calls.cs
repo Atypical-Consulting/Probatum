@@ -204,7 +204,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>The objects that were allocated and that are not in the frame have kept their state.</summary>
-        private Expr Unchanged(Expr before, ImmutableArray<Expr> items, Expr? constructed = null)
+        /// <param name="start">The state where the frame begins, when it is older than <paramref name="before"/>: the objects that are newer can have changed.</param>
+        private Expr Unchanged(Expr before, ImmutableArray<Expr> items, Expr? constructed = null, Expr? start = null)
         {
             var reference = _logic.CreateBoundVariable("r", Logic.Ref);
             var field = _logic.CreateBoundVariable("f", Logic.Field);
@@ -216,7 +217,31 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var isWritable = items.IsEmpty ? Expr.False : Expr.And(Logic.IsIn(reference, items), Expr.Not(isReadOnly));
             return Expr.ForAll(
                 [reference, field],
-                Expr.Implies(Expr.And(Logic.IsAllocated(before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
+                Expr.Implies(Expr.And(Logic.IsAllocated(start ?? before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
+                [current]);
+        }
+
+        /// <summary>
+        /// The code that runs during an "await" is unknown, and it can write every object that it reaches. Only the read-only fields
+        /// keep their value.
+        /// </summary>
+        private void Suspend()
+        {
+            var before = Snapshot(s_heap, "heap");
+            Emit(new Havoc(s_heap));
+            Assume(Logic.IsGood(s_heap));
+            Assume(ReadOnlyUnchanged(before));
+            Assume(StillAllocated(before));
+        }
+
+        private Expr ReadOnlyUnchanged(Expr before)
+        {
+            var reference = _logic.CreateBoundVariable("r", Logic.Ref);
+            var field = _logic.CreateBoundVariable("f", Logic.Field);
+            var current = Logic.ReadBox(s_heap, reference, field);
+            return Expr.ForAll(
+                [reference, field],
+                Expr.Implies(Expr.And(Logic.IsAllocated(before, reference), Expr.Apply("field.id", Sort.Int, field) < Expr.Int(0)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
                 [current]);
         }
 
@@ -239,7 +264,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             BoundExpression node, MethodSymbol method, Expr? instance, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes, ImmutableArray<Target?> targets, Expr? beforeAllocation = null)
         {
             bool isConstructor = method.MethodKind == MethodKind.Constructor;
-            var resultSort = isConstructor || method.ReturnsVoid ? null : _logic.GetSort(method.ReturnType, node.Syntax);
+            bool isAwaited = _awaited.Contains(node);
+            if (_contracts.IsTaskMethod(method) && !isAwaited)
+                throw Logic.Unsupported(node, "a task that is not awaited where it is created");
+
+            var resultType = _contracts.GetResultType(method);
+            var resultSort = resultType.HasType ? _logic.GetSort(resultType.Type, node.Syntax) : null;
             if (!RequireContract(node, method))
                 return resultSort is null ? null : CreateTemporary("unknown", resultSort);
 
@@ -257,7 +287,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             // A call that writes nothing and returns no object leaves nothing that the caller could observe.
             Expr before = s_heap;
-            if (!items.IsEmpty || isConstructor || resultSort is not null && ContainsReference(method.ReturnType) || !contract.Throws.IsEmpty || targets.Any(t => t is not null))
+            if (isAwaited)
+            {
+                before = Snapshot(s_heap, "heap");
+                Suspend();
+            }
+            else if (!items.IsEmpty || isConstructor || resultType.HasType && ContainsReference(resultType.Type) || !contract.Throws.IsEmpty || targets.Any(t => t is not null))
             {
                 before = Snapshot(s_heap, "heap");
                 ChangeHeap(before, items, isConstructor ? instance : null);
@@ -295,6 +330,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (clause.Content.Condition is { } condition)
                     Assume(_logic.Translate(condition, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result: null, oldArguments)));
 
+                if (isAwaited)
+                    Suspend();
+
                 Throw(exception, clause.Content.Exception, node);
                 _block = origin;
             }
@@ -307,7 +345,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 result = CreateTemporary("result", resultSort);
                 Emit(new Havoc(result));
-                Assume(_logic.GetFacts(result, method.ReturnTypeWithAnnotations, s_heap));
+                Assume(_logic.GetFacts(result, resultType, s_heap));
                 if (_contracts.GetSubsetType(method) is { } subset)
                     Assume(_logic.GetSubsetCondition(subset, result));
             }
@@ -321,7 +359,150 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (isConstructor)
                 AssumeConstructed(method, instance!);
 
+            // Other code can run between the end of the task and the rest of the member.
+            if (isAwaited)
+                Suspend();
+
             return result;
+        }
+
+        /// <summary>The calls that are the operand of an "await".</summary>
+        private readonly HashSet<BoundExpression> _awaited = new(ReferenceEqualityComparer.Instance);
+
+        private Expr EvaluateAwait(BoundAwaitExpression node)
+        {
+            var operand = node.Expression;
+            if (operand is BoundCall { Method: { Name: "ConfigureAwait", MethodKind: MethodKind.Ordinary, ContainingType: var type }, ReceiverOpt: { } receiver, Arguments: [{ ConstantValueOpt: not null }] } && _contracts.IsTask(type))
+                operand = receiver;
+
+            if (operand is not BoundCall call || !_contracts.IsTaskMethod(call.Method))
+                throw Logic.Unsupported(node, "an 'await' whose operand is not a call that returns a task");
+
+            if (!_iterated.IsEmpty)
+                throw Logic.Unsupported(node, "an 'await' in a 'foreach' statement over a collection that other code can change");
+
+            // The other code sees the objects of the member.
+            foreach (var invariant in _logic.GetRequiredInvariants(_method, s_heap, CurrentScope.This, ExitArguments))
+                Check(invariant, VerificationDiagnostic.InvariantMightNotHoldAtCall, node, CurrentContext, _method.ContainingType);
+
+            _awaited.Add(call);
+            return Evaluate(call);
+        }
+
+        private sealed class AwaitFinder : ContractTreeWalker
+        {
+            private bool _isFound;
+
+            internal static bool Find(BoundNode node)
+            {
+                var finder = new AwaitFinder();
+                finder.Visit(node);
+                return finder._isFound;
+            }
+
+            public override BoundNode? VisitAwaitExpression(BoundAwaitExpression node)
+            {
+                _isFound = true;
+                return null;
+            }
+        }
+
+        /// <summary>A call of a local function whose body is being translated.</summary>
+        /// <param name="Handlers">The <c>try</c> statements around the call.</param>
+        private sealed record LocalCall(MethodSymbol Function, Variable? Result, Block End, ImmutableStack<Handler> Handlers);
+
+        private ImmutableStack<LocalCall> _calls = [];
+        private int _localCallCount;
+        private Dictionary<MethodSymbol, BoundBlock>? _localBodies;
+
+        // ponytail: two calls in each function of a chain double the work; a cache of the translation if a real program reaches the limit.
+        private const int MaxLocalCalls = 256;
+
+        /// <summary>The parameters of the member and of the local functions that contain the current statement.</summary>
+        private IEnumerable<ParameterSymbol> VisibleParameters => _method.Parameters.Concat(_calls.SelectMany(c => c.Function.Parameters));
+
+        /// <summary>
+        /// Replaces the call by the body of the function, which has no contract: what it captures is the current state, and what it
+        /// does is known exactly.
+        /// </summary>
+        private Expr EvaluateLocalCall(BoundExpression node, MethodSymbol callee, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes)
+        {
+            var function = callee.OriginalDefinition;
+            _localBodies ??= LocalFunctionCollector.Collect(_body!);
+            var reason = function.IsAsync ? "an asynchronous local function"
+                : function.IsIterator ? "a local function that is an iterator"
+                : function.IsGenericMethod ? "a generic local function"
+                : function.RefKind != RefKind.None || function.Parameters.Any(p => p.RefKind != RefKind.None) ? "a local function with a reference in its signature"
+                : _calls.Any(c => c.Function == (object)function) ? "a recursive local function"
+                : !_localBodies.ContainsKey(function) ? "a local function without body"
+                : ++_localCallCount > MaxLocalCalls ? $"more than {MaxLocalCalls} calls of local functions, with the ones that they contain,"
+                : null;
+            if (reason is not null)
+                throw Logic.Unsupported(node, reason);
+
+            var scope = CurrentScope;
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                var parameter = function.Parameters[i];
+                CheckArgument(nodes[i], arguments[i], parameter, function, CurrentContext);
+
+                // The function can assign its parameter, and "old" is the value that it has received.
+                var value = new Variable($"{parameter.Name}#call{++_lastTemporary}", arguments[i].Sort);
+                var old = CreateTemporary("old." + parameter.Name, value.Sort);
+                Emit(new Assign(value, arguments[i]));
+                Emit(new Assign(old, value));
+                scope = scope with { Variables = scope.Variables.SetItem(parameter, value), OldVariables = scope.OldVariables.SetItem(parameter, old) };
+            }
+
+            var outer = CurrentScope;
+            var locals = _locals;
+            var result = function.ReturnsVoid ? null : CreateTemporary("result", _logic.GetSort(function.ReturnType, node.Syntax));
+            var end = CreateBlock("return");
+            CurrentScope = scope;
+            _calls = _calls.Push(new LocalCall(function, result, end, _handlers));
+            VisitCopy(_localBodies[function]);
+            _calls = _calls.Pop();
+            CurrentScope = outer;
+            _locals = locals;
+            MoveTo(end);
+            return result ?? Expr.True;
+        }
+
+        private void ReturnFromLocal(BoundExpression? value, LocalCall call)
+        {
+            if (value is not null)
+            {
+                var returned = Evaluate(value);
+                if (call.Result is not null)
+                {
+                    CheckValue(value, returned, call.Function.ReturnTypeWithAnnotations, _contracts.GetSubsetType(call.Function), CurrentScope, CurrentContext);
+                    Assign(call.Result, returned);
+                }
+            }
+
+            RunFinally(call.Handlers);
+            _block.Successors.Add(call.End);
+            EndPath();
+        }
+
+        private sealed class LocalFunctionCollector : ContractTreeWalker
+        {
+            private readonly Dictionary<MethodSymbol, BoundBlock> _bodies = new(ReferenceEqualityComparer.Instance);
+
+            internal static Dictionary<MethodSymbol, BoundBlock> Collect(BoundNode node)
+            {
+                var collector = new LocalFunctionCollector();
+                collector.Visit(node);
+                return collector._bodies;
+            }
+
+            public override BoundNode? VisitLocalFunctionStatement(BoundLocalFunctionStatement node)
+            {
+                if ((node.BlockBody ?? node.ExpressionBody) is { } body)
+                    _bodies.Add(node.Symbol, body);
+
+                return base.VisitLocalFunctionStatement(node);
+            }
         }
 
         private bool ContainsReference(TypeSymbol type)

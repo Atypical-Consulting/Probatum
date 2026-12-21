@@ -85,7 +85,7 @@ The counterexample is "possible": a state the solver could not rule out, maybe p
 | `FV0038` | call to a member without contract | move the call to a `[NotVerified]` edge member, write a minimal `contracts for` block, or give your `[NotVerified]` member a contract |
 | `FV0039` | contract mentions a less visible member | expose it through a public `pure` property or `ghost` member |
 | `FV0041` | solver resource limit exceeded | not proved: split the proof (see below) |
-| `FV0049` | construct outside v1 (float, double, async, interpolated string, local function...) | move it to a `[NotVerified]` member with a contract |
+| `FV0049` | construct outside v1 (`yield`, a task that is not awaited at once, interpolated string with a format or an object, recursive local function...) | move it to a `[NotVerified]` member with a contract |
 | `FV0050` | solver missing or not Z3 5.5.0 | setup problem: see the `probatum-setup` skill |
 | `CS9900` | malformed contract | fix the syntax (e.g. `otherwise` must be followed by an exception type; one out-of-band contract per member) |
 

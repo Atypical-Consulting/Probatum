@@ -1,0 +1,76 @@
+// The conversion of a tuple is the one of its components.
+#nullable enable
+
+public class Celsius
+{
+    public int Degrees;
+    public static explicit operator Celsius(Other other) => new Celsius();
+}
+
+public class Other { }
+
+public static class TupleConversions
+{
+    public static void Narrow(int x)
+    {
+        (int, int) wide = (x, 1);
+        (byte, byte) narrow = ((byte, byte))wide;                   //! OverflowPossible
+    }
+
+    public static void NarrowOk(int x)
+        requires 0 <= x && x <= 255
+    {
+        (int, int) wide = (x, 1);
+        (byte, byte) narrow = ((byte, byte))wide;
+        assert narrow.Item1 == x && narrow.Item2 == 1;
+        assert false;                                               //! AssertionMightNotHold
+    }
+
+    public static void Unchecked(int x)
+    {
+        (int, int) wide = (x, 1);
+        var narrow = unchecked(((byte, byte))wide);
+        assert narrow.Item1 <= 255 && narrow.Item2 == 1;
+        assert narrow.Item1 == x;                                   //! AssertionMightNotHold
+    }
+
+    public static void Nested((int, (int, int)?) wide)
+    {
+        var narrow = ((int, (int, byte)?))wide;                     //! OverflowPossible
+    }
+
+    public static void Nullable((int, int)? wide)
+        requires wide == null || wide.Value.Item1 == 3 && wide.Value.Item2 == 4
+    {
+        var narrow = ((byte, byte)?)wide;
+        assert wide == null || narrow != null && narrow.Value.Item1 == 3;
+        assert narrow != null;                                      //! AssertionMightNotHold
+    }
+
+    public static void Widen(int x, int y)
+    {
+        var pair = (x, y);
+        (long, decimal) wide = pair;
+        assert wide.Item1 == x && wide.Item2 == y;
+        (long, int?) optional = pair;
+        assert optional.Item2 == y;
+        assert false;                                               //! AssertionMightNotHold
+    }
+
+    public static void Remove((int?, int) pair)
+    {
+        var value = ((int, int))pair;                               //! NullDereference
+    }
+
+    public static void UserDefined((Other, int) pair)
+    {
+        var converted = ((Celsius, int))pair;                       //! NotSupportedInVerifiedCode
+    }
+
+    public static void Names((int A, int B) pair)
+    {
+        (int C, int D) other = pair;
+        assert other.C == pair.A && other.D == pair.B;
+        assert other.C == other.D;                                  //! AssertionMightNotHold
+    }
+}

@@ -113,7 +113,7 @@ public static class Program
 }
 ```
 
-`[NotVerified]` takes the class out of the proofs. It stands for code that does not use contracts: `Console.WriteLine` has no contract, and interpolated strings are not supported in verified code. The `otherwise` guards protect the account from it.
+`[NotVerified]` takes the class out of the proofs. It stands for code that does not use contracts: `Console.WriteLine` has no contract. The `otherwise` guards protect the account from it.
 
 ## Build and run
 

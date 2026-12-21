@@ -28,7 +28,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 _ when node.ConstantValueOpt is not null => false,
                 BoundAssignmentOperator or BoundCompoundAssignmentOperator or BoundIncrementOperator or BoundNullCoalescingAssignmentOperator
-                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression => true,
+                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression or BoundInterpolatedString or BoundAwaitExpression => true,
                 BoundConditionalOperator conditional => HasEffects(conditional.Condition) || HasEffects(conditional.Consequence) || HasEffects(conditional.Alternative),
                 BoundNullCoalescingOperator coalescing => HasEffects(coalescing.LeftOperand) || HasEffects(coalescing.RightOperand),
                 BoundConditionalAccess access => HasEffects(access.Receiver) || HasEffects(access.AccessExpression),
@@ -109,6 +109,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     return CreateArray(node, (ArrayTypeSymbol)collection.Type, EvaluateAll(collection.Elements.SelectAsArray(e => (BoundExpression)e)), collection.Elements.SelectAsArray(e => (BoundExpression)e));
 
+                case BoundInterpolatedString interpolation:
+                    return EvaluateInterpolation(interpolation);
+
+                case BoundAwaitExpression awaitExpression:
+                    return EvaluateAwait(awaitExpression);
+
                 case BoundThrowExpression throwExpression:
                     EvaluateThrow(throwExpression.Expression, node);
                     return CreateTemporary("unreachable", _logic.GetSort(node.Type ?? throw Logic.Unsupported(node, "this 'throw' expression")));
@@ -177,7 +183,39 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 BoundIndexerAccess indexer => SortArguments(indexer.Arguments, values, indexer.ArgsToParamsOpt, indexer.ArgumentRefKindsOpt, indexer.Expanded, callee, node),
                 _ => (values, operands, []),
             };
-            return EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
+            return callee.MethodKind == MethodKind.LocalFunction ? EvaluateLocalCall(node, callee, arguments, nodes) : EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
+        }
+
+        /// <summary>
+        /// The text is unknown, and each evaluation gives another one: the format of a number depends on the current culture,
+        /// which is not a part of the state that the contracts describe.
+        /// </summary>
+        private Expr EvaluateInterpolation(BoundInterpolatedString node)
+        {
+            Logic.ThrowIfErroneous(node);
+            if (_isPure)
+                throw Logic.UnsupportedInterpolation(node);
+
+            // A handler of the project would run its own code.
+            if (node.InterpolationData?.BuilderType is { DeclaringCompilation: not null })
+                throw Logic.Unsupported(node, "an interpolated string with a handler of the project");
+
+            var holes = ContractTreeWalker.GetHoles(node);
+            foreach (var (value, syntax) in holes)
+            {
+                if (syntax is not { AlignmentClause: null, FormatClause: null })
+                    throw Logic.Unsupported(value, "an alignment or a format in an interpolated string");
+
+                // The other types would call a method 'ToString' that is not known. An enumeration has no special type.
+                if (value.Type is not { SpecialType: SpecialType.System_String or SpecialType.System_Boolean or SpecialType.System_Decimal } && Logic.GetRange(value.Type?.SpecialType ?? SpecialType.None) is null)
+                    throw Logic.Unsupported(value, $"a value of type '{value.Type}' in an interpolated string");
+            }
+
+            EvaluateAll(holes.SelectAsArray(h => h.Value));
+            var result = CreateTemporary("text", _logic.GetSort(node.Type!, node.Syntax));
+            Emit(new Havoc(result));
+            Assume(Expr.Not(Expr.Equal(result, _logic.GetNull(node.Type!)!)));
+            return result;
         }
 
         private static IReadOnlyDictionary<BoundExpression, Expr> AddValues(IReadOnlyDictionary<BoundExpression, Expr>? existing, ImmutableArray<BoundExpression> nodes, ImmutableArray<Expr> values)
@@ -514,29 +552,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private Expr EvaluateIncrement(BoundIncrementOperator node, bool isUsed)
         {
-            if (node.OperatorKind.IsLifted() || node.OperatorKind.IsUserDefined() && !(node.MethodOpt is { } method && _contracts.IsIntrinsic(method)))
+            if (node.OperatorKind.IsUserDefined() && !(node.MethodOpt is { } method && _contracts.IsIntrinsic(method)))
                 throw Logic.Unsupported(node, "this operator");
 
             var target = EvaluateTarget(node.Operand, isStable: true);
             var value = Read(target, node.Operand);
-            if (value.Sort != Sort.Int && value.Sort != Sort.Real)
-                throw Logic.Unsupported(node, "this operator");
-
             var kind = node.OperatorKind.Operator();
-            var one = value.Sort == Sort.Int ? Expr.Int(1) : _logic.GetDecimal(1);
-            var result = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + one : value - one;
-            if (value.Sort == Sort.Real)
-            {
-                CheckDecimal(node, result, node.Type, CurrentScope, CurrentContext);
-                if (CurrentScope.IsCompiled)
-                    result = Logic.Round(result);
-            }
-            else
-            {
-                CheckOverflow(node, result, node.Type, CurrentContext);
-                if (Logic.IsUnchecked(node.Syntax))
-                    result = Logic.Wrap(result, node.Type);
-            }
+            var result = node.OperatorKind.IsLifted() && node.Type.IsNullableType()
+                ? _logic.Lift(value, node.Type, v => Increment(node, v, node.Type.GetNullableUnderlyingType(), CurrentContext.Assume(Expr.Not(Expr.Equal(value, _logic.GetNullable(node.Type).None)))))
+                : Increment(node, value, node.Type, CurrentContext);
 
             var used = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PostfixDecrement ? value : result;
             if (isUsed)
@@ -546,23 +570,52 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return used;
         }
 
+        private Expr Increment(BoundIncrementOperator node, Expr value, TypeSymbol type, Context context)
+        {
+            if (value.Sort == Logic.Floating)
+            {
+                var operation = node.OperatorKind.Operator() is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? BinaryOperatorKind.Addition : BinaryOperatorKind.Subtraction;
+                return Logic.GetFloatingResult(operation, value, _logic.GetFloating(1, type), type)!;
+            }
+
+            if (value.Sort != Sort.Int && value.Sort != Sort.Real)
+                throw Logic.Unsupported(node, "this operator");
+
+            var one = value.Sort == Sort.Int ? Expr.Int(1) : _logic.GetDecimal(1);
+            var result = node.OperatorKind.Operator() is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + one : value - one;
+            if (value.Sort == Sort.Real)
+            {
+                CheckDecimal(node, result, type, CurrentScope, context);
+                if (CurrentScope.IsCompiled)
+                    result = Logic.Round(result);
+            }
+            else
+            {
+                CheckOverflow(node, result, type, context);
+                if (Logic.IsUnchecked(node.Syntax))
+                    result = Logic.Wrap(result, type);
+            }
+
+            return result;
+        }
+
         private Expr EvaluateCoalescingAssignment(BoundNullCoalescingAssignmentOperator node)
         {
             var target = EvaluateTarget(node.LeftOperand, isStable: false);
             var value = Snapshot(Read(target, node.LeftOperand));
             var type = node.LeftOperand.Type!;
-            if (type.IsNullableType())
-                throw Logic.Unsupported(node, "the operator '??=' on a nullable value");
 
+            // "x ??= 1" has the type int when x is an int?.
+            bool hasContent = type.IsNullableType() && !node.Type!.IsNullableType();
             return Choose(
-                Expr.Equal(value, _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this assignment")), value.Sort,
+                Expr.Equal(value, _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this assignment")), _logic.GetSort(node.Type!, node.Syntax),
                 () =>
                 {
                     var result = Snapshot(Evaluate(node.RightOperand));
-                    Write(target, result, node.RightOperand);
+                    Write(target, hasContent ? Expr.Apply(_logic.GetNullable(type).Some, value.Sort, result) : result, node.RightOperand);
                     return result;
                 },
-                () => value);
+                () => hasContent ? _logic.GetNullableValue(value, type) : value);
         }
 
         private Expr EvaluateDeconstruction(BoundDeconstructionAssignmentOperator node)

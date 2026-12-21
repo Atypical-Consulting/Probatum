@@ -55,15 +55,55 @@
 24-decimal.cs(52) Decimals.AverageOk: 0 -> (0 + 1)
 24-decimal.cs(52) Decimals.AverageOk: 1000 -> (1000 + 1)
 24-decimal.cs(53) Decimals.AverageOk: 0 -> (0 + 1)
-24-decimal.cs(83) Purse.Add: 0 -> (0 + 1)
-24-decimal.cs(83) Purse.Add: 1000000 -> (1000000 + 1)
+24-decimal.cs(102) Purse.Add: 0 -> (0 + 1)
+24-decimal.cs(102) Purse.Add: 1000000 -> (1000000 + 1)
+25-chaines-interpolees.cs(16) Interpolation.Withdraw: 0 -> (0 + 1)
+25-chaines-interpolees.cs(58) Interpolation.Twice: 0 -> (0 + 1)
+25-chaines-interpolees.cs(58) Interpolation.Twice: 100 -> (100 + 1)
+26-nullables.cs(10) Nullables.Add: 0 -> (0 + 1)
+26-nullables.cs(10) Nullables.Add: 0 <= b -> >
+26-nullables.cs(10) Nullables.Add: 1000 -> (1000 + 1)
+26-nullables.cs(25) Nullables.Ratio: 0 -> (0 + 1)
+26-nullables.cs(32) Nullables.Discount: 0 -> (0 + 1)
+26-nullables.cs(33) Nullables.Discount: 0 -> (0 + 1)
+26-nullables.cs(74) Nullables.Steps: 0 -> (0 + 1)
+26-nullables.cs(74) Nullables.Steps: 0 <= x -> >
+26-nullables.cs(74) Nullables.Steps: 1000 -> (1000 + 1)
+26-nullables.cs(9) Nullables.Add: 0 -> (0 + 1)
+26-nullables.cs(9) Nullables.Add: 0 <= a -> >
+26-nullables.cs(9) Nullables.Add: 1000 -> (1000 + 1)
+26-nullables.cs(95) Nullables.NarrowOk: 0 -> (0 + 1)
+24-decimal.cs(67) Decimals.WholeUnits: 0 -> (0 + 1)
+24-decimal.cs(67) Decimals.WholeUnits: 1000000 -> (1000000 + 1)
+24-decimal.cs(73) Decimals.Fraction: 0 -> (0 + 1)
+24-decimal.cs(83) Decimals.ToFiveCents: 0 -> (0 + 1)
+24-decimal.cs(83) Decimals.ToFiveCents: 1000000 -> (1000000 + 1)
+27-fonctions-locales.cs(9) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(9) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+28-async.cs(32) Orders.Total: 0 -> (0 + 1)
+28-async.cs(33) Orders.Total: 0 -> (0 + 1)
+28-async.cs(58) Orders.PriceOrZero: 0 -> (0 + 1)
+29-virgule-flottante.cs(9) FloatingPoint.Discount: 0 -> (0 + 1)
+29-virgule-flottante.cs(9) FloatingPoint.Discount: 1000000 -> (1000000 + 1)
+29-virgule-flottante.cs(10) FloatingPoint.Discount: 0 -> (0 + 1)
+29-virgule-flottante.cs(16) FloatingPoint.Average: 0 -> (0 + 1)
+29-virgule-flottante.cs(17) FloatingPoint.Average: 0 -> (0 + 1)
+29-virgule-flottante.cs(48) FloatingPoint.RatioOk: 0 -> (0 + 1)
+29-virgule-flottante.cs(49) FloatingPoint.RatioOk: 1 -> (1 + 1)
+29-virgule-flottante.cs(49) FloatingPoint.RatioOk: 1000000 -> (1000000 + 1)
+29-virgule-flottante.cs(58) FloatingPoint.RoundOk: 0 -> (0 + 1)
+29-virgule-flottante.cs(58) FloatingPoint.RoundOk: 1000 -> (1000 + 1)
+29-virgule-flottante.cs(64) FloatingPoint.Max: 0 -> (0 + 1)
 
 # The precondition is only there for the reader: the order is kept without it, the body tests the sum itself, or the body is empty.
 24-decimal.cs(8) Decimals.Deposit: 0 <= balance -> >
 24-decimal.cs(52) Decimals.AverageOk: total <= 1000 -> >
-24-decimal.cs(83) Purse.Add: cents <= 1000000 -> >
-24-decimal.cs(107) DecimalGuards.GuardedOk: a > 1.5m -> <=
-24-decimal.cs(107) DecimalGuards.GuardedOk: requires a > 1.5m otherwise ArgumentException -> nothing
+24-decimal.cs(102) Purse.Add: cents <= 1000000 -> >
+24-decimal.cs(126) DecimalGuards.GuardedOk: a > 1.5m -> <=
+24-decimal.cs(126) DecimalGuards.GuardedOk: requires a > 1.5m otherwise ArgumentException -> nothing
+24-decimal.cs(83) Decimals.ToFiveCents: price <= 1000000 -> >
 
 # Another property of the same code, which is also true: it is weaker, or the facts imply it too.
 12-invariants-classe.cs(107) Gauge.InRange: 100 -> (100 + 1)
@@ -88,6 +128,13 @@
 16-arithmetique.cs(58) Arithmetic.Truncation: 2 -> (2 + 1)
 19-heritage.cs(52) Weaker.F: 0 -> (0 + 1)
 24-decimal.cs(10) Decimals.Deposit: 2000000 -> (2000000 + 1)
+24-decimal.cs(68) Decimals.WholeUnits: 1 -> (1 + 1)
+24-decimal.cs(74) Decimals.Fraction: 1 -> (1 + 1)
+28-async.cs(34) Orders.Total: 100000 -> (100000 + 1)
+29-virgule-flottante.cs(18) FloatingPoint.Average: 100 -> (100 + 1)
+29-virgule-flottante.cs(50) FloatingPoint.RatioOk: 1 -> (1 + 1)
+29-virgule-flottante.cs(59) FloatingPoint.RoundOk: 1001 -> (1001 + 1)
+29-virgule-flottante.cs(66) FloatingPoint.Max: 0 -> (0 + 1)
 
 # No contract gives the value: the callers of a transparent function see its new definition, and the other members promise nothing.
 00-compatibilite.cs(17) Compat.Locals: 2 -> (2 + 1)
@@ -155,3 +202,4 @@
 19-heritage.cs(53) Weaker.F: 0 -> (0 + 1)
 19-heritage.cs(53) Weaker.F: 1 -> (1 + 1)
 22-perimetre.cs(19) Perimeter.Prelude: s[0] == ' ' -> !=
+29-virgule-flottante.cs(22) FloatingPoint.Average: 2 -> (2 + 1)

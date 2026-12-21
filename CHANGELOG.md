@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.3.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.2.0...v1.3.0) (2026-12-21)
+
+
+### Added
+
+* **verifier:** support async and await ([#12](https://github.com/Atypical-Consulting/Probatum/issues/12)) ([5bc4b02](https://github.com/Atypical-Consulting/Probatum/commit/5bc4b02240331982ec4d6ea99a8e7b143caf9cca))
+* **verifier:** support double and float ([#13](https://github.com/Atypical-Consulting/Probatum/issues/13)) ([bc6428e](https://github.com/Atypical-Consulting/Probatum/commit/bc6428e220b4d32d3edd73979a019b4caa277b21))
+* **verifier:** support the interpolated strings ([#7](https://github.com/Atypical-Consulting/Probatum/issues/7)) ([7849b15](https://github.com/Atypical-Consulting/Probatum/commit/7849b15f2de12d3c54c3cca633ed855b23462a0b))
+* **verifier:** support the local functions ([#10](https://github.com/Atypical-Consulting/Probatum/issues/10)) ([98ceb8c](https://github.com/Atypical-Consulting/Probatum/commit/98ceb8c98dfa388d877051a54bdcf9478293dde2))
+* **verifier:** support the operators of the nullable value types ([#8](https://github.com/Atypical-Consulting/Probatum/issues/8)) ([94b1684](https://github.com/Atypical-Consulting/Probatum/commit/94b168431c6d542013d27b6c2c6055e8f9f16e9d))
+* **verifier:** support the remainder and the conversions of decimal ([#9](https://github.com/Atypical-Consulting/Probatum/issues/9)) ([b97e8da](https://github.com/Atypical-Consulting/Probatum/commit/b97e8daea1a5181f9bf85a9aaee81d68c8f8a99f))
+
+
+### Fixed
+
+* **verifier:** check the range of the conversions from and to nullable values ([94b1684](https://github.com/Atypical-Consulting/Probatum/commit/94b168431c6d542013d27b6c2c6055e8f9f16e9d))
+* **verifier:** convert the components of the tuples ([bc6428e](https://github.com/Atypical-Consulting/Probatum/commit/bc6428e220b4d32d3edd73979a019b4caa277b21))
+* **verifier:** negate the patterns with `not` once ([bc6428e](https://github.com/Atypical-Consulting/Probatum/commit/bc6428e220b4d32d3edd73979a019b4caa277b21))
+* **verifier:** support the loops and the switches of finally and catch blocks ([98ceb8c](https://github.com/Atypical-Consulting/Probatum/commit/98ceb8c98dfa388d877051a54bdcf9478293dde2))
+
 ## [1.2.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.1.0...v1.2.0) (2026-12-21)
 
 

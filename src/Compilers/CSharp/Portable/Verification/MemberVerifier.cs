@@ -96,7 +96,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var verifier = new MemberVerifier(contracts, method);
             verifier.Translate(() =>
             {
-                verifier.CheckSignature();
+                verifier.CheckSignature(hasBody: body is not null);
                 verifier.TranslateContract();
                 verifier.TranslateOverride();
                 if (body is not null)
@@ -128,17 +128,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             => _errors.Add(new ProofObligation(diagnostic, location, Related: null, [.. arguments]));
 
         /// <summary>The constructs that are visible in the signature are reported once, and the body is not analyzed.</summary>
-        private void CheckSignature()
+        private void CheckSignature(bool hasBody)
         {
-            var reason = _method.IsAsync ? "an asynchronous method"
-                : _method.IsIterator ? "an iterator"
+            bool isTask = _contracts.IsTaskMethod(_method);
+            var reason = _method.IsIterator ? "an iterator"
+                : _method.IsAsync && !isTask ? "an asynchronous method that is pure, or that does not return a task,"
+                : !_method.IsAsync && isTask && hasBody ? "a method that returns a task and is not 'async'"
+                : _contract.BaseMethods.Any(m => _contracts.IsTaskMethod(m) != isTask) ? "a task that replaces the result of another type"
                 : _method.RefKind != RefKind.None ? "a method that returns a reference"
                 : _method.IsVararg ? "a method with a variable number of arguments"
                 : null;
             if (reason is not null)
                 throw new UnsupportedConstructException(null, reason);
 
-            foreach (var type in _method.Parameters.Select(p => p.Type).Concat(_method.ReturnsVoid ? [] : [_method.ReturnType]))
+            foreach (var type in _method.Parameters.Select(p => p.Type).Concat(_contracts.GetResultType(_method) is { HasType: true } result ? [result.Type] : []))
             {
                 // The type of a delegate without contract is accepted: it can be stored, but not called.
                 if (type.ContainsDynamic())
@@ -369,7 +372,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             => _logic.CreateScope(origin, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result, EntryArguments);
 
         private Variable? GetResult()
-            => _method.ReturnsVoid || _isConstructor || _method.MethodKind == MethodKind.StaticConstructor ? null : new Variable(".result", _logic.GetSort(_method.ReturnType));
+            => _contracts.GetResultType(_method) is { HasType: true } type ? new Variable(".result", _logic.GetSort(type.Type)) : null;
 
         /// <summary>Checks that each clause has a meaning, under the assumption of the clauses that precede it.</summary>
         private void TranslateContract()
@@ -395,7 +398,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (!own.Ensures.IsEmpty || own.Throws.Any(t => t.Condition is not null))
             {
-                if (!_isPure)
+                if (_contracts.IsTaskMethod(_method))
+                    Suspend();
+                else if (!_isPure)
                     ChangeHeap(s_oldHeap, GetFrame(), _isConstructor ? CurrentScope.This : null);
 
                 foreach (var parameter in _method.Parameters)
@@ -412,7 +417,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     var result = GetResult();
                     if (result is not null)
                     {
-                        Assume(_logic.GetFacts(result, _method.ReturnTypeWithAnnotations, s_heap));
+                        Assume(_logic.GetFacts(result, _contracts.GetResultType(_method), s_heap));
                         if (_contracts.GetSubsetType(_method) is { } subset)
                             Assume(_logic.GetSubsetCondition(subset, result));
 

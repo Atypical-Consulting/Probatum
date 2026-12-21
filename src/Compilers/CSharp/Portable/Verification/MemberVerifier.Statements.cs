@@ -20,7 +20,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The <c>try</c> statements that contain the current statement.</summary>
         private ImmutableStack<Handler> _handlers = [];
 
-        private sealed record Handler(ImmutableArray<BoundCatchBlock> Catches, BoundBlock? Finally, Block End);
+        /// <param name="Calls">The calls of local functions that contain the statement.</param>
+        private sealed record Handler(ImmutableArray<BoundCatchBlock> Catches, BoundBlock? Finally, Block End, ImmutableStack<LocalCall> Calls);
+
+        private BoundBlock? _body;
 
         /// <summary>The target of a jump, with the <c>try</c> statements around it.</summary>
         private readonly Dictionary<LabelSymbol, (Block Block, ImmutableStack<Handler>? Handlers)> _labels = new(ReferenceEqualityComparer.Instance);
@@ -34,6 +37,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             foreach (var clause in _contract.Requires)
                 Assume(_logic.Translate(clause.Content.Condition, CreateEntryScope(clause.Origin)));
 
+            _body = body;
             _frames = [new Frame(s_oldHeap, GetFrame())];
             _isGhost = _contracts.IsGhost(_method);
             foreach (var initializer in initializers)
@@ -67,13 +71,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             switch (node)
             {
-                case null or BoundNoOpStatement:
+                case null or BoundNoOpStatement or BoundLocalFunctionStatement:
                     break;
 
                 case BoundBlock block:
-                    if (!block.LocalFunctions.IsEmpty)
-                        throw new UnsupportedConstructException(block.LocalFunctions[0].GetNonNullSyntaxNode(), "a local function");
-
                     var revealed = CurrentScope.Revealed;
                     var locals = _locals;
                     VisitAll(block.Statements);
@@ -258,6 +259,65 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return target.Block;
         }
 
+        /// <summary>
+        /// Visits a block that is translated once for each path that enters it, such as a <c>finally</c> block: each copy has its own labels.
+        /// No jump enters such a block.
+        /// </summary>
+        private void VisitCopy(BoundBlock? body)
+        {
+            if (body is null)
+                return;
+
+            foreach (var label in LabelCollector.Collect(body))
+            {
+                _labels.Remove(label);
+                _placedLabels.Remove(label);
+            }
+
+            Visit(body);
+        }
+
+        private sealed class LabelCollector : ContractTreeWalker
+        {
+            private readonly List<LabelSymbol> _labels = [];
+
+            internal static List<LabelSymbol> Collect(BoundNode node)
+            {
+                var collector = new LabelCollector();
+                collector.Visit(node);
+                return collector._labels;
+            }
+
+            public override BoundNode? Visit(BoundNode? node)
+            {
+                switch (node)
+                {
+                    case BoundLoopStatement loop:
+                        _labels.Add(loop.BreakLabel);
+                        _labels.Add(loop.ContinueLabel);
+                        break;
+
+                    case BoundSwitchStatement statement:
+                        _labels.Add(statement.BreakLabel);
+                        break;
+
+                    case BoundSwitchLabel label:
+                        _labels.Add(label.Label);
+                        break;
+
+                    case BoundLabelStatement label:
+                        _labels.Add(label.Label);
+                        break;
+
+                    case BoundLabeledStatement label:
+                        _labels.Add(label.Label);
+                        break;
+                }
+
+                return base.Visit(node);
+            }
+        }
+
         private void DeclareLabel(LabelSymbol label) => _labels[label] = (GetLabel(label), _handlers);
 
         private void PlaceLabel(LabelSymbol label)
@@ -269,7 +329,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (label is SourceLabelSymbol)
             {
                 var variables = CurrentScope.Variables;
-                foreach (var symbol in _locals.Cast<Symbol>().Concat(_method.Parameters))
+                foreach (var symbol in _locals.Cast<Symbol>().Concat(VisibleParameters))
                 {
                     var current = symbol is LocalSymbol local ? _logic.GetLocal(local, CurrentScope) : CurrentScope.Variables[symbol];
                     variables = variables.SetItem(symbol, Keep($".{label.Name}.{symbol.Name}", current));
@@ -305,7 +365,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             while (_handlers != target && !_handlers.IsEmpty)
             {
                 _handlers = _handlers.Pop(out var handler);
-                Visit(handler.Finally);
+                VisitCopy(handler.Finally);
             }
 
             _handlers = origin;
@@ -313,11 +373,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void Return(BoundExpression? value, BoundNode node)
         {
+            if (!_calls.IsEmpty)
+            {
+                ReturnFromLocal(value, _calls.Peek());
+                return;
+            }
+
             var result = GetResult();
             if (value is not null && result is not null)
             {
                 var returned = Evaluate(value);
-                CheckValue(value, returned, _method.ReturnTypeWithAnnotations, _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
+                CheckValue(value, returned, _contracts.GetResultType(_method), _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
                 CheckOwned(value, returned, container: null);
                 Assign(result, returned);
             }
@@ -379,9 +445,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void Throw(Expr exception, TypeSymbol type, BoundNode node)
         {
             var origin = _handlers;
+            var calls = _calls;
             while (!_handlers.IsEmpty)
             {
                 _handlers = _handlers.Pop(out var handler);
+                _calls = handler.Calls;
                 var outer = _handlers;
                 foreach (var clause in handler.Catches)
                 {
@@ -417,11 +485,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(condition);
                     }
 
-                    Visit(clause.Body);
+                    VisitCopy(clause.Body);
                     _locals = locals;
                     _caught.Pop();
                     _handlers = outer;
-                    Visit(handler.Finally);
+                    VisitCopy(handler.Finally);
                     _block.Successors.Add(handler.End);
 
                     StartBlock(rest);
@@ -430,6 +498,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(Expr.False);
                         EndPath();
                         _handlers = origin;
+                        _calls = calls;
                         return;
                     }
 
@@ -437,10 +506,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(Expr.Not(_logic.IsInstance(exception, clause.ExceptionTypeOpt!)));
                 }
 
-                Visit(handler.Finally);
+                VisitCopy(handler.Finally);
             }
 
             _handlers = origin;
+            _calls = calls;
 
             // The caller only knows the exceptions that are declared.
             bool isDeclared = false;
@@ -486,10 +556,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             var end = CreateBlock("endtry");
             var outer = _handlers;
-            _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end));
+            _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end, _calls));
             Visit(node.TryBlock);
             _handlers = outer;
-            Visit(node.FinallyBlockOpt);
+            VisitCopy(node.FinallyBlockOpt);
             MoveTo(end);
         }
 
@@ -625,9 +695,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope)))
-                .Concat(_method.Parameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
+                .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
-                .Concat(_frames.Select(f => Unchanged(f.Heap, f.Items)))
+                // An asynchronous member only knows its own writes, until the next "await".
+                .Concat(AwaitFinder.Find(node) ? [ReadOnlyUnchanged(before)] : _frames.Select(f => _method.IsAsync ? Unchanged(before, f.Items, start: f.Heap) : Unchanged(f.Heap, f.Items)))
                 .Concat(facts)
                 .ToImmutableArray();
 
@@ -719,7 +790,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void VisitForEach(BoundForEachStatement node)
         {
             var expression = node.Expression is BoundConversion { Conversion.IsImplicit: true, Operand: var inner } ? inner : node.Expression;
-            if (node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
+            if (node.EnumeratorInfoOpt is { IsAsync: true } || node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
                 throw Logic.Unsupported(node, "this 'foreach' statement");
 
             var collection = Snapshot(Evaluate(expression), "collection");

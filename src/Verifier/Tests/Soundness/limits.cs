@@ -16,15 +16,6 @@ public class Derived : Parent { }
 
 public static class Limits
 {
-    public static double Float(double x) => x;            //! NotSupportedInVerifiedCode
-    public static string Interpolated(int x) => $"{x}";   //! NotSupportedInVerifiedCode
-
-    public static int Local()
-    {
-        int F() => 1;                                     //! NotSupportedInVerifiedCode
-        return F();
-    }
-
     public static void Set(ref int x, ref int y) { x = 1; y = 2; }
 
     public static void SameVariable()
@@ -32,8 +23,6 @@ public static class Limits
         int a = 0;
         Set(ref a, ref a);                                //! NotSupportedInVerifiedCode
     }
-
-    public static int? Lifted(int? a) => a + 1;           //! NotSupportedInVerifiedCode
 
     public static void Covariance(string[] a)
     {

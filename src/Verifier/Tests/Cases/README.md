@@ -54,6 +54,11 @@ Où chaque diagnostic est attendu :
 | 22-perimetre.cs | `MissingContract`, prélude, `[NotVerified]`, délégués, hors v1 |
 | 23-foreach.cs | `foreach` avec `ghost index` |
 | 24-decimal.cs | `decimal` : arrondi, exactitude, débordement, conversions |
+| 25-chaines-interpolees.cs | chaînes interpolées : texte opaque, trous |
+| 26-nullables.cs | opérateurs et conversions des types valeur nullables, `??=` |
+| 27-fonctions-locales.cs | fonctions locales : captures, `return`, exceptions |
+| 28-async.cs | `async` et `await` : contrat de la valeur attendue, interférences |
+| 29-virgule-flottante.cs | `double` et `float` : arrondi, infinis, NaN, conversions |
 
 ## Choix sémantiques figés par ces tests
 

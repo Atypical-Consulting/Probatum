@@ -117,6 +117,142 @@ public sealed class EmitTests
     }
 
     [Fact]
+    public void InterpolatedStringsKeepTheirText()
+    {
+        var assembly = Load("""
+            #nullable enable
+            public static class Texts
+            {
+                public static string Describe(string? name, int count, bool isOpen) => $"{name}: {count}, {isOpen}";
+            }
+            """);
+
+        Assert.Equal("a: 3, True", Invoke(assembly.GetType("Texts")!, "Describe", "a", 3, true));
+        Assert.Equal(": 3, False", Invoke(assembly.GetType("Texts")!, "Describe", null, 3, false));
+    }
+
+    [Fact]
+    public void LocalFunctionsAreErasedLikeTheirMember()
+    {
+        var assembly = Load("""
+            public static class Local
+            {
+                public static int Sum(int n)
+                    requires 0 <= n && n <= 100
+                    ensures result == 2 * n
+                {
+                    int sum = 0;
+                    ghost int calls = 0;
+                    void Count(int limit)
+                    {
+                        int start = sum;
+                        while (limit > 0)
+                            invariant 0 <= limit && limit <= old(limit)
+                            invariant sum == start + old(limit) - limit
+                        {
+                            sum++;
+                            limit--;
+                        }
+                        assert limit == 0;
+                        calls = calls + 1;
+                    }
+                    Count(n);
+                    Count(n);
+                    assert calls == 2;
+                    return sum;
+                }
+            }
+            """);
+
+        Assert.Equal(14, Invoke(assembly.GetType("Local")!, "Sum", 7));
+    }
+
+    [Fact]
+    public async Task AsynchronousMembersKeepTheirBehavior()
+    {
+        var assembly = Load("""
+            using System.Threading.Tasks;
+            public static class Later
+            {
+                public static async Task<int> Half(int n)
+                    requires n >= 0 otherwise ArgumentException
+                    ensures 2 * result <= n
+                {
+                    int half = 0;
+                    ghost int start = n;
+                    while (n >= 2)
+                        invariant 0 <= n && 2 * half + n == start
+                    {
+                        n -= 2;
+                        half += await One();
+                    }
+                    assert n >= 0;
+                    return half;
+                }
+
+                public static async ValueTask<int> One() ensures result == 1 => 1;
+            }
+            """);
+
+        Assert.Equal(3, await (Task<int>)Invoke(assembly.GetType("Later")!, "Half", 7)!);
+
+        // The guard is a part of the body: the task contains its exception.
+        await Assert.ThrowsAsync<ArgumentException>(() => (Task<int>)Invoke(assembly.GetType("Later")!, "Half", -1)!);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheContractOfATaskIsKnownInAnotherAssembly(bool isCompiled)
+    {
+        var library = Compile("AsyncLibrary", """
+            using System.Threading.Tasks;
+            public class Clock
+            {
+                public int Ticks;
+                public async Task<int> Next() ensures result == 1 => 1;
+            }
+            """);
+        Assert.Empty(GetErrors(library));
+        Assert.Equal(["9: AssertionMightNotHold"], GetErrors(Compile("AsyncClient", """
+            using System.Threading.Tasks;
+            public static class Client
+            {
+                public static async Task Run(Clock clock)
+                {
+                    int ticks = clock.Ticks;
+                    int next = await clock.Next();
+                    assert next == 1;
+                    assert clock.Ticks == ticks;
+                }
+            }
+            """, Reference(library, isCompiled))));
+    }
+
+    /// <summary>The compiler uses the handler of the project when there is one: its code is not known.</summary>
+    [Fact]
+    public void AnInterpolatedStringHandlerOfTheProjectIsNotTrusted()
+        => Assert.Equal(["4: NotSupportedInVerifiedCode"], GetErrors(Compile("Handler", """
+            #nullable enable
+            public static class Texts
+            {
+                public static string Describe(int count) => $"{count}";
+            }
+
+            namespace System.Runtime.CompilerServices
+            {
+                [NotVerified]
+                public struct DefaultInterpolatedStringHandler
+                {
+                    public DefaultInterpolatedStringHandler(int literalLength, int formattedCount) { }
+                    public void AppendLiteral(string value) { }
+                    public void AppendFormatted<T>(T value) => throw new Exception();
+                    public string ToStringAndClear() => null!;
+                }
+            }
+            """)));
+
+    [Fact]
     public void GuardsAreCompiledCode()
     {
         // The ghost state does not exist, the arithmetic is the one of the machine, and the exception must be created.

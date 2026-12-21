@@ -15,7 +15,7 @@ public class PreludeTests
 {
     private const string Declarations =
         "(h Heap) (k Heap) (r Ref) (q Ref) (f Field) (g Field) (v Val) (i Int) (j Int) (n Int) (x Int) (y Int) (c Str) (d Closure) (e Closure) "
-        + "(s Seq<Int>) (t Seq<Int>) (w Seq<Int>) (a Set<Int>) (b Set<Int>) (m Multiset<Int>) (o Multiset<Int>) (p Map<Int,Int>) (u Map<Int,Int>) (A Real) (B Real)";
+        + "(s Seq<Int>) (t Seq<Int>) (w Seq<Int>) (a Set<Int>) (b Set<Int>) (m Multiset<Int>) (o Multiset<Int>) (p Map<Int,Int>) (u Map<Int,Int>) (A Real) (B Real) (X Floating) (Y Floating)";
 
     /// <summary>The name of the axiom, the hypothesis and the conclusion.</summary>
     private static readonly (string Axiom, string Hypothesis, string Conclusion)[] s_facts =
@@ -40,6 +40,32 @@ public class PreludeTests
         ("decimal.negate_value", "(= (round A) A)", "(= (round (decimal.negate<Real> A)) (- A))"),
         ("decimal.of_int_value", "(< 0 n)", "(<= 1.0 (decimal.of_int<Real> n))"),
         ("decimal.of_int_exact", "(and (<= 0 n) (<= n 1000) (<= A (decimal.of_int<Real> n)))", "(<= (round A) (decimal.of_int<Real> n))"),
+        ("decimal.truncate_value", "(and (<= 2.5 A) (< A 3.0))", "(= (decimal.truncate<Real> A) 2)"),
+        ("decimal.rem_value", "(= A 7.5)", "(= (decimal.rem<Real> A 2.0) 1.5)"),
+        ("float.kind_values", "(and (not (= (float.kind<Floating> X) 0)) (not (= (float.kind<Floating> X) 1)) (not (= (float.kind<Floating> X) 2)))", "(= (float.kind<Floating> X) (- 1))"),
+        ("float.max_value", "(<= A 1.0)", "(<= A (float.max<Floating> 32))"),
+        ("float.value_range", "(= (float.kind<Floating> X) 0)", "(<= (float.value<Floating> X) (float.max<Floating> 64))"),
+        ("float.round_monotone", "(and (= (float.round<Floating> 64 A) A) (<= 0.0 B))", "(<= A (float.round<Floating> 64 (+ A B)))"),
+        ("float.round_twice", "(= A (float.round<Floating> 64 (/ 1.0 3.0)))", "(= (float.round<Floating> 64 A) A)"),
+        ("float.round_error", "(and (<= 0.0 A) (<= A 1000.0))", "(<= (float.round<Floating> 32 A) 1001.0)"),
+        ("float.round_zero", "(<= 0.0 A)", "(<= 0.0 (float.round<Floating> 32 A))"),
+        ("float.round_single", "(= (float.round<Floating> 32 A) A)", "(= (float.round<Floating> 64 A) A)"),
+        ("float.of_real_finite", "(and (<= 0.0 A) (<= A 1000.0))", "(= (float.kind<Floating> (float.of_real<Floating> 32 A)) 0)"),
+        ("float.of_real_value", "(= (float.kind<Floating> (float.of_real<Floating> 64 A)) 1)", "(< 0.0 A)"),
+        ("float.of_kind_value", "true", "(= (float.kind<Floating> (float.of_kind<Floating> 2)) 2)"),
+        ("float.of_int_value", "(and (<= 0 n) (<= n 1000000000000000000))", "(= (float.kind<Floating> (float.of_int<Floating> 64 n)) 0)"),
+        ("float.of_int_exact", "(= n 7)", "(= (float.value<Floating> (float.of_int<Floating> 32 n)) 7.0)"),
+        ("float.to_single_value", "(= (float.kind<Floating> X) 2)", "(= (float.kind<Floating> (float.to_single<Floating> X)) 2)"),
+        ("float.truncate_value", "(and (<= 2.5 (float.value<Floating> X)) (< (float.value<Floating> X) 3.0))", "(= (float.truncate<Floating> X) 2)"),
+        ("float.negate_value", "(= (float.kind<Floating> X) 1)", "(= (float.kind<Floating> (float.negate<Floating> X)) (- 1))"),
+        ("float.round_symmetric", "(and (= (float.kind<Floating> X) 0) (= (float.round<Floating> 32 (float.value<Floating> X)) (float.value<Floating> X)))", "(= (float.round<Floating> 32 (float.value<Floating> (float.negate<Floating> X))) (float.value<Floating> (float.negate<Floating> X)))"),
+        ("float.add_value", "(= (float.kind<Floating> X) 2)", "(not (= (float.kind<Floating> (float.add<Floating> 64 X Y)) 0))"),
+        ("float.subtract_value", "(= (float.kind<Floating> X) 2)", "(not (= (float.kind<Floating> (float.subtract<Floating> 64 X Y)) 0))"),
+        ("float.multiply_value", "(= (float.kind<Floating> X) 2)", "(not (= (float.kind<Floating> (float.multiply<Floating> 64 X Y)) 0))"),
+        ("float.divide_value", "(and (= (float.kind<Floating> X) 2) (= (float.kind<Floating> Y) 0) (= (float.value<Floating> Y) 2.0))", "(not (= (float.kind<Floating> (float.divide<Floating> 64 X Y)) 0))"),
+        ("float.less_definition", "(float.less<Floating> X Y)", "(not (= (float.kind<Floating> X) 2))"),
+        ("float.equal_definition", "(float.equal<Floating> X Y)", "(not (= (float.kind<Floating> X) 2))"),
+        ("decimal.rem_exact", "(and (= (round A) A) (= (round B) B) (not (= B 0.0)))", "(= (round (decimal.rem<Real> A B)) (decimal.rem<Real> A B))"),
 
         ("sum.empty", "true", "(= (sum d 3 2) 0)"),
         ("sum.next", "(<= 0 n)", "(= (sum d 0 (+ n 1)) (+ (sum d 0 n) (closure.at d n)))"),

@@ -190,4 +190,4 @@ public static string[] CreateBad(int n, string?[] src)
 
 ## Constructs outside of v1
 
-Some constructs are refused in verified code with `FV0049` (`NotSupportedInVerifiedCode`): `async`/`await`, iterators with `yield`, `Span<T>`, `lock`, `dynamic`, floating point and others. Put them in `[NotVerified]` members. The full list is in [Known limits](/Probatum/reference/limits/).
+Some constructs are refused in verified code with `FV0049` (`NotSupportedInVerifiedCode`): iterators with `yield`, `Span<T>`, `lock`, `dynamic` and others. Put them in `[NotVerified]` members. The full list is in [Known limits](/Probatum/reference/limits/).
