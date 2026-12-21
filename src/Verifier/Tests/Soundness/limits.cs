@@ -17,7 +17,6 @@ public class Derived : Parent { }
 public static class Limits
 {
     public static double Float(double x) => x;            //! NotSupportedInVerifiedCode
-    public static string Interpolated(int x) => $"{x}";   //! NotSupportedInVerifiedCode
 
     public static int Local()
     {

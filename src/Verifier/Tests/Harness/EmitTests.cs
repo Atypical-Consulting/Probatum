@@ -117,6 +117,44 @@ public sealed class EmitTests
     }
 
     [Fact]
+    public void InterpolatedStringsKeepTheirText()
+    {
+        var assembly = Load("""
+            #nullable enable
+            public static class Texts
+            {
+                public static string Describe(string? name, int count, bool isOpen) => $"{name}: {count}, {isOpen}";
+            }
+            """);
+
+        Assert.Equal("a: 3, True", Invoke(assembly.GetType("Texts")!, "Describe", "a", 3, true));
+        Assert.Equal(": 3, False", Invoke(assembly.GetType("Texts")!, "Describe", null, 3, false));
+    }
+
+    /// <summary>The compiler uses the handler of the project when there is one: its code is not known.</summary>
+    [Fact]
+    public void AnInterpolatedStringHandlerOfTheProjectIsNotTrusted()
+        => Assert.Equal(["4: NotSupportedInVerifiedCode"], GetErrors(Compile("Handler", """
+            #nullable enable
+            public static class Texts
+            {
+                public static string Describe(int count) => $"{count}";
+            }
+
+            namespace System.Runtime.CompilerServices
+            {
+                [NotVerified]
+                public struct DefaultInterpolatedStringHandler
+                {
+                    public DefaultInterpolatedStringHandler(int literalLength, int formattedCount) { }
+                    public void AppendLiteral(string value) { }
+                    public void AppendFormatted<T>(T value) => throw new Exception();
+                    public string ToStringAndClear() => null!;
+                }
+            }
+            """)));
+
+    [Fact]
     public void GuardsAreCompiledCode()
     {
         // The ghost state does not exist, the arithmetic is the one of the machine, and the exception must be created.

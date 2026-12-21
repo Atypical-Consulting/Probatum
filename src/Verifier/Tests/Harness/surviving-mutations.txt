@@ -57,6 +57,9 @@
 24-decimal.cs(53) Decimals.AverageOk: 0 -> (0 + 1)
 24-decimal.cs(83) Purse.Add: 0 -> (0 + 1)
 24-decimal.cs(83) Purse.Add: 1000000 -> (1000000 + 1)
+25-chaines-interpolees.cs(16) Interpolation.Withdraw: 0 -> (0 + 1)
+25-chaines-interpolees.cs(58) Interpolation.Twice: 0 -> (0 + 1)
+25-chaines-interpolees.cs(58) Interpolation.Twice: 100 -> (100 + 1)
 
 # The precondition is only there for the reader: the order is kept without it, the body tests the sum itself, or the body is empty.
 24-decimal.cs(8) Decimals.Deposit: 0 <= balance -> >

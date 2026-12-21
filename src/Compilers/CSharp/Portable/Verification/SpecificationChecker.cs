@@ -5,8 +5,10 @@
 #nullable enable
 
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 {
@@ -35,6 +37,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             return null;
         }
+
+        public override BoundNode? VisitInterpolatedString(BoundInterpolatedString node)
+        {
+            // The calls that build the text are not a part of the program.
+            foreach (var (value, _) in GetHoles(node))
+                Visit(value);
+
+            return null;
+        }
+
+        /// <summary>The expressions between the braces, without the calls that the binder has added around them.</summary>
+        internal static ImmutableArray<(BoundExpression Value, InterpolationSyntax? Syntax)> GetHoles(BoundInterpolatedString node)
+            => node.Parts.WhereAsArray(p => p.Syntax is not InterpolatedStringTextSyntax).SelectAsArray(p =>
+                (p switch { BoundStringInsert insert => insert.Value, BoundCall { Arguments: [var value, ..] } => value, _ => p }, p.Syntax as InterpolationSyntax));
 
         private void VisitContent(ContractContent content)
         {
