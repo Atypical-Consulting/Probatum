@@ -31,6 +31,7 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Start here', items: [{ autogenerate: { directory: 'start' } }] },
+        { label: 'Tutorial', items: [{ autogenerate: { directory: 'tutorial' } }] },
         { label: 'The language', items: [{ autogenerate: { directory: 'language' } }] },
         { label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
         { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
