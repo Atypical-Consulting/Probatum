@@ -182,6 +182,10 @@ For a hard case, dump the intermediate language and the SMT query of each member
 
 One `.ivl` and one `.smt2` file per member; the `.smt2` runs on Z3 5.5.0 directly. Remove the flags when done.
 
+## `FV0051` is not a failed proof
+
+The warning `FV0051` (`NotCoveredByContract`) only appears with `VerifyContractsCoverage`. The member is proved, but no contract describes one of its values. Use the `probatum-coverage` skill, and never silence it with a clause copied from the body.
+
 ## Report to the user
 
 When done, say which errors were real bugs in the code, which were missing or wrong contracts, and which needed proof help. List any `assume`, `[NotVerified]` or `contracts for` you added, since each is trusted without proof.

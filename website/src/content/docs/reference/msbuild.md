@@ -18,7 +18,7 @@ Referencing the package replaces the C# compiler of the project, as `Microsoft.N
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `VerifyContracts` | not set | `true` enables the syntax of contracts and proves them. Anything else leaves the contracts off: the package only replaces the compiler. |
-| `VerifyContractsCoverage` | not set | `true` also reports the values that no contract describes. See [Coverage of the contracts](/Probatum/reference/coverage/). |
+| `VerifyContractsCoverage` | not set | `true` also reports the values that no contract describes, and writes a page that shows them. See [Coverage of the contracts](/Probatum/reference/coverage/). |
 | `ProbatumSolverPath` | `$(PROBATUM_SOLVER)`, then the pinned copy | Path of the Z3 executable. When it is set (directly or through `PROBATUM_SOLVER`), nothing is downloaded. It must be Z3 5.5.0. |
 | `ProbatumSolverDirectory` | `Probatum/z3/` in the local application data folder of the user | Where the pinned solver is installed, in a subfolder named after its version. End it with a slash. |
 | `ProbatumSolverVersion` | `5.5.0` | The pinned version of Z3, set by the package. The compiler only accepts this version. |
@@ -46,11 +46,12 @@ When `VerifyContracts` is `true`, the package adds:
 
 `Probatum.Contracts` contains `[NotVerified]`, `[Fuel(n)]`, `Arrays.Create`, the mathematical types `seq`, `set`, `multiset` and `map`, the functions `fresh`, `unchanged` and `multiset`, and the prelude of contracts. It is built for .NET 10, so the project must target `net10.0` or later.
 
-## Target
+## Targets
 
 | Target | When | What |
 | --- | --- | --- |
 | `ProbatumRestoreSolver` | before `CoreCompile`, when `VerifyContracts` is `true`, no path was given, and the solver is not installed yet | runs `dotnet run --file` on the script `tools/restore-solver.cs` of the package, which downloads Z3 5.5.0 from GitHub, checks its SHA-256 hash and installs it into `ProbatumSolverDirectory` |
+| `ProbatumCoveragePage` | after `CoreCompile`, when `VerifyContractsCoverage` is `true` | runs `dotnet run --file` on the script `tools/coverage-report.cs` of the package, which writes the page of the [coverage](/Probatum/reference/coverage/). An error only gives a warning |
 
 ## Environment variable
 

@@ -10,10 +10,16 @@ A build without errors says that the code respects its contracts. It does not sa
 ## Use it
 
 ```bash
-dotnet build --no-incremental -p:VerifyContractsCoverage=true
+dotnet build -p:VerifyContractsCoverage=true
 ```
 
-`--no-incremental` matters: a project that is up to date is not compiled again, so it reports nothing.
+The build gives warnings, and the path of a page that shows the same information in the sources:
+
+```
+Probatum: coverage of the contracts: /home/me/app/obj/Debug/net10.0/probatum-coverage/index.html
+```
+
+A project that is up to date is not compiled again, so a second build does not repeat the warnings. The page stays. Add `--no-incremental` to see the warnings again.
 
 ```csharp
 public closed record Signal
@@ -33,6 +39,18 @@ warning FV0051: No contract of 'Indicator.At(int)' depends on '10 - day'
 ```
 
 The contract says when the result is `NotReady`, but not what `MissingDays` contains. `new Signal.NotReady(0)` would be proved too.
+
+## The page
+
+The versions after 1.5.0 write it. One HTML file, without script and without network access: open it from the disk, or keep it as an artifact of your CI. See [the page of the sample Bank](/Probatum/coverage-bank.html).
+
+- **Values that no contract describes**: the members that have the most of them come first, with a link to each line.
+- **What the proofs rely on**: the `[NotVerified]` members, the `assume` statements and the `contracts for` blocks. A proof is worth what it relies on.
+- **Definitions to read**: the pure functions without `ensures`. Nothing says what they should be, so only a reader or a test can check them.
+- **Other members that are not analyzed**, with the reason.
+- **Sources**: the values are marked where they are. Each line has its own address, to share it in a review.
+
+The page gives counts and no percentage: a high one would look like a guarantee. It is written when the build succeeds.
 
 ## What is reported
 
@@ -56,13 +74,13 @@ The report comes from a second run of the solver and never changes a proof. When
 
 ## The data
 
-The build writes a JSON file for each member in `obj/<configuration>/<framework>/probatum-coverage`, for the tools:
+The build also writes a JSON file for each member next to the page, for the tools:
 
 | Property | Meaning |
 | --- | --- |
 | `member` | The name of the member |
-| `state` | `analyzed`, `noContract` (no postcondition), `notProved` (its verification fails) or `unknown` (the second run finds no answer) |
+| `state` | `analyzed`, `noContract` (no postcondition), `notProved` (its verification fails), `unknown` (the second run finds no answer), `notVerified` (`[NotVerified]`), `ghost` (ghost code that contains an `assume`) or `contractsFor` (a `contracts for` block) |
+| `isPure` | The member is a pure function |
 | `path`, `line`, `column`, `endLine`, `endColumn` | The position, which starts at 1 |
 | `values` | The position of each value, with `isUsed` |
-
-The build does not remove the file of a member that no longer exists: delete the folder to start again.
+| `assumptions` | The position of each `assume` |

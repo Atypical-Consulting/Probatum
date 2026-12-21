@@ -12,6 +12,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Roslyn.Utilities;
 using Verifier.Smt;
@@ -28,8 +29,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ReportCoverage(MethodSymbol method, BoundBlock? body, ImmutableArray<BoundInitializer> initializers, bool isProved, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
         {
-            if (_compilation.Feature(CoverageFeature) is not { Length: > 0 } || body is null || method.IsImplicitlyDeclared || IsGhost(method))
+            if (_compilation.Feature(CoverageFeature) is not { Length: > 0 } || body is null || method.IsImplicitlyDeclared)
                 return;
+
+            if (IsGhost(method))
+            {
+                if (!GetAssumptions(body).IsEmpty)
+                    WriteCoverage(method, body, "ghost", []);
+
+                return;
+            }
 
             var subject = method.AssociatedSymbol ?? method;
             var location = method.GetFirstLocationOrNone();
@@ -70,11 +79,45 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 }
             }
 
-            // The members are compiled in parallel: each one needs its own file, and the operators + and - have the same letters.
-            var name = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-            int hash = Hash.GetFNVHashCode(method.GetDocumentationCommentId() ?? name);
-            Dump(CoverageFeature, $"{name.Substring(0, Math.Min(name.Length, 100))}.{hash:x8}", ".json", () => PrintCoverage(subject, location, state, values));
+            WriteCoverage(method, body, state, values);
         }
+
+        /// <summary>What a proof relies on without a verification: the members that are not verified, and the facts that the ghost code assumes.</summary>
+        private void ReportTrusted(MethodSymbol method, BoundBlock? body)
+        {
+            if (_compilation.Feature(CoverageFeature) is { Length: > 0 } && body is not null && !method.IsImplicitlyDeclared)
+                WriteCoverage(method, body, "notVerified", []);
+        }
+
+        /// <summary>The contracts of the code of others, that nothing proves here.</summary>
+        private void ReportTrusted(ContractsForDeclarationSyntax declaration)
+        {
+            if (_compilation.Feature(CoverageFeature) is not { Length: > 0 })
+                return;
+
+            // A type can have several blocks.
+            var name = declaration.Type.ToString();
+            var location = declaration.Type.GetLocation();
+            WriteCoverage(name, $"{location.GetLineSpan().Path}({declaration.SpanStart})", name, location, "contractsFor", isPure: false, [], []);
+        }
+
+        private void WriteCoverage(MethodSymbol method, BoundBlock body, string state, ImmutableArray<(SyntaxNode Syntax, bool IsUsed)> values)
+        {
+            var name = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+            WriteCoverage(
+                name, method.GetDocumentationCommentId() ?? name, (method.AssociatedSymbol ?? method).ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+                method.GetFirstLocationOrNone(), state, IsPure(method), values, GetAssumptions(body));
+        }
+
+        private static ImmutableArray<SyntaxNode> GetAssumptions(BoundBlock body)
+            => body.Syntax.DescendantNodes().OfType<AssumeStatementSyntax>().ToImmutableArray<SyntaxNode>();
+
+        /// <param name="key">What makes the file different from the ones of the members that have the same letters, like the operators + and -.</param>
+        private void WriteCoverage(
+            string name, string key, string subject, Location location, string state, bool isPure, ImmutableArray<(SyntaxNode Syntax, bool IsUsed)> values, ImmutableArray<SyntaxNode> assumptions)
+            => Dump(
+                CoverageFeature, $"{name.Substring(0, Math.Min(name.Length, 100))}.{Hash.GetFNVHashCode(key):x8}", ".json",
+                () => PrintCoverage(subject, location, state, isPure, values, assumptions));
 
         /// <summary>The variables that the proofs of the contracts use, or null when the solver does not find a proof again.</summary>
         private HashSet<string>? GetUsedValues(MemberVerifier verifier, CancellationToken cancellationToken)
@@ -137,14 +180,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return text.Length <= MaxLength ? text : text.Substring(0, MaxLength) + "...";
         }
 
-        private static string PrintCoverage(Symbol subject, Location location, string state, ImmutableArray<(SyntaxNode Syntax, bool IsUsed)> values)
+        private static string PrintCoverage(
+            string subject, Location location, string state, bool isPure, ImmutableArray<(SyntaxNode Syntax, bool IsUsed)> values, ImmutableArray<SyntaxNode> assumptions)
         {
             var output = new StringWriter();
             using (var writer = new JsonWriter(output))
             {
                 writer.WriteObjectStart();
-                writer.Write("member", subject.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat));
+                writer.Write("member", subject);
                 writer.Write("state", state);
+                writer.Write("isPure", isPure);
                 WriteLocation(location.GetLineSpan());
                 writer.WriteArrayStart("values");
                 foreach (var (syntax, isUsed) in values)
@@ -152,6 +197,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     writer.WriteObjectStart();
                     writer.Write("isUsed", isUsed);
                     WriteLocation(syntax.Location.GetLineSpan());
+                    writer.WriteObjectEnd();
+                }
+
+                writer.WriteArrayEnd();
+                writer.WriteArrayStart("assumptions");
+                foreach (var assumption in assumptions)
+                {
+                    writer.WriteObjectStart();
+                    WriteLocation(assumption.GetLocation().GetLineSpan());
                     writer.WriteObjectEnd();
                 }
 
