@@ -233,7 +233,7 @@ Fait le 21 décembre 2026 : workflows de Roslyn désactivés puis supprimés, *P
 ### Paquet, releases et synchronisation
 
 - **Paquet** `src/NuGet/Probatum` : même disposition que `Microsoft.Net.Compilers.Toolset` (compilateur du SDK et de Visual Studio remplacé), plus le vérificateur, `Probatum.Contracts`, les cibles `VerifyContracts` et le script du solveur, qui installe Z3 dans le cache de l'utilisateur au premier build. `.github/scripts/smoke-package.sh` l'essaie dans un projet neuf, à chaque push et avant chaque publication.
-- **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; `release-as: 1.0.0` est à retirer après la première release.
+- **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; la première release est 1.0.0 par le pied de commit `Release-As: 1.0.0`, qui ne vaut que pour elle.
 - **Roslyn** : `sync-roslyn.yml`, chaque lundi, fusionne `dotnet/roslyn@main` (`deps(roslyn): …`), lance tout `contracts.yml` sur la fusion et n'avance la branche (fast-forward) que si tout passe ; sinon une issue `sync`. La fusion garde notre `.github` : le jeton des Actions ne peut pas pousser un changement de workflow (vérifié), et aucun workflow de Roslyn ne revient.
 
 ### Site
