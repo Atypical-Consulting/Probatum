@@ -1,0 +1,610 @@
+---
+import '@fontsource-variable/archivo';
+import '@fontsource-variable/jetbrains-mono';
+
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+const start = `${base}start/introduction/`;
+const github = 'https://github.com/Atypical-Consulting/Probatum';
+const img = (name: string) => `${base}landing/${name}-1280.webp 1280w, ${base}landing/${name}-2400.webp 2400w`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Probatum · C# that the compiler proves</title>
+<meta name="description" content="Probatum adds contracts to C# and proves them at build time with the Z3 solver. When a proof fails, the compiler names the input that breaks your code.">
+<link rel="canonical" href="https://atypical-consulting.github.io/Probatum/">
+<meta property="og:title" content="Probatum · C# that the compiler proves">
+<meta property="og:description" content="Contracts for C#, proved at build time. When a proof fails, the compiler names the input that breaks your code.">
+<meta property="og:image" content="https://atypical-consulting.github.io/Probatum/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml">
+<link rel="preload" as="image" type="image/webp" imagesrcset={img('plate')} imagesizes="100vw">
+<link rel="stylesheet" href={`${base}scrollcraft/scrollcraft.css`}>
+<style is:global>
+  @font-face { font-family: "Osifont"; src: url("/Probatum/fonts/osifont.ttf") format("truetype"); font-display: swap; }
+
+  :root {
+    --sc-canvas:     #f3f5fb;
+    --sc-surface:    #e4e9f7;
+    --sc-ink:        #0f1a3d;
+    --sc-ink-soft:   #46507a;
+    --sc-accent:     #2b5cf6;
+    --sc-accent-ink: #ffffff;
+    --sc-font-display: "Archivo Variable", system-ui, sans-serif;
+    --sc-font-text:    "Archivo Variable", system-ui, sans-serif;
+    --sc-font-mono:    "JetBrains Mono Variable", ui-monospace, monospace;
+    --sc-shadow-color: 228 60% 12%;
+    --letter: "Osifont", "Archivo Variable", sans-serif;
+    --fault: #c4261d;
+    --rule: color-mix(in oklab, var(--sc-ink) 22%, transparent);
+    --tb-h: 7.25rem;
+  }
+  html { background: var(--sc-canvas); }
+  body { color: var(--sc-ink); }
+  .grain-paper { opacity: 0.035; }
+
+  /* ---- the sheet: border and zone marks, like the frame of a drawing ---- */
+  .sheet { position: fixed; inset: 10px; border: 1px solid var(--rule); pointer-events: none; z-index: 50; }
+  .sheet span { position: absolute; font: 400 10px/1 var(--letter); color: var(--sc-ink-soft); letter-spacing: 0.08em; }
+  .sheet .z-top { top: -1px; transform: translateY(-100%); padding-bottom: 1px; }
+  .sheet .z-left { left: -1px; transform: translateX(-100%); padding-right: 2px; }
+  @media (max-width: 860px) { .sheet { inset: 5px; } .sheet span { display: none; } }
+
+  .lettering { font-family: var(--letter); letter-spacing: 0.06em; font-weight: 400; }
+  .numeral { font-family: var(--letter); color: var(--sc-accent); font-size: 0.95em; letter-spacing: 0.02em; white-space: nowrap; }
+  code, pre { font-family: var(--sc-font-mono); }
+  a { color: inherit; }
+
+  .btn { display: inline-flex; align-items: center; gap: 0.5em; min-height: 44px; padding: 0 1.15rem; border-radius: 4px;
+    font: 600 var(--sc-t-sm)/1 var(--sc-font-text); letter-spacing: 0.01em; text-decoration: none; white-space: nowrap;
+    transition: transform var(--sc-d-fast) var(--sc-ease-out), background-color var(--sc-d-fast) var(--sc-ease-out), color var(--sc-d-fast) var(--sc-ease-out); }
+  .btn:active { transform: translateY(1px); }
+  .btn--solid { background: var(--sc-accent); color: var(--sc-accent-ink); box-shadow: var(--sc-e1); }
+  .btn--line { border: 1px solid currentColor; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn--solid:hover { background: #1f4be0; }
+    .btn--line:hover { background: color-mix(in oklab, currentColor 10%, transparent); }
+  }
+  :focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 3px; }
+
+  /* ---- title block: the navigation ---- */
+  .tb { position: fixed; right: 22px; bottom: 22px; z-index: 60; width: 22rem; background: var(--sc-canvas);
+    border: 1px solid var(--sc-ink); display: grid; grid-template-columns: 1fr auto; font-size: var(--sc-t-xs); box-shadow: var(--sc-e2); }
+  .tb > * { border-bottom: 1px solid var(--rule); padding: 0.45rem 0.65rem; }
+  .tb__name { display: flex; align-items: center; gap: 0.5rem; font: 700 0.95rem/1 var(--sc-font-display); letter-spacing: 0.02em; text-decoration: none; }
+  .tb__name svg { width: 1.35rem; height: 1.35rem; }
+  .tb__label { display: block; font: 400 0.62rem/1 var(--letter); letter-spacing: 0.1em; color: var(--sc-ink-soft); margin-bottom: 0.3rem; }
+  .tb__fig { grid-column: 1 / -1; min-height: 2.6rem; }
+  .tb__figname { font: 400 0.92rem/1.15 var(--letter); letter-spacing: 0.05em; }
+  .tb__status { border-left: 1px solid var(--rule); display: grid; place-items: center; min-width: 6.2rem; }
+  .tb__stamp { font: 400 0.8rem/1 var(--letter); letter-spacing: 0.14em; color: var(--sc-ink-soft); }
+  .tb.is-proved .tb__stamp { color: var(--sc-accent); border: 1.5px solid var(--sc-accent); padding: 0.25rem 0.4rem; transform: rotate(-4deg); }
+  .tb__index { grid-column: 1 / 2; border-bottom: 0; display: flex; gap: 0.15rem; align-items: center; }
+  .tb__index a { font: 400 0.82rem/1 var(--letter); letter-spacing: 0.04em; text-decoration: none; padding: 0.45rem 0.4rem; border-radius: 3px; color: var(--sc-ink-soft); }
+  .tb__index a[aria-current="true"] { color: var(--sc-ink); background: var(--sc-surface); }
+  @media (hover: hover) and (pointer: fine) { .tb__index a:hover { color: var(--sc-ink); } }
+  .tb__go { border-bottom: 0; border-left: 1px solid var(--rule); padding: 0; display: flex; }
+  .tb__go .btn { border-radius: 0; min-height: 100%; width: 100%; }
+  @media (max-width: 860px) {
+    .tb { left: 5px; right: 5px; bottom: 5px; width: auto; grid-template-columns: auto 1fr auto; box-shadow: none; }
+    .tb > * { border-bottom: 0; }
+    .tb__fig { grid-column: auto; min-height: 0; border-left: 1px solid var(--rule); display: flex; align-items: center; }
+    .tb__fig .tb__label, .tb__status, .tb__index { display: none; }
+    .tb__figname { font-size: 0.8rem; }
+  }
+
+  /* ---- shared sheet layout ---- */
+  .fig-label { display: block; font: 400 var(--sc-t-sm)/1 var(--letter); letter-spacing: 0.14em; color: var(--sc-ink-soft); margin-bottom: var(--sc-4); }
+  .h2 { font: 700 var(--sc-t-2xl)/var(--sc-leading-tight) var(--sc-font-display); letter-spacing: var(--sc-track-tight); text-wrap: balance; margin: 0 0 var(--sc-5); }
+  .prose p { font-size: var(--sc-t-base); line-height: var(--sc-leading-body); color: var(--sc-ink-soft); max-width: 46ch; text-wrap: pretty; margin: 0 0 var(--sc-4); }
+  .prose p strong { color: var(--sc-ink); font-weight: 600; }
+  .prose code { font-size: 0.9em; color: var(--sc-ink); }
+  .drawing { stroke: var(--sc-ink); fill: none; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+  .drawing text { fill: var(--sc-ink); stroke: none; font-family: var(--letter); font-size: 13px; letter-spacing: 0.04em; }
+  .drawing .soft { stroke: var(--rule); }
+  .drawing .t-soft { fill: var(--sc-ink-soft); }
+  .drawing .t-num { fill: var(--sc-accent); }
+  .caption { font: 400 var(--sc-t-sm)/1.5 var(--letter); letter-spacing: 0.05em; color: var(--sc-ink-soft); }
+
+  /* ---- PLATE I ---- */
+  .hero__stage { height: 100vh; height: 100svh; position: relative; }
+  .plate { position: absolute; margin: 0; top: calc(10px + 3vh); left: var(--sc-gutter); right: var(--sc-gutter); bottom: calc(var(--tb-h) + 40px); }
+  .layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .layer img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; display: block; }
+  .l-bg { background: #0c0e12; box-shadow: var(--sc-e3); }
+  .l-bg::after { content: ""; position: absolute; inset: 0; outline: 1px solid var(--sc-ink); outline-offset: 6px; }
+  .l-copy { z-index: 2; }
+  .l-block { z-index: 3; }
+  .l-arm { z-index: 4; }
+  .l-marks { z-index: 5; }
+  .hero__scrim { position: absolute; inset: 0; z-index: 1; background: radial-gradient(120% 95% at 0% 0%, rgb(8 10 14 / 0.86) 0%, rgb(8 10 14 / 0.62) 38%, transparent 66%); pointer-events: none; }
+  .hero__copy { position: absolute; top: clamp(1.25rem, 5vh, 3.25rem); left: clamp(1.5rem, 4vw, 4rem); max-width: 34rem; color: #f3f5fb; z-index: 2; }
+  .hero__copy h1 { font: 700 var(--sc-t-4xl)/var(--sc-leading-none) var(--sc-font-display); font-size: clamp(2.4rem, 1rem + 3.6vw, 4.6rem); letter-spacing: var(--sc-track-tight); margin: 0 0 var(--sc-5); text-wrap: balance; }
+  .hero__copy p { font-size: var(--sc-t-base); line-height: 1.5; color: #c9d6ff; max-width: 34ch; margin: 0 0 var(--sc-5); text-wrap: pretty; letter-spacing: 0.002em; }
+  .hero__ctas { display: flex; gap: var(--sc-3); flex-wrap: wrap; }
+  .hero__copy .btn--line { color: #f3f5fb; }
+  .marks text { fill: #e4e9f7; font-family: var(--letter); font-size: 15px; letter-spacing: 0.04em; }
+  .marks path { stroke: #e4e9f7; stroke-width: 1; fill: none; opacity: 0.8; vector-effect: non-scaling-stroke; }
+  .marks svg { width: 100%; height: 100%; }
+  .plate figcaption { position: absolute; top: calc(100% + 18px); left: 0; right: 24rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .l-bg img { transform: scale(1.05) translateY(calc(var(--sc-p, 0) * 2.2%)); }
+    .l-arm img { transform: scale(calc(1 + var(--sc-p, 0) * 0.06)); transform-origin: 55.6% 52.4%; }
+    .hero__lift { transform: translateY(calc(var(--sc-p, 0) * -5vh)); }
+  }
+  @media (max-width: 860px) {
+    .plate { top: calc(5px + 3vh); left: 14px; right: 14px; bottom: auto; aspect-ratio: 4 / 3.4; }
+    .layer img { object-position: 58% 60%; }
+    .hero__scrim, .l-marks { display: none; }
+    .hero__copy { position: absolute; top: calc(100% + 1.75rem); left: 0; right: 0; color: var(--sc-ink); }
+    .hero__copy h1 { font-size: var(--sc-t-2xl); margin-bottom: var(--sc-3); }
+    .hero__copy p { color: var(--sc-ink-soft); font-size: var(--sc-t-base); margin-bottom: var(--sc-5); }
+    .hero__copy .btn--line { color: var(--sc-ink); }
+    .plate figcaption { display: none; }
+  }
+
+  /* ---- FIG. 1 ---- */
+  .sheet-row { max-width: var(--sc-maxw); margin: 0 auto; padding: var(--sc-section) var(--sc-gutter); display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+  .sheet-row figure { margin: 0; }
+  .sheet-row svg { width: 100%; height: auto; display: block; }
+  .tests .dot-ok { fill: var(--sc-accent); stroke: none; }
+  .tests .dot-no { fill: var(--sc-canvas); stroke: var(--sc-accent); stroke-width: 1.5; }
+  @media (max-width: 860px) { .sheet-row { grid-template-columns: 1fr; } }
+
+  /* ---- FIG. 2, the proof ---- */
+  .proof { height: 100vh; height: 100svh; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(1.5rem, 4vw, 4.5rem);
+    padding: clamp(2.5rem, 7vh, 5rem) var(--sc-gutter) calc(var(--tb-h) + 34px); max-width: 96rem; margin: 0 auto; align-items: center; }
+  .proof__text { align-self: center; }
+  .listing { margin: 0 0 var(--sc-4); padding: var(--sc-4) var(--sc-5); background: var(--sc-surface); border-radius: 4px; box-shadow: var(--sc-edge);
+    font-size: clamp(0.72rem, 0.66rem + 0.25vw, 0.86rem); line-height: 1.62; overflow-x: auto; }
+  .listing > span, .guard > span:not(.numeral) { display: block; white-space: pre; }
+  .listing .k { color: #2346c8; } .listing .c { color: var(--sc-ink-soft); }
+  .guard { all: unset; display: block; position: relative; width: max-content; cursor: pointer; border-radius: 2px; padding: 0 0.35rem; margin-left: -0.35rem; white-space: pre;
+    background: color-mix(in oklab, var(--sc-accent) 12%, transparent); }
+  .guard::after { content: ""; position: absolute; left: 0.2rem; right: 0.2rem; top: 50%; height: 2px; background: var(--fault); transform: scaleX(0); transform-origin: left; transition: transform 260ms var(--sc-ease-out); }
+  .guard:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+  .guard .numeral { position: absolute; left: 100%; top: 50%; transform: translate(0.6rem, -50%); font-size: 0.9rem; }
+  .is-struck .guard { background: color-mix(in oklab, var(--fault) 10%, transparent); color: var(--sc-ink-soft); }
+  .is-struck .guard::after { transform: scaleX(1); }
+  .hint { font: 400 var(--sc-t-xs)/1.4 var(--letter); letter-spacing: 0.06em; color: var(--sc-ink-soft); margin: 0 0 var(--sc-4); }
+  .build { margin: 0; font: 500 clamp(0.72rem, 0.68rem + 0.2vw, 0.84rem)/1.55 var(--sc-font-mono); padding: var(--sc-3) var(--sc-4); border: 1px solid var(--rule); border-radius: 4px; min-height: 5.2em; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .build .ok { color: #1f7a45; }
+  .build .err { color: var(--fault); }
+  .build .when-struck { display: none; }
+  .is-struck .build .when-struck { display: block; }
+  .is-struck .build .when-proved { display: none; }
+  .phase { position: relative; min-height: 5.4em; margin-top: var(--sc-5); }
+  .phase p { position: absolute; inset: 0 auto auto 0; margin: 0; max-width: 44ch; font-size: var(--sc-t-base); line-height: 1.55; color: var(--sc-ink-soft); text-wrap: pretty; }
+  .phase strong { color: var(--sc-ink); font-weight: 600; }
+
+  .plane { width: 100%; height: auto; max-height: calc(100svh - var(--tb-h) - 9rem); display: block; overflow: visible; }
+  .plane .axis { stroke-dasharray: 1; stroke-dashoffset: calc(1 - min(1, var(--sc-p, 0) / 0.08)); }
+  .plane .diag { stroke-dasharray: 1; stroke-dashoffset: calc(1 - clamp(0, (var(--sc-p, 0) - 0.06) / 0.1, 1)); }
+  .plane .hatched { clip-path: inset(0 calc((1 - clamp(0, (var(--sc-p, 0) - 0.14) / 0.2, 1)) * 100%) 0 0); }
+  .plane .r-withdraw, .plane .r-guard { transition: opacity 260ms var(--sc-ease-out); }
+  .plane .r-broken, .plane .cex, .plane .when-struck { opacity: 0; transition: opacity 260ms var(--sc-ease-out); }
+  .plane .when-proved { transition: opacity 200ms var(--sc-ease-out); }
+  .plane .hatch-blue { stroke: var(--sc-accent); stroke-width: 1.1; opacity: 0.55; }
+  .plane .hatch-red { stroke: var(--fault); stroke-width: 1.4; opacity: 0.75; }
+  .plane .limit { stroke-dasharray: 6 5; stroke: var(--sc-ink-soft); }
+  .plane .cross { stroke: var(--fault); stroke-dasharray: 3 4; transform: translateX(260px); opacity: 0; transition: transform 520ms var(--sc-ease-out) 140ms, opacity 160ms linear 140ms; }
+  .plane .dot { fill: var(--fault); stroke: none; }
+  .plane .ring { stroke: var(--fault); }
+  .plane .t-fault { fill: var(--fault); }
+  .is-struck .plane .r-guard { opacity: 0; }
+  .is-struck .plane .r-broken { opacity: 1; }
+  .is-struck .plane .when-proved { opacity: 0; }
+  .is-struck .plane .when-struck { opacity: 1; }
+  .is-struck .plane .cross { transform: none; opacity: 1; }
+  .is-struck .plane .cex { opacity: 1; transition-delay: 600ms; }
+  @media (prefers-reduced-motion: reduce) { .plane .cross, .is-struck .plane .cex { transition-delay: 0s; transition-duration: 0s; } }
+  @media (max-width: 860px) {
+    .proof { grid-template-columns: 1fr; align-content: start; gap: var(--sc-3); padding: 2.25rem 18px 70px; }
+    .proof .h2 { font-size: var(--sc-t-xl); margin-bottom: var(--sc-3); }
+    .listing .ctx { display: none; }
+    .listing { padding: var(--sc-3) var(--sc-4); margin-bottom: var(--sc-2); }
+    .hint { margin-bottom: var(--sc-2); }
+    .phase { margin-top: var(--sc-3); min-height: 4.6em; }
+    .phase p { font-size: var(--sc-t-sm); }
+    .plane { max-height: 34svh; }
+    .proof__fig { order: 2; }
+  }
+
+  /* ---- FIG. 3, the rail ---- */
+  .rail-wrap { height: 100vh; height: 100svh; display: flex; align-items: center; overflow: hidden; }
+  .rail { display: flex; gap: clamp(2.5rem, 5vw, 5rem); padding: 0 var(--sc-gutter); align-items: flex-start; }
+  .rail__lead { flex: 0 0 min(30rem, 80vw); }
+  .rail__lead p { max-width: none; }
+  .claim-fig { flex: 0 0 clamp(15rem, 22vw, 19rem); border-top: 1px solid var(--sc-ink); padding-top: var(--sc-4); }
+  .claim-fig svg { width: 100%; height: auto; aspect-ratio: 3 / 2; margin-bottom: var(--sc-4); }
+  .claim-fig h3 { font: 700 var(--sc-t-lg)/1.2 var(--sc-font-display); letter-spacing: var(--sc-track-snug); margin: 0 0 var(--sc-2); display: flex; gap: 0.5rem; align-items: baseline; }
+  .claim-fig p { font-size: var(--sc-t-sm); line-height: 1.55; color: var(--sc-ink-soft); margin: 0 0 var(--sc-3); }
+  .claim-fig .snip { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--sc-ink); white-space: pre-wrap; }
+
+  /* ---- FIG. 4, the section drawing ---- */
+  .pipeline { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); }
+  @media (max-width: 860px) { .pipeline { grid-template-columns: 1fr; } }
+  .pipeline .box { fill: var(--sc-canvas); }
+  .pipeline .box-ink { fill: var(--sc-ink); }
+  .pipeline .t-inv { fill: var(--sc-canvas); }
+  .pipeline .ghost { stroke-dasharray: 5 4; }
+
+  /* ---- Claims ---- */
+  .close { min-height: 100vh; min-height: 100svh; display: grid; grid-template-rows: 1fr auto; padding: clamp(3rem, 10vh, 7rem) var(--sc-gutter) 0; max-width: var(--sc-maxw); margin: 0 auto; }
+  .close h2 { font: 400 var(--sc-t-xl)/1.2 var(--letter); letter-spacing: 0.08em; color: var(--sc-ink-soft); margin: 0 0 var(--sc-7); }
+  .claims { list-style: none; margin: 0; padding: 0; counter-reset: c; display: grid; gap: var(--sc-7); max-width: 54rem; }
+  .claims li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--sc-4); counter-increment: c; }
+  .claims li::before { content: counter(c) "."; font: 400 var(--sc-t-xl)/1.1 var(--letter); color: var(--sc-accent); }
+  .claims h3 { font: 700 var(--sc-t-xl)/1.15 var(--sc-font-display); letter-spacing: var(--sc-track-snug); margin: 0 0 var(--sc-3); text-wrap: balance; }
+  .claims p { color: var(--sc-ink-soft); margin: 0 0 var(--sc-4); max-width: 52ch; line-height: 1.55; }
+  .snippet { position: relative; margin: 0; }
+  .snippet pre { margin: 0; padding: var(--sc-4) var(--sc-5); padding-right: 6.5rem; background: var(--sc-ink); color: #e4e9f7; border-radius: 4px; font-size: clamp(0.72rem, 0.68rem + 0.2vw, 0.86rem); line-height: 1.6; overflow-x: auto; box-shadow: var(--sc-e2); }
+  .snippet .k { color: #9fb6ff; }
+  .copy { position: absolute; top: 0.6rem; right: 0.6rem; min-height: 36px; padding: 0 0.8rem; border-radius: 3px; border: 1px solid #46507a; background: transparent; color: #e4e9f7; font: 600 var(--sc-t-xs)/1 var(--sc-font-text); cursor: pointer; transition: background-color var(--sc-d-fast) var(--sc-ease-out), transform var(--sc-d-fast) var(--sc-ease-out); }
+  .copy:active { transform: translateY(1px); }
+  @media (hover: hover) and (pointer: fine) { .copy:hover { background: #1c2a5e; } }
+  .foot { display: flex; flex-wrap: wrap; gap: var(--sc-2) var(--sc-6); padding: var(--sc-8) 0 calc(var(--tb-h) + 40px); color: var(--sc-ink-soft); font-size: var(--sc-t-xs); border-top: 1px solid var(--rule); margin-top: var(--sc-9); }
+  .foot a { color: var(--sc-ink-soft); text-underline-offset: 3px; }
+  @media (max-width: 860px) { .foot { padding-bottom: 80px; } .claims li { grid-template-columns: 2rem minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+
+<div class="sc-grain grain-paper" aria-hidden="true"></div>
+<div class="sheet" aria-hidden="true">
+  <span class="z-top" style="left:12.5%">1</span><span class="z-top" style="left:37.5%">2</span><span class="z-top" style="left:62.5%">3</span><span class="z-top" style="left:87.5%">4</span>
+  <span class="z-left" style="top:16.6%">A</span><span class="z-left" style="top:50%">B</span><span class="z-left" style="top:83.3%">C</span>
+</div>
+
+<nav class="tb" id="tb" aria-label="Title block">
+  <a class="tb__name" href="#plate-1">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="5" fill="#2b5cf6"/><path d="M10 7v18M10 16h13" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="square"/></svg>
+    Probatum
+  </a>
+  <div class="tb__status"><span class="tb__stamp" id="stamp">UNPROVED</span></div>
+  <div class="tb__fig"><span class="tb__label">FIGURE</span><span class="tb__figname" id="figname" aria-live="polite">PLATE I. The part under test</span></div>
+  <div class="tb__index">
+    <a href="#plate-1" data-for="plate-1">I</a><a href="#fig-1" data-for="fig-1">1</a><a href="#fig-2" data-for="fig-2">2</a><a href="#fig-3" data-for="fig-3">3</a><a href="#fig-4" data-for="fig-4">4</a><a href="#claims" data-for="claims">Claims</a>
+  </div>
+  <div class="tb__go"><a class="btn btn--solid" href={start}>Get started</a></div>
+</nav>
+
+<main id="top">
+
+  <!-- PLATE I: layered hero. Granite plate, the part under test, and the indicator that touches it. -->
+  <section id="plate-1" data-fig="PLATE I. The part under test" data-sc-act="pin" data-sc-span="1.45">
+    <div data-sc-stage class="hero__stage">
+      <figure class="plate">
+        <div class="layer l-bg"><img srcset={img('plate')} sizes="100vw" width="2400" height="1350" alt="A precision steel block standing on a black granite surface plate, touched by the ruby tip of a dial test indicator, under a single raking light." fetchpriority="high"></div>
+        <div class="hero__scrim" aria-hidden="true"></div>
+        <div class="hero__copy" data-sc-cue="0 0.9 0">
+          <div class="hero__lift">
+            <h1>C# that the compiler proves.</h1>
+            <p>Write what each method promises. At build time, Probatum checks every possible input and names the one that breaks it.</p>
+            <div class="hero__ctas">
+              <a class="btn btn--solid" href={start}>Get started</a>
+              <a class="btn btn--line" href={github}>View on GitHub</a>
+            </div>
+          </div>
+        </div>
+        <div class="layer l-block" aria-hidden="true"><img srcset={img('block')} sizes="100vw" width="2400" height="1350" alt=""></div>
+        <div class="layer l-arm" aria-hidden="true"><img srcset={img('arm')} sizes="100vw" width="2400" height="1350" alt=""></div>
+        <div class="layer l-marks marks" aria-hidden="true">
+          <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+            <path d="M1180 760 L1290 812"/><text x="1298" y="822">10</text>
+            <path d="M1110 420 L1250 360"/><text x="1258" y="358">12</text>
+            <path d="M520 600 L560 700"/><text x="548" y="726">14</text>
+          </svg>
+        </div>
+        <figcaption class="caption">PLATE I. Surface plate (10), part under test (12), dial test indicator (14). A measurement checks one point. A proof checks all of them.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FIG. 1: what the tests saw. Flow, reveal on entry. -->
+  <section id="fig-1" data-fig="FIG. 1. What the tests saw" data-sc-act="flow">
+    <div class="sheet-row">
+      <div class="prose" data-sc-in data-sc-stagger="60">
+        <span class="fig-label">FIG. 1</span>
+        <h2 class="h2">What the tests saw.</h2>
+        <p>A unit test checks one input that someone thought of. Here are four tests of <code>TryWithdraw</code>: each one is a point <span class="numeral">(20)</span> on the plane of every state the account can be in.</p>
+        <p>The four tests pass. <strong>The plane is still almost empty.</strong> Its corner holds all four of them, and you need detail A to see them at all.</p>
+      </div>
+      <figure data-sc-in>
+        <svg class="drawing tests" viewBox="0 0 640 460" role="img" aria-labelledby="f1t f1d">
+          <title id="f1t">Four unit tests on the plane of states</title>
+          <desc id="f1d">The horizontal axis is the balance, from zero to the limit of one million. The vertical axis is the amount. The four tested inputs sit in the corner next to the origin, and detail A enlarges them: withdraw 50 from 100, withdraw 100 from 100, withdraw 200 from 100, and withdraw 10 from an empty account.</desc>
+          <path class="soft" d="M70 400 H600 M70 400 V40"/>
+          <path d="M70 40 l-4 9 h8 z M600 400 l-9 -4 v8 z" class="soft" style="fill:var(--rule)"/>
+          <text x="612" y="405" class="t-soft">balance</text>
+          <text x="78" y="36" class="t-soft">amount</text>
+          <text x="60" y="418" class="t-soft" text-anchor="end">0</text>
+          <text x="590" y="420" class="t-soft" text-anchor="end" dy="18">1 000 000</text>
+          <circle cx="72" cy="398" r="9"/>
+          <path d="M80 392 L270 262" class="soft"/>
+          <text x="96" y="378" class="t-soft">A</text>
+          <circle cx="360" cy="200" r="128"/>
+          <path class="soft" d="M262 296 H470 M262 296 V90"/>
+          <g transform="translate(262 296)">
+            <line class="soft" x1="0" y1="0" x2="180" y2="-180" stroke-dasharray="4 4"/>
+            <circle class="dot-ok" cx="80" cy="-40" r="5"/><text x="88" y="-34">50 of 100</text>
+            <circle class="dot-ok" cx="80" cy="-80" r="5"/><text x="88" y="-80">100 of 100</text>
+            <circle class="dot-no" cx="80" cy="-160" r="5"/><text x="88" y="-158">200 of 100</text>
+            <circle class="dot-no" cx="0" cy="-8" r="5"/><text x="10" y="-14">10 of 0</text>
+          </g>
+          <text x="360" y="356" text-anchor="middle" class="t-soft">DETAIL A</text>
+          <text x="498" y="112" class="t-num">20</text><path d="M494 110 L352 138" class="soft"/>
+        </svg>
+        <figcaption class="caption" style="margin-top:var(--sc-4)">Filled: the withdrawal goes through. Open: the method returns false.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FIG. 2, the peak. The visitor strikes the guard and the solver finds the input that breaks the account. -->
+  <section id="fig-2" data-fig="FIG. 2. What the proof saw" data-sc-act="pin" data-sc-span="3.1">
+    <div data-sc-stage class="proof" id="proof">
+      <div class="proof__text">
+        <span class="fig-label">FIG. 2</span>
+        <h2 class="h2">What the proof saw.</h2>
+<pre class="listing" aria-label="The method TryWithdraw of samples/Bank/Account.cs"><span><span class="k">public bool</span> TryWithdraw(<span class="k">int</span> amount)</span><span class="ctx">    <span class="k">requires</span> amount &gt; 0 <span class="k">otherwise</span> ArgumentOutOfRangeException</span><span class="ctx">    <span class="k">modifies this</span></span><span class="ctx">    <span class="k">ensures</span> result == (<span class="k">old</span>(Balance) &gt;= amount)</span><span class="ctx">    <span class="k">ensures</span> Balance == (result ? <span class="k">old</span>(Balance) - amount : <span class="k">old</span>(Balance))</span><span>&#123;</span><button class="guard" id="guard" type="button" aria-pressed="false" aria-describedby="guard-hint"><span>    <span class="k">if</span> (amount &gt; _balance)</span><span>        <span class="k">return false</span>;</span><span class="numeral">(12)</span></button><span class="ctx"> </span><span>    _balance -= amount;</span><span>    <span class="k">return true</span>;</span><span>&#125;</span></pre>
+        <p class="hint" id="guard-hint">Click the guard (12) to strike it out, or click it again to restore it.</p>
+        <pre class="build" role="status" aria-live="polite"><span class="when-proved"><span class="ok">Build succeeded.</span>
+    0 Warning(s)
+    0 Error(s)</span><span class="when-struck">Account.cs(28,17): <span class="err">error FV0011</span>: The invariant of 'Bank.Account' might not hold on exit (possible counterexample: amount = 1000001)
+<span class="err">Build FAILED.</span></span></pre>
+        <div class="phase">
+          <p data-sc-cue="0.08 0.38">The solver does not try inputs one by one. It reasons about <strong>all of them at once</strong>: the guard returns false above the diagonal <span class="numeral">(16)</span>, the withdrawal keeps the balance at zero or more below it <span class="numeral">(18)</span>.</p>
+          <p data-sc-cue="0.34 0.68">Now strike the guard <span class="numeral">(12)</span>. Every state above the diagonal withdraws more than the account holds.</p>
+          <p data-sc-cue="0.64">The build fails, and the compiler names an input that breaks the invariant <span class="numeral">(22)</span>. <strong>Restore the line and the proof holds again.</strong></p>
+        </div>
+      </div>
+      <figure class="proof__fig" style="margin:0">
+        <svg class="drawing plane" viewBox="0 0 640 500" role="img" aria-labelledby="f2t f2d">
+          <title id="f2t">The states of TryWithdraw</title>
+          <desc id="f2d">The horizontal axis is the balance, from zero to the limit. The vertical axis is the amount. Below the diagonal the method withdraws; above it the guard returns false. Without the guard, every state above the diagonal breaks the invariant, and the solver marks the input amount = 1000001.</desc>
+          <defs>
+            <pattern id="hb1" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch-blue" x1="0" y1="0" x2="0" y2="9"/></pattern>
+            <pattern id="hb2" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line class="hatch-blue" x1="0" y1="0" x2="0" y2="9"/></pattern>
+            <pattern id="hr" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line class="hatch-red" x1="0" y1="0" x2="0" y2="7"/></pattern>
+          </defs>
+          <g class="hatched" style="stroke:none">
+            <polygon class="r-withdraw" points="80,440 600,440 600,120" fill="url(#hb1)"/>
+            <polygon class="r-guard" points="80,440 600,120 600,40 80,40" fill="url(#hb2)"/>
+            <polygon class="r-broken" points="80,440 600,120 600,40 80,40" fill="url(#hr)"/>
+          </g>
+          <path class="axis" pathLength="1" d="M80 30 V440 H614"/>
+          <path d="M80 26 l-4 10 h8 z M618 440 l-10 -4 v8 z" style="fill:var(--sc-ink);stroke:none"/>
+          <line class="diag" pathLength="1" x1="80" y1="440" x2="600" y2="120"/>
+          <path class="limit" d="M80 120 H600 V440"/>
+          <text x="626" y="445">balance</text>
+          <text x="90" y="30">amount</text>
+          <text x="70" y="458" text-anchor="end">0</text>
+          <text x="600" y="462" text-anchor="middle" dy="16" class="t-soft">Limit</text>
+          <text x="72" y="124" text-anchor="end" class="t-soft">Limit</text>
+          <text x="408" y="300" class="t-soft" transform="rotate(-31.6 408 300)">amount = balance</text>
+          <g class="when-proved">
+            <text x="196" y="160" class="t-num">16</text><path d="M210 168 L250 196" class="soft"/>
+            <text x="520" y="404" class="t-num">18</text><path d="M516 398 L486 380" class="soft"/>
+          </g>
+          <g class="when-struck">
+            <text x="196" y="160" class="t-num t-fault">16</text><path d="M210 168 L250 196" class="soft"/>
+            <text x="120" y="80" class="t-fault">invariant broken: balance &lt; 0</text>
+          </g>
+          <g class="cross"><line x1="340" y1="40" x2="340" y2="440"/></g>
+          <g class="cex">
+            <circle class="ring" cx="340" cy="120" r="13"/>
+            <circle class="dot" cx="340" cy="120" r="5.5"/>
+            <path class="ring" d="M352 112 L420 74 H436"/>
+            <text x="440" y="78" class="t-fault">amount = 1000001</text>
+            <text x="440" y="98" class="t-num">22</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FIG. 3: what else it proves. A pan across a sheet of small figures. -->
+  <section id="fig-3" data-fig="FIG. 3. What else it proves" data-sc-act="pan" data-sc-span="2.6">
+    <div data-sc-stage class="rail-wrap">
+      <div class="rail" data-sc-pan="0.08">
+        <div class="rail__lead prose">
+          <span class="fig-label">FIG. 3</span>
+          <h2 class="h2">The same proof, for the whole language.</h2>
+          <p>Contracts read like C# and sit where the signature is. The compiler checks each one against the body, then relies on it at every call, so a proof never has to look inside another method.</p>
+        </div>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><rect x="42" y="22" width="36" height="36"/><path d="M8 40H42M78 40h34M36 36l6 4-6 4M106 36l6 4-6 4"/></svg>
+          <h3><span class="numeral">30</span> Pre- and postconditions</h3>
+          <p>What a caller must give, and what the method must return. <code style="display:inline">otherwise</code> keeps a check at run time for callers that are not proved.</p>
+          <pre class="snip">requires amount &gt; 0 otherwise ArgumentOutOfRangeException
+ensures result == (old(Balance) &gt;= amount)</pre>
+        </article>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><circle cx="60" cy="40" r="24"/><circle cx="60" cy="40" r="3" style="fill:var(--sc-ink)"/><path d="M80 26l4 -9 4 10"/></svg>
+          <h3><span class="numeral">32</span> Class invariants</h3>
+          <p>A fact about every object of the class, true after the constructor and after every public method.</p>
+          <pre class="snip">invariant 0 &lt;= _balance &amp;&amp; _balance &lt;= Limit;</pre>
+        </article>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><rect x="12" y="12" width="64" height="56" stroke-dasharray="5 4"/><rect x="28" y="28" width="22" height="22"/><rect x="90" y="30" width="20" height="20" class="soft"/></svg>
+          <h3><span class="numeral">34</span> Frames</h3>
+          <p>A method changes only what it declares. Everything else on the heap is unchanged after the call, and the caller knows it.</p>
+          <pre class="snip">modifies this
+reads this</pre>
+        </article>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><path d="M10 16h22v14h22v14h22v14h30"/><path d="M100 54l6 4-6 4"/></svg>
+          <h3><span class="numeral">36</span> Loops and termination</h3>
+          <p>A loop is proved once from its invariant, never unrolled. A measure that decreases proves that it ends, and so does every recursion.</p>
+          <pre class="snip">invariant 0 &lt;= i &amp;&amp; i &lt;= a.Length
+decreases n - i</pre>
+        </article>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><path d="M40 66V34a20 20 0 0 1 40 0v32l-7-6-6 6-7-6-6 6-7-6z" stroke-dasharray="4 3"/><circle cx="53" cy="34" r="2" style="fill:var(--sc-ink)"/><circle cx="67" cy="34" r="2" style="fill:var(--sc-ink)"/></svg>
+          <h3><span class="numeral">38</span> Ghost code and lemmas</h3>
+          <p>Mathematical integers, sequences and maps, proof steps and lemmas. They help the proof, and the compiler erases them from the binary.</p>
+          <pre class="snip">static lemma void SumFormula(integer n)
+    requires n &gt;= 0
+    ensures 2 * Sum(n) == n * (n + 1)</pre>
+        </article>
+        <article class="claim-fig">
+          <svg class="drawing" viewBox="0 0 120 80" aria-hidden="true"><path d="M20 20v40M100 20v40M20 40h80"/><circle cx="60" cy="40" r="4" style="fill:var(--sc-ink)"/></svg>
+          <h3><span class="numeral">40</span> Overflow and null</h3>
+          <p>Every <code style="display:inline">+</code> on an <code style="display:inline">int</code> must be proved not to overflow, and nullable reference types become guarantees instead of warnings.</p>
+          <pre class="snip">error FV… OverflowPossible
+error FV… NullDereference</pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIG. 4: how it works. Flow with a wipe. -->
+  <section id="fig-4" data-fig="FIG. 4. How it works" data-sc-act="flow">
+    <div class="sheet-row pipeline">
+      <div class="prose" data-sc-in data-sc-stagger="60">
+        <span class="fig-label">FIG. 4</span>
+        <h2 class="h2">The C# compiler, with one more pass.</h2>
+        <p>Probatum is a fork of Roslyn. It translates each member and its contracts to an intermediate language, builds the conditions that make the code correct, and asks Z3 to prove them.</p>
+        <p>The solver is pinned to one version and checked by its hash, with a fixed seed and a resource limit, so <strong>the same code gives the same answer on every machine</strong>.</p>
+        <p>The binary is plain .NET: ghost code is erased, <code>otherwise</code> checks stay, and the contracts travel as metadata to the projects that call yours.</p>
+      </div>
+      <figure data-sc-reveal="left" data-sc-reveal-at="0.12 0.5">
+        <svg class="drawing" viewBox="0 0 720 330" role="img" aria-labelledby="f4t f4d">
+          <title id="f4t">The pipeline of Probatum</title>
+          <desc id="f4d">C# source with contracts goes through the Roslyn parser and binder, then the intermediate language, the verification conditions and the Z3 solver. Failures become FV diagnostics with a counterexample. The binder also feeds the emitter, which writes a plain .NET assembly without ghost code.</desc>
+          <g>
+            <rect class="box" x="10" y="40" width="120" height="58"/><text x="70" y="66" text-anchor="middle">C# source</text><text x="70" y="84" text-anchor="middle" class="t-soft">+ contracts</text>
+            <rect class="box" x="160" y="40" width="120" height="58"/><text x="220" y="66" text-anchor="middle">Roslyn</text><text x="220" y="84" text-anchor="middle" class="t-soft">parse, bind</text>
+            <rect class="box" x="310" y="40" width="100" height="58"/><text x="360" y="74" text-anchor="middle">IVL</text>
+            <rect class="box" x="440" y="40" width="110" height="58"/><text x="495" y="66" text-anchor="middle">conditions</text><text x="495" y="84" text-anchor="middle" class="t-soft">SMT-LIB</text>
+            <rect class="box-ink" x="580" y="40" width="120" height="58"/><text x="640" y="74" text-anchor="middle" class="t-inv">Z3 5.5.0</text>
+            <path d="M130 69h30M280 69h30M410 69h30M550 69h30"/>
+            <path d="M154 65l6 4-6 4M304 65l6 4-6 4M434 65l6 4-6 4M574 65l6 4-6 4"/>
+            <path d="M640 98v62H520"/><path d="M526 156l-6 4 6 4"/>
+            <rect class="box" x="360" y="134" width="160" height="52"/><text x="440" y="158" text-anchor="middle">FV0011, FV…</text><text x="440" y="176" text-anchor="middle" class="t-soft">with a counterexample</text>
+            <path d="M220 98v152h60"/><path d="M274 246l6 4-6 4"/>
+            <rect class="box" x="280" y="222" width="170" height="56"/><text x="365" y="246" text-anchor="middle">emit</text><text x="365" y="264" text-anchor="middle" class="t-soft">plain .NET assembly</text>
+            <path class="ghost" d="M480 222h200v56H480z"/><text x="580" y="246" text-anchor="middle" class="t-soft">ghost code: erased</text><text x="580" y="264" text-anchor="middle" class="t-soft">contracts: metadata</text>
+            <path class="soft" d="M450 250h30"/>
+          </g>
+          <g class="t-num">
+            <text x="70" y="28" text-anchor="middle" class="t-num">50</text>
+            <text x="220" y="28" text-anchor="middle" class="t-num">52</text>
+            <text x="360" y="28" text-anchor="middle" class="t-num">54</text>
+            <text x="495" y="28" text-anchor="middle" class="t-num">56</text>
+            <text x="640" y="28" text-anchor="middle" class="t-num">58</text>
+            <text x="440" y="206" text-anchor="middle" class="t-num">60</text>
+            <text x="365" y="300" text-anchor="middle" class="t-num">62</text>
+          </g>
+        </svg>
+        <figcaption class="caption" style="margin-top:var(--sc-4)">Without <code>VerifyContracts</code>, the package is the plain C# compiler.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Claims: the close. -->
+  <section id="claims" data-fig="Claims" data-sc-act="flow">
+    <div class="close">
+      <div>
+        <h2>What is claimed is:</h2>
+        <ol class="claims">
+          <li data-sc-in>
+            <div>
+              <h3>A package reference, and one property.</h3>
+              <p>The first build downloads the solver and checks its hash. <code>[NotVerified]</code> lets an existing project adopt contracts one type at a time.</p>
+              <figure class="snippet">
+<pre id="snippet"><span class="k">&lt;ItemGroup&gt;</span>
+  <span class="k">&lt;PackageReference</span> Include="Probatum" Version="1.*" PrivateAssets="all" <span class="k">/&gt;</span>
+<span class="k">&lt;/ItemGroup&gt;</span>
+<span class="k">&lt;PropertyGroup&gt;</span>
+  <span class="k">&lt;VerifyContracts&gt;</span>true<span class="k">&lt;/VerifyContracts&gt;</span>
+<span class="k">&lt;/PropertyGroup&gt;</span></pre>
+                <button class="copy" type="button" data-copy="snippet">Copy</button>
+              </figure>
+            </div>
+          </li>
+          <li data-sc-in>
+            <div>
+              <h3>The documentation, from the first contract to the whole language.</h3>
+              <p>A tutorial on the account above, guides for loops, the heap and lemmas, and the reference of every keyword and diagnostic.</p>
+              <a class="btn btn--solid" href={start}>Get started</a>
+            </div>
+          </li>
+          <li data-sc-in>
+            <div>
+              <h3>The source, the specification and the acceptance suite.</h3>
+              <p>Every rule of the language is in the specification, and every rule has its tests. The suite runs on Linux, Windows and macOS for each change.</p>
+              <a class="btn btn--line" href={github}>View on GitHub</a>
+            </div>
+          </li>
+        </ol>
+      </div>
+      <footer class="foot">
+        <span>Probatum is a fork of Roslyn, under the MIT license.</span>
+        <span>Experimental. Not a Microsoft product.</span>
+        <a href={`${github}/blob/features/contracts/docs/contracts/SPEC.md`}>Specification</a>
+        <a href={`${base}start/introduction/`}>Documentation</a>
+      </footer>
+    </div>
+  </section>
+
+</main>
+
+<script is:inline src={`${base}scrollcraft/scrollcraft.js`}></script>
+<script is:inline>
+  ScrollCraft.mount(document.body);
+
+  // FIG. 2, the signature move: strike the guard, by hand or by scroll.
+  (function () {
+    var act = document.getElementById('fig-2');
+    var stage = document.getElementById('proof');
+    var guard = document.getElementById('guard');
+    var choice = null, struck = null;
+    function set(s) {
+      if (s === struck) return;
+      struck = s;
+      stage.classList.toggle('is-struck', s);
+      guard.setAttribute('aria-pressed', String(s));
+      guard.setAttribute('aria-label', s ? 'Restore the guard (12)' : 'Strike out the guard (12)');
+    }
+    guard.addEventListener('click', function () { choice = !struck; set(choice); });
+    (function tick() {
+      var p = parseFloat(act.style.getPropertyValue('--sc-p')) || 0;
+      if (p <= 0.01) choice = null;
+      set(choice === null ? p > 0.44 : choice);
+      requestAnimationFrame(tick);
+    })();
+  })();
+
+  // The title block follows the figure on screen, and is stamped at the claims.
+  (function () {
+    var name = document.getElementById('figname'), tb = document.getElementById('tb'), stamp = document.getElementById('stamp');
+    var links = document.querySelectorAll('.tb__index a');
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var id = e.target.id;
+        name.textContent = e.target.getAttribute('data-fig');
+        links.forEach(function (a) { a.setAttribute('aria-current', String(a.getAttribute('data-for') === id)); });
+        var done = id === 'claims';
+        tb.classList.toggle('is-proved', done);
+        stamp.textContent = done ? 'PROVED' : 'UNPROVED';
+      });
+    }, { rootMargin: '-45% 0px -54% 0px' });
+    document.querySelectorAll('[data-fig]').forEach(function (s) { io.observe(s); });
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        b.textContent = 'Copied';
+        setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>
