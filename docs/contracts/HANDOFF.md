@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (29 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (30 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -131,6 +131,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M13 `decimal`, suite | `%`, conversions vers les entiers | `24` et `Soundness/decimal-conversions.cs` |
 | M14 Fonctions locales | corps inséré à chaque appel | `27` et `Soundness/local-functions.cs` |
 | M15 `async` | contrat de la valeur attendue, interférences aux `await` | `28` et `Soundness/async.cs` |
+| M16 Virgule flottante | `double` et `float` : arrondi, infinis, NaN | `29`, `Soundness/floating.cs` et `Unit/FloatTests.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -204,6 +205,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M13 | terminé | `24` : `%` et conversions de `decimal` vers les entiers. Les deux attentes `NotSupportedInVerifiedCode` de `24-decimal.cs` sont retirées. `Unit/DecimalTests.cs` compare le reste et la troncature du runtime au calcul exact |
 | M14 | terminé | `27` : fonctions locales |
 | M15 | terminé | `28` : `async` et `await`. L'attente de `Later`, dans `22-perimetre.cs`, passe de la signature à `Task.Yield()`, qui n'est pas une tâche |
+| M16 | terminé | `29` : `double` et `float`. L'attente `NotSupportedInVerifiedCode` de `Float`, dans `limits.cs`, est retirée. `Unit/FloatTests.cs` compare les axiomes au runtime |
 
 Exigences du § 8 :
 
@@ -243,6 +245,9 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Conversions des valeurs nullables** : jusqu'à la 1.2.0, `(byte?)x`, et `(byte)n` ou `(byte?)n` pour un `int? n`, n'avaient pas d'obligation de débordement : un `byte` pouvait contenir 1000, et `false` était prouvable. Trouvé pendant M12, cas `Narrow` de `Soundness/nullables.cs`. Une conversion porte maintenant toujours sur le contenu.
 - **Fonctions locales** : le corps est inséré à chaque appel (`EvaluateLocalCall`), au lieu d'une vérification modulaire. Les captures n'ont alors besoin ni d'un contrat ni d'un `modifies` sur des variables. Un bloc traduit plusieurs fois (fonction locale, `finally`, `catch`) passe par `VisitCopy`, qui donne des étiquettes neuves à chaque copie : jusqu'à la 1.2.0, une boucle dans un `finally` faisait planter le compilateur.
 - **`async`** : un `await` remplace le tas par un tas quelconque (`Suspend`) deux fois : pendant la tâche, puis entre sa fin et la suite de l'appelant. Aucun cadre ne limite l'autre code, parce que rien ne dit qui partage un objet, et aucun invariant de classe n'est supposé après : un membre vérifié peut quitter un objet atteint par un champ sans rétablir son invariant. En tête d'une boucle, un membre `async` ne suppose l'état du début de la boucle que si elle ne contient pas d'`await`. Une méthode vérifiée qui retourne une tâche doit être `async`, sinon la tâche pourrait contenir une exception non déclarée.
+- **`double` et `float`** : une sorte à part (`Floating`), et non `Real`, qui est celle de `decimal`, ni la théorie des flottants de Z3, trop lente pour des preuves de bornes. Une valeur a un genre (nombre, infini, NaN) et un nombre ; `float.round` donne le nombre de 53 ou 24 bits le plus proche. L'arithmétique est la même dans les contrats, sinon `ensures result == a + b` serait faux pour `=> a + b`, même entre deux petits nombres. Deux zéros de signes opposés sont une seule valeur : c'est pourquoi la division par zéro est refusée. Les noms des sortes du prélude sont réservés : avant, un record nommé `Ref` arrêtait le solveur.
+- **Conversions des tuples** : jusqu'à la 1.2.0, `((byte, byte))t`, pour un `(int, int) t`, n'avait pas d'obligation et gardait la valeur. Trouvé pendant M16, `Soundness/tuple-conversions.cs`. La conversion porte maintenant sur chaque composante.
+- **Motifs `not`** : jusqu'à la 1.2.0, `x is not P` avait le sens de `x is P`. `BoundIsPatternExpression.Pattern` contient déjà le `not`, et `IsNegated` ne concerne que l'arbre de décision. Trouvé pendant M16, `Soundness/negated-patterns.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
@@ -66,6 +67,37 @@ public abstract class Expr(Sort sort, int hash) : IEquatable<Expr>
         if (text.IndexOf('.') < 0)
             text += ".0";
 
+        return Real(text);
+    }
+
+    /// <summary>The exact value of a finite number, which has a finite number of digits: 0.1 is 0.1000000000000000055511151231257827...</summary>
+    public static Expr Real(double value)
+    {
+        long bits = BitConverter.DoubleToInt64Bits(value);
+        int exponent = (int)((bits >> 52) & 0x7FF);
+        var number = new BigInteger((bits & 0xFFFFFFFFFFFFF) | (exponent == 0 ? 0 : 1L << 52));
+        if (number.IsZero)
+            return Real("0.0");
+
+        // The value is number * 2^scale, and 2^-n is 5^n / 10^n.
+        int scale = Math.Max(exponent, 1) - 1075;
+        string text;
+        if (scale >= 0)
+        {
+            text = (number << scale).ToString(CultureInfo.InvariantCulture) + ".0";
+        }
+        else
+        {
+            text = (number * BigInteger.Pow(5, -scale)).ToString(CultureInfo.InvariantCulture).PadLeft(1 - scale, '0');
+            text = text.Insert(text.Length + scale, ".");
+        }
+
+        return Real(bits < 0 ? "-" + text : text);
+    }
+
+    /// <param name="text">Digits with a point.</param>
+    internal static Expr Real(string text)
+    {
         text = text.TrimEnd('0');
         return new Literal(text[text.Length - 1] == '.' ? text + "0" : text, Sort.Real);
     }

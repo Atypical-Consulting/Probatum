@@ -42,7 +42,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private static readonly Variable s_index = new("i", Sort.Int);
 
         private readonly ContractManager _contracts;
-        private readonly Dictionary<string, object> _names = new(StringComparer.Ordinal);
+        /// <remarks>A type of the program can have the name of a sort.</remarks>
+        private readonly Dictionary<string, object> _names = new[] { Sort.Bool, Sort.Int, Sort.Real, Floating, Ref, Str, Field, Heap, new Sort("Val"), new Sort("Closure"), new Sort("Fuel") }.ToDictionary(s => s.Name, s => (object)s, StringComparer.Ordinal);
         private int _lastBoundVariable;
 
         internal IvlProgram Program { get; }
@@ -94,6 +95,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case SpecialType.System_Decimal:
                     return Sort.Real;
+
+                case SpecialType.System_Double or SpecialType.System_Single:
+                    return Floating;
 
                 case SpecialType.System_Nullable_T:
                     return GetNullable(type).Sort;
@@ -157,6 +161,67 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The value that an operator of <c>decimal</c> gives when <paramref name="exact"/> is its mathematical result.</summary>
         internal static Expr Round(Expr exact) => Expr.Apply("decimal.round<Real>", Sort.Real, exact);
 
+        #region Floating point
+
+        /// <summary>The values of <c>double</c> and of <c>float</c>.</summary>
+        internal static readonly Sort Floating = new("Floating");
+
+        internal static bool IsFloating(TypeSymbol type) => type.SpecialType is SpecialType.System_Double or SpecialType.System_Single;
+
+        private static Expr GetFormat(TypeSymbol type) => Expr.Int(type.SpecialType == SpecialType.System_Single ? 32 : 64);
+
+        private static Expr GetKind(Expr value) => Expr.Apply("float.kind<Floating>", Sort.Int, value);
+
+        private static Expr GetNumber(Expr value) => Expr.Apply("float.value<Floating>", Sort.Real, value);
+
+        internal static Expr IsFinite(Expr value) => Expr.Equal(GetKind(value), Expr.Int(0));
+
+        /// <summary>The value has the precision and the limits of its type.</summary>
+        private static Expr IsRounded(Expr value, TypeSymbol type)
+        {
+            var (number, max) = (GetNumber(value), Expr.Apply("float.max<Floating>", Sort.Real, GetFormat(type)));
+            return Expr.Implies(IsFinite(value), Expr.And(Expr.Equal(Expr.Apply("float.round<Floating>", Sort.Real, GetFormat(type), number), number), Expr.Real(0m) - max <= number, number <= max));
+        }
+
+        /// <summary>The integer part, toward zero.</summary>
+        internal static Expr TruncateFloating(Expr value) => Expr.Apply("float.truncate<Floating>", Sort.Int, value);
+
+        /// <summary>The operator of the machine, or null for another one. It is the same in a contract.</summary>
+        internal static Expr? GetFloatingResult(BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol type)
+        {
+            var name = kind.Operator() switch
+            {
+                BinaryOperatorKind.Addition => "add",
+                BinaryOperatorKind.Subtraction => "subtract",
+                BinaryOperatorKind.Multiplication => "multiply",
+                BinaryOperatorKind.Division => "divide",
+                _ => null,
+            };
+            return name is null ? null : Expr.Apply($"float.{name}<Floating>", Floating, GetFormat(type), left, right);
+        }
+
+        private static Expr IsLess(Expr left, Expr right) => Expr.Apply("float.less<Floating>", Sort.Bool, left, right);
+
+        /// <summary>The operator <c>==</c>: NaN is different from itself.</summary>
+        internal static Expr AreEqualNumbers(Expr left, Expr right) => Expr.Apply("float.equal<Floating>", Sort.Bool, left, right);
+
+        private readonly HashSet<Expr> _floatings = [];
+
+        internal Expr GetFloating(double value, TypeSymbol type)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return Expr.Apply("float.of_kind<Floating>", Floating, Expr.Int(double.IsNaN(value) ? 2 : value > 0 ? 1 : -1));
+
+            var number = Expr.Real(value);
+            var result = Expr.Apply("float.of_real<Floating>", Floating, GetFormat(type), number);
+            if (_floatings.Add(result))
+                Program.Axioms.Add(Expr.And(IsFinite(result), Expr.Equal(GetNumber(result), number), Expr.Equal(Expr.Apply("float.round<Floating>", Sort.Real, GetFormat(type), number), number)));
+
+            return result;
+        }
+
+        #endregion
+
         private readonly HashSet<string> _decimals = [];
 
         internal Expr GetDecimal(decimal value)
@@ -206,7 +271,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var sort = GetSort(type, syntax);
             return sort == Sort.Int ? Expr.Int(0)
                 : sort == Sort.Bool ? Expr.False
-                : sort == Sort.Real ? Expr.Real(0)
+                : sort == Sort.Real ? Expr.Real(0m)
+                : sort == Floating ? GetFloating(0, type)
                 : sort == Ref ? Null
                 : sort == Str ? NullString
                 : sort.Name switch
@@ -428,6 +494,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (symbol.SpecialType == SpecialType.System_Decimal)
                 return isGhost ? Expr.True : IsDecimal(value);
 
+            if (IsFloating(symbol))
+                return IsRounded(value, symbol);
+
             if (symbol.SpecialType == SpecialType.System_String)
                 return isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, NullString)) : Expr.True;
 
@@ -489,6 +558,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal Expr GetNumberFacts(Expr value, TypeSymbol type)
             => GetRange(type) is { } range ? InRange(value, range)
                 : type.SpecialType == SpecialType.System_Decimal ? IsDecimal(value)
+                : IsFloating(type) ? IsRounded(value, type)
                 : type.IsTupleType ? Expr.And(GetTuple(type).Items.Zip(
                     ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations, (i, t) => GetNumberFacts(Expr.Apply(i.Name, i.Sort, value), t.Type)))
                 : type.IsNullableType() && GetNullable(type) is var (_, none, _, content)

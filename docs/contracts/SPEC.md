@@ -703,6 +703,9 @@ Le code compilé garde la sémantique de C#, mais le vérificateur exige que les
 | `+`, `-`, `*`, `/`, `++`, `--` sur `decimal` | résultat dans l’intervalle du type, même dans `unchecked` | `OverflowPossible` |
 | `/`, `%` sur `decimal` | diviseur non nul | `DivisionByZero` |
 | `(int)x` pour un `decimal x` | partie entière dans l’intervalle cible, même dans `unchecked` | `OverflowPossible` |
+| `+`, `-`, `*`, `/`, `++`, `--` sur `double` et `float` | aucune pour le débordement : le résultat peut être un infini ou NaN | — |
+| `/` sur `double` et `float` | diviseur différent de zéro | `DivisionByZero` |
+| `(int)x` pour un `double` ou un `float x` | nombre fini, partie entière dans l’intervalle cible, même dans `unchecked` | `OverflowPossible` |
 
 Comme les contrats sont mathématiques, ils peuvent décrire la valeur exacte sans précaution. Le contrat de `Mid` parle de la vraie moyenne, et seul le code doit éviter le débordement :
 
@@ -764,6 +767,44 @@ public static decimal ToFiveCents(decimal price)
     requires 0 <= price && price <= 1000000
     ensures 0 <= result && result <= price
     => price - price % 0.05m;
+```
+
+### double et float
+
+Tests : `29-virgule-flottante.cs`.
+
+Une valeur est un nombre de 53 ou 24 bits significatifs, un infini ou NaN. Contrairement à `decimal`, les opérateurs ont **le même sens dans les contrats et dans le code** : ils arrondissent, comme la machine. `ensures result == a + b` est donc prouvé pour `=> a + b` dès que le résultat n’est pas NaN, et `0.1 + 0.2 == 0.3` est faux partout. Un contrat qui serait exact ne pourrait pas parler de NaN ni des infinis, et le vérificateur montrerait des écarts que le programme ne peut pas observer.
+
+```csharp
+public static double Discount(double price, double rate)
+    requires 0 <= price && price <= 1000000
+    requires 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= price
+    => price * rate;
+```
+
+Ce que le vérificateur sait d’un opérateur dont les opérandes sont des nombres :
+
+- le résultat est l’arrondi du résultat exact. L’arrondi conserve l’ordre et ne change pas un nombre du type. Son écart avec le nombre exact `x` est au plus `1,2 * 10^-16 * |x| + 10^-40` pour `double`, et `6 * 10^-8 * |x| + 10^-40` pour `float` ;
+- le résultat est un nombre si le résultat exact est dans les limites du type. Sinon, il peut être un infini.
+
+Règles :
+
+- `==` est celui de C# : NaN est différent de lui-même, et `0.0 == -0.0`. Toute comparaison avec NaN est fausse, de sorte que `!(x < y)` ne donne pas `x >= y`. Un paramètre peut être NaN : `requires 0 <= x` l’exclut, comme toute comparaison ;
+- le motif `double.NaN` reconnaît NaN, et l’égalité des records aussi, parce qu’elle utilise `Equals` ;
+- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, et ceux de `float`, sont connus du vérificateur. Les autres membres, comme `Math.Sqrt`, demandent un contrat ;
+- le vérificateur ne connaît pas le signe de zéro, dont dépend `1 / 0.0` : le diviseur doit être différent de zéro. Rien n’est connu du quotient par un infini ;
+- une opération qui a un infini ou NaN pour opérande ne donne pas un nombre, et rien d’autre n’est connu de son résultat ;
+- la conversion d’un entier est exacte jusqu’à `2^53` pour `double` et `2^24` pour `float` ; au-delà, elle arrondit. `float` vers `double` est exact, et `double` vers `float` arrondit ;
+- hors de l’intervalle du type, la conversion vers un entier donne une valeur que C# ne spécifie pas : elle est refusée, même dans `unchecked` ;
+- `%` et les conversions depuis et vers `decimal` et `integer` ne sont pas supportés (`NotSupportedInVerifiedCode`). Un `double` n’est pas une mesure de terminaison.
+
+Le solveur ne cherche pas les nombres exacts. Une borne arrondie se prouve en citant le nombre qui la donne :
+
+```csharp
+double sum = a + b;               // a et b entre 0 et 100
+assert sum <= 200;                // 200 est un double : l’arrondi ne le dépasse pas
+return sum / 2;                   // au plus 100
 ```
 
 ## Chaînes interpolées
@@ -1028,6 +1069,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 | Suspension de l’invariant | Implicite : une méthode publique d’instance suppose et rétablit `Valid()`. Pas de bloc `expose`. | Le désucrage vers B rend la suspension naturelle et la réentrance est déjà couverte par la précondition `Valid()` de l’appelé. |
 | Arithmétique des contrats | Mathématique. | Un contrat décrit l’intention ; un contrat qui déborde serait lui-même un bug. Pratique d’ACSL, Why3 et Dafny. |
 | Arithmétique de `decimal` | Exacte dans les contrats, arrondie dans le code compilé. | Un contrat reste mathématique. Traiter `decimal` comme un réel partout prouverait `1m / 3 * 3 == 1`, qui est faux. |
+| Arithmétique de `double` et `float` | Celle de la machine, dans les contrats comme dans le code. | Un infini et NaN n’ont pas de valeur exacte. Un `double` traité comme un réel prouverait `x == x` et `0.1 + 0.2 == 0.3`, qui sont faux. |
 | Débordement dans le code | Interdit sauf `unchecked(…)`, y compris en contexte `checked`. L’exécutable ne change pas. | Un débordement silencieux est un bug ; l’opt-out est explicite et localisé. |
 | Visibilité | Un contrat ne mentionne que des membres au moins aussi visibles que la méthode (`ContractVisibilityViolation`). | Un appelant doit pouvoir établir ce qu’on exige de lui. |
 | Exceptions | Toute exception doit être déclarée dans le code vérifié. L’adoption progressive passe par le périmètre (`VerifyContracts`, `[NotVerified]`), pas par un mode permissif. | Une exception non déclarée invalide toute postcondition de l’appelant. |
@@ -1055,7 +1097,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
+| `%` de `double` et `float`, leurs conversions depuis et vers `decimal` et `integer`, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
 | opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |

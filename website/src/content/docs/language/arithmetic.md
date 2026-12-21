@@ -1,6 +1,6 @@
 ---
 title: Arithmetic
-description: Overflow, conversions and division in verified code, unchecked arithmetic, the unbounded integer type, the rounding of decimal, and mathematical arithmetic in contracts.
+description: Overflow, conversions and division in verified code, unchecked arithmetic, the unbounded integer type, the rounding of decimal, double and float, and mathematical arithmetic in contracts.
 sidebar:
   order: 3
 ---
@@ -192,6 +192,58 @@ public static decimal ToFiveCents(decimal price)
     => price - price % 0.05m;
 ```
 
-## Not supported
+## double and float
 
-Floating point (`float`, `double`) is not supported in verified code in v1 (`FV0049`, `NotSupportedInVerifiedCode`). A negative array size is reported as `FV0028`. See [Known limits](/Probatum/reference/limits/).
+A value is a number with 53 or 24 significant bits, an infinity, or NaN. Unlike `decimal`, the operators have the same meaning in the contracts and in the code: they round, like the machine. `0.1 + 0.2 == 0.3` is false everywhere.
+
+```csharp
+public static double Discount(double price, double rate)
+    requires 0 <= price && price <= 1000000
+    requires 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= price
+    => price * rate;
+```
+
+The compiler knows that the rounding keeps the order, that it does not change a number of the type, and that its error is small: at most `1.2e-16 * |x| + 1e-40` for `double`, and `6e-8 * |x| + 1e-40` for `float`.
+
+### NaN and the infinities
+
+A parameter can be NaN, which is different from itself. This proof fails:
+
+```csharp
+public static double Same(double x)
+    ensures result == x      // FV0002: x can be NaN
+    => x;
+```
+
+`requires !double.IsNaN(x)` makes it pass, and so does any comparison, like `requires 0 <= x`: every comparison with NaN is false. For the same reason, `!(x < y)` does not prove `x >= y`.
+
+An addition or a multiplication has no obligation, because it never throws: a result that is too big is an infinity. Bounds on the operands prove that the result is a number, and `double.IsFinite(result)` states it.
+
+### Bounds
+
+The solver does not search for the exact numbers. Write the number that gives a bound, and the rounding cannot pass it:
+
+```csharp
+public static double Average(double a, double b)
+    requires 0 <= a && a <= 100
+    requires 0 <= b && b <= 100
+    ensures 0 <= result && result <= 100
+{
+    double sum = a + b;
+    assert sum <= 200;
+    return sum / 2;
+}
+```
+
+### Rules
+
+- A divisor must be different from zero (`FV0027`). The result would depend on the sign of zero, which the compiler does not follow.
+- The conversion to an integer type goes toward zero. The value must be a number whose integer part fits in the type (`FV0028`), even in `unchecked(...)`: C# does not specify the other results.
+- The conversion from an integer is exact up to 2^53 for `double` and 2^24 for `float`. It rounds the bigger ones.
+- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity` and `IsNegativeInfinity` work in contracts, and so do those of `float`. The other members, like `Math.Sqrt`, need a contract (`FV0038`).
+- `%`, and the conversions from and to `decimal` and `integer`, are not supported (`FV0049`).
+
+## Array sizes
+
+A negative array size is reported as `FV0028`. See [Known limits](/Probatum/reference/limits/).

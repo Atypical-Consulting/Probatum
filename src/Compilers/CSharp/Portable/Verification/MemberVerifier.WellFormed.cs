@@ -145,6 +145,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     {
                         // The functions of the specifications are total.
                     }
+                    else if (_contracts.IsIntrinsic(call.Method))
+                    {
+                        // The tests of the floating-point values are total too.
+                    }
                     else
                     {
                         if (GetInstance(call) is { } instance)
@@ -339,9 +343,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (left.Sort == Sort.Real && Logic.GetDecimalResult(kind, left, right) is { } exact)
             {
                 if (kind.Operator() is BinaryOperatorKind.Division or BinaryOperatorKind.Remainder)
-                    Check(Expr.Not(Expr.Equal(right, Expr.Real(0))), VerificationDiagnostic.DivisionByZero, node, context);
+                    Check(Expr.Not(Expr.Equal(right, Expr.Real(0m))), VerificationDiagnostic.DivisionByZero, node, context);
 
                 CheckDecimal(node, exact, type, scope, context);
+                return;
+            }
+
+            if (left.Sort == Logic.Floating && right.Sort == Logic.Floating)
+            {
+                // The result would be an infinity or NaN, and the sign of zero, which the logic does not know, would decide.
+                if (kind.Operator() == BinaryOperatorKind.Division)
+                    Check(Expr.Not(Logic.AreEqualNumbers(right, _logic.GetFloating(0, type))), VerificationDiagnostic.DivisionByZero, node, context);
+
                 return;
             }
 
@@ -424,6 +437,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (source.SpecialType == SpecialType.System_Decimal && Logic.GetRange(target) is { } range)
             {
                 Check(Logic.InRange(Logic.Truncate(operand), range), VerificationDiagnostic.OverflowPossible, node, context, target);
+                return;
+            }
+
+            // The machine gives an unspecified value out of the range of the type.
+            if (Logic.IsFloating(source) && Logic.GetRange(target) is { } integers)
+            {
+                Check(Expr.And(Logic.IsFinite(operand), Logic.InRange(Logic.TruncateFloating(operand), integers)), VerificationDiagnostic.OverflowPossible, node, context, target);
                 return;
             }
 
