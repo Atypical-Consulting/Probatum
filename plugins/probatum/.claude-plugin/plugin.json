@@ -1,12 +1,20 @@
 {
   "name": "probatum",
   "description": "Skills to set up Probatum, write C# contracts it can prove, and fix failed proofs (FVxxxx errors) without weakening them.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Atypical Consulting"
   },
   "homepage": "https://atypical-consulting.github.io/Probatum/",
   "repository": "https://github.com/Atypical-Consulting/Probatum",
   "license": "MIT",
-  "keywords": ["csharp", "dotnet", "roslyn", "formal-verification", "contracts", "z3", "dafny"]
+  "keywords": [
+    "csharp",
+    "dotnet",
+    "roslyn",
+    "formal-verification",
+    "contracts",
+    "z3",
+    "dafny"
+  ]
 }
