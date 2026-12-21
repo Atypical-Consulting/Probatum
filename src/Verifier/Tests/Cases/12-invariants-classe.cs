@@ -94,3 +94,43 @@ public static class StackClient
         s.Push(2);                                        //! PreconditionMightNotHold
     }
 }
+
+// Un invariant qui appelle des fonctions pures : privées ou statiques, elles n'héritent pas de Valid()
+public class Gauge
+{
+    private int level;
+
+    public Gauge() { level = 0; }
+
+    private pure int Level => level;
+
+    public static pure bool InRange(int v) => 0 <= v && v <= 100;
+
+    invariant Level >= 0;
+    invariant InRange(level);
+
+    // OK : l'invariant est rétabli
+    public void Raise()
+        modifies this
+    {
+        if (level < 100)
+            level++;
+    }
+
+    // ÉCHEC : l'invariant est violé à la sortie
+    public void Drop()                                    //! InvariantMightNotHoldOnExit
+        modifies this
+    {
+        level = -1;
+    }
+}
+
+// ÉCHEC : une propriété publique suppose Valid(), l'invariant ne peut donc pas s'en servir
+public class SelfReferential                             //! InvariantMightNotHoldOnExit
+{
+    private int level;
+
+    public pure int Level => level;
+
+    invariant Level >= 0;                                 //! InvariantMightNotHoldAtCall
+}

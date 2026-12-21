@@ -501,6 +501,7 @@ Les règles de vérification :
 - chaque méthode publique peut le supposer à l’entrée et doit le rétablir à la sortie (`InvariantMightNotHoldOnExit`, signalé sur la signature) ;
 - pendant une méthode, l’invariant est **suspendu** : il peut être temporairement faux ;
 - un appel public sur `this` pendant que l’invariant est rompu est interdit (`InvariantMightNotHoldAtCall`). C’est ce qui protège contre la réentrance.
+- l’invariant peut appeler des fonctions `pure` privées ou statiques. Un membre `pure` public d’instance suppose `Valid()` : l’appeler depuis l’invariant est circulaire et échoue (`InvariantMightNotHoldAtCall`).
 
 ### owned
 
@@ -761,6 +762,7 @@ Nouveaux jetons : `==>` et `<==>`. Aucune séquence de C# valide ne produit ces 
 - **Instruction ou appel** : si une méthode nommée `assert` (ou `assume`, `reveal`) est visible, `assert(x);` reste un appel de méthode, avec l’avertissement `ContractKeywordShadowed`.
 - **`=>` dans une clause** : il n’introduit jamais de lambda sans parenthèses. Au niveau d’une clause, il termine la clause et ouvre le corps d’expression. Après `in <plage>`, c’est la flèche du quantificateur. Une lambda dans un contrat s’écrit avec parenthèses : `(x) => …`.
 - **`result`** : dans un `ensures`, il désigne toujours la valeur retournée. Un paramètre ou une variable locale du même nom est une erreur (`ResultIsAmbiguous`).
+- **`is T` avant un corps de bloc** : la règle de C# s’applique, une `{` après le type d’un motif ouvre un motif de propriétés. `ensures result is T` suivi d’un corps `{ … }` est donc une erreur de syntaxe ; on écrit `ensures (result is T)` ou un corps d’expression.
 - **Activation** : toute la syntaxe est derrière `LangVersion=preview` ou le flag `-features:contracts`.
 
 ## Périmètre de vérification et frontières
