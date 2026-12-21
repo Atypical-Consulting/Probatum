@@ -648,6 +648,45 @@ public static int SumOfSquares(int a, int b)
 - une fonction locale n’est pas `pure` : un contrat, du code `ghost` ou un membre `pure` ne l’appelle pas (`ImpureCallInContract`, `WriteInGhostContext`) ;
 - une fonction récursive, générique, asynchrone, qui est un itérateur, qui a un paramètre par référence, ou qui est convertie en délégué n’est pas supportée (`NotSupportedInVerifiedCode`). Il en va de même au-delà de 256 appels remplacés dans un membre.
 
+## async et await
+
+Tests : `28-async.cs`.
+
+Le contrat d’une méthode qui retourne `Task`, `Task<T>`, `ValueTask` ou `ValueTask<T>` décrit la **fin de la tâche** : `result` est la valeur que donne `await`, de type `T`, les `ensures` valent quand la tâche se termine, et un `throws` est une exception que l’`await` propage.
+
+```csharp
+public interface IPrices
+{
+    Task<decimal> GetPrice(int product)
+        requires product > 0
+        ensures 0 <= result && result <= 1000;
+}
+
+public async Task<decimal> Total(int product, int quantity)
+    requires product > 0 && 0 <= quantity && quantity <= 100
+    ensures 0 <= result && result <= 100000
+{
+    decimal price = await _prices.GetPrice(product);
+    return price * quantity;
+}
+```
+
+Pendant un `await`, un autre code peut s’exécuter et modifier n’importe quel objet. Après l’`await` :
+
+- les variables locales, les valeurs déjà lues, les champs `readonly` et la longueur des tableaux sont conservés ;
+- rien n’est connu des autres champs ni des éléments des tableaux, même pour un objet que le membre a créé, et les invariants de classe ne sont plus connus. Un test, ou un `assume` explicite, redonne l’information ;
+- un `ensures` de l’appelé qui parle du tas valait à la fin de la tâche, et peut ne plus valoir quand l’appelant reprend. Un `ensures` sur `result` est conservé.
+
+Règles :
+
+- l’opérande de `await` est directement l’appel d’une méthode qui a un contrat, avec ou sans `ConfigureAwait`. Une tâche gardée dans une variable, passée en argument ou oubliée n’est pas supportée (`NotSupportedInVerifiedCode`) ;
+- une méthode vérifiée qui retourne une tâche est `async`, et une méthode `async` retourne une tâche : `async void` et les autres types ne sont pas supportés. Une méthode sans `async`, comme `Task F() => G();`, est donc refusée ;
+- les invariants de classe que le membre suppose à l’entrée doivent valoir à chaque `await` (`InvariantMightNotHoldAtCall`), parce que l’autre code voit les objets ;
+- un `await` dans un `foreach` sur un tableau ou une collection n’est pas supporté : l’autre code peut changer la collection ;
+- le guard `otherwise` d’une méthode `async` fait partie du corps : l’exception est dans la tâche.
+
+Le vérificateur suppose que l’autre code ne s’exécute que pendant les `await` : deux threads qui modifient le même objet en même temps restent hors du périmètre.
+
 ## Arithmétique
 
 Tests : `16-arithmetique.cs`.
@@ -1002,7 +1041,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 
 Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSupportedInVerifiedCode`), et prévues pour plus tard :
 
-- `async` / `await` et itérateurs `yield` ;
+- itérateurs `yield`, `await foreach` et `await using` ;
 - `Span<T>`, `ref struct`, `unsafe`, pointeurs ;
 - concurrence (threads, `lock`, `volatile`) ;
 - `dynamic` et réflexion ;
@@ -1026,6 +1065,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
 | deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
 | classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |
+| tâche qui n’est pas attendue là où elle est créée, méthode qui retourne une tâche sans `async`, `async void`, `await` dans un `foreach` | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |

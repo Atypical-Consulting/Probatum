@@ -28,7 +28,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 _ when node.ConstantValueOpt is not null => false,
                 BoundAssignmentOperator or BoundCompoundAssignmentOperator or BoundIncrementOperator or BoundNullCoalescingAssignmentOperator
-                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression or BoundInterpolatedString => true,
+                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression or BoundInterpolatedString or BoundAwaitExpression => true,
                 BoundConditionalOperator conditional => HasEffects(conditional.Condition) || HasEffects(conditional.Consequence) || HasEffects(conditional.Alternative),
                 BoundNullCoalescingOperator coalescing => HasEffects(coalescing.LeftOperand) || HasEffects(coalescing.RightOperand),
                 BoundConditionalAccess access => HasEffects(access.Receiver) || HasEffects(access.AccessExpression),
@@ -111,6 +111,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case BoundInterpolatedString interpolation:
                     return EvaluateInterpolation(interpolation);
+
+                case BoundAwaitExpression awaitExpression:
+                    return EvaluateAwait(awaitExpression);
 
                 case BoundThrowExpression throwExpression:
                     EvaluateThrow(throwExpression.Expression, node);

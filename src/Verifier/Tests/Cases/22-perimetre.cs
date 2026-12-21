@@ -46,9 +46,9 @@ public static class Perimeter
     public static int ApplyPure(pure System.Func<int, int> f) => f(1);
 
     // Hors périmètre v1
-    public static async System.Threading.Tasks.Task<int> Later()   //! NotSupportedInVerifiedCode
+    public static async System.Threading.Tasks.Task<int> Later()
     {
-        await System.Threading.Tasks.Task.Yield();
+        await System.Threading.Tasks.Task.Yield();        //! NotSupportedInVerifiedCode
         return 1;
     }
 

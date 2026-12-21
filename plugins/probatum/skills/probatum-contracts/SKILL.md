@@ -332,7 +332,7 @@ A `contracts for` block is trusted like an `assume`: state only what the library
 These are refused with `FV0049` (`NotSupportedInVerifiedCode`); put them in `[NotVerified]` members and give those members a contract if verified code calls them:
 
 - `float`, `double` (`decimal` works: exact in contracts, rounded in code; `%` and conversions to integers are exact and truncate); interpolated strings in contracts and `pure` members, or with a format, an alignment or a hole that is not a `string`, `bool`, `char`, `decimal` or integer (elsewhere they work: the text is non-null and otherwise unknown); local functions that are recursive, generic or converted to a delegate (the others work without contract: the body is inserted at each call); events;
-- `async`/`await`, iterators (`yield`); `Span<T>`, `ref struct`, `unsafe`, pointers; `lock`, threads, `volatile`; `dynamic`, reflection;
+- a task that is not awaited where it is created, a method that returns a task without `async`, `async void`, `await` in a `foreach` (`x = await F(...)` works: `result` is the awaited value, and after the `await` only locals, values already read and `readonly` fields are known: other code can have changed every object); iterators (`yield`); `Span<T>`, `ref struct`, `unsafe`, pointers; `lock`, threads, `volatile`; `dynamic`, reflection;
 - user-defined operators on nullable values, array covariance, conversion from `object` to `string` or a value type;
 - `ref`/`out` arguments that are not distinct locals or parameters;
 - datatype equality in compiled code when a component's class can redefine `Equals`; generic datatypes containing ever larger instances of themselves.

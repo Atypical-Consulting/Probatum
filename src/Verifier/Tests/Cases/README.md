@@ -57,6 +57,7 @@ Où chaque diagnostic est attendu :
 | 25-chaines-interpolees.cs | chaînes interpolées : texte opaque, trous |
 | 26-nullables.cs | opérateurs et conversions des types valeur nullables, `??=` |
 | 27-fonctions-locales.cs | fonctions locales : captures, `return`, exceptions |
+| 28-async.cs | `async` et `await` : contrat de la valeur attendue, interférences |
 
 ## Choix sémantiques figés par ces tests
 

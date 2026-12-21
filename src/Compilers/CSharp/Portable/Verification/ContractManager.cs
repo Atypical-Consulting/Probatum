@@ -79,6 +79,30 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             => _compilation.GetTypeByMetadataName(metadataName)
                 ?? new ExtendedErrorTypeSymbol(_compilation, metadataName, arity: 0, new CSDiagnosticInfo(ErrorCode.ERR_PredefinedTypeNotFound, metadataName));
 
+        /// <summary>
+        /// A method that returns a <c>Task</c> or a <c>ValueTask</c>: its contract describes the value that "await" gives, and the
+        /// state in which the task ends. The value of a pure method is the task itself.
+        /// </summary>
+        internal bool IsTaskMethod(MethodSymbol method)
+        {
+            method = method.OriginalDefinition;
+            return method.MethodKind is MethodKind.Ordinary or MethodKind.ExplicitInterfaceImplementation && IsTask(method.ReturnType) && !IsPure(method);
+        }
+
+        internal bool IsTask(TypeSymbol? type)
+        {
+            return isWellKnown(WellKnownType.System_Threading_Tasks_Task) || isWellKnown(WellKnownType.System_Threading_Tasks_Task_T)
+                || isWellKnown(WellKnownType.System_Threading_Tasks_ValueTask) || isWellKnown(WellKnownType.System_Threading_Tasks_ValueTask_T);
+
+            bool isWellKnown(WellKnownType wellKnown) => type is not null && _compilation.GetWellKnownType(wellKnown).Equals(type.OriginalDefinition, TypeCompareKind.AllIgnoreOptions);
+        }
+
+        /// <summary>The type of <c>result</c> in the contract of the method, or default when there is no result.</summary>
+        internal TypeWithAnnotations GetResultType(MethodSymbol method)
+            => method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
+                : !IsTaskMethod(method) ? method.ReturnTypeWithAnnotations
+                : ((NamedTypeSymbol)method.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics is [var value] ? value : default;
+
         internal static bool IsPreludeType(TypeSymbol? type, string name)
             => type is NamedTypeSymbol named && named.Name == name && IsInPrelude(named);
 
@@ -350,9 +374,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             // The arrow of a property comes after its contract.
             var syntax = (method.AssociatedSymbol ?? method).GetNonNullSyntaxNode();
-            var resultType = method.ReturnsVoid || method.MethodKind == MethodKind.Constructor
-                ? TypeWithAnnotations.Create(new ExtendedErrorTypeSymbol(_compilation, "result", arity: 0, errorInfo: null))
-                : method.ReturnTypeWithAnnotations;
+            var resultType = GetResultType(method) is { HasType: true } type ? type : TypeWithAnnotations.Create(new ExtendedErrorTypeSymbol(_compilation, "result", arity: 0, errorInfo: null));
             var result = new ContractLocalSymbol(ContractLocalKind.Result, method, "result", resultType, syntax);
 
             bool isOutOfBand = _outOfBand.Value.TryGetMember(method, out var outOfBand);
@@ -562,7 +584,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The subset type that the declaration of a symbol gives to it, or null.</summary>
         internal SubsetType? GetSubsetType(Symbol symbol)
-            => GetSubsetType(IsEnabled && _outOfBand.Value.Types.TryGetValue(symbol.OriginalDefinition, out var type) ? type : GetTypeSyntax(symbol));
+        {
+            var syntax = IsEnabled && _outOfBand.Value.Types.TryGetValue(symbol.OriginalDefinition, out var type) ? type : GetTypeSyntax(symbol);
+            return GetSubsetType(symbol is MethodSymbol method && IsTaskMethod(method) ? syntax?.DescendantNodesAndSelf().OfType<TypeArgumentListSyntax>().FirstOrDefault()?.Arguments[0] : syntax);
+        }
 
         /// <summary>The type syntax in the declaration of a variable, a member or a method (its return type).</summary>
         internal static TypeSyntax? GetTypeSyntax(Symbol symbol)

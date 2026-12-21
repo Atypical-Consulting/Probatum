@@ -101,7 +101,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 if (_owner.Parameters.Any(p => p.Name == node.LocalSymbol.Name))
                     _diagnostics.Add(VerificationDiagnostic.ResultIsAmbiguous, node.Syntax.Location);
-                else if (_owner.ReturnsVoid)
+                else if (!_contracts.GetResultType(_owner).HasType)
                     _diagnostics.Add(VerificationDiagnostic.ResultInVoidMethod, node.Syntax.Location);
             }
 
