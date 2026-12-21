@@ -618,6 +618,7 @@ Le code compilé garde la sémantique de C#, mais le vérificateur exige que les
 | `/`, `%` | diviseur non nul, et pas de `MinValue / -1` | `DivisionByZero`, `OverflowPossible` |
 | `unchecked(…)` | aucune : arithmétique modulo 2ⁿ, modélisée exactement | — |
 | `integer` | aucune : non borné | — |
+| `+`, `-`, `*`, `/`, `++`, `--` sur `decimal` | résultat dans l’intervalle du type, même dans `unchecked` | `OverflowPossible` |
 
 Comme les contrats sont mathématiques, ils peuvent décrire la valeur exacte sans précaution. Le contrat de `Mid` parle de la vraie moyenne, et seul le code doit éviter le débordement :
 
@@ -629,6 +630,47 @@ public static int Mid(int lo, int hi)
 ```
 
 Cette règle diffère du C# par défaut, où le contexte est `unchecked` et où un débordement se produit silencieusement. Ici, la sémantique de l’exécutable ne change pas : un programme vérifié est simplement un programme qui ne déborde jamais.
+
+### decimal
+
+Tests : `24-decimal.cs`.
+
+Le type `decimal` contient les nombres `n / 10^s`, où `|n| < 2^96` et `0 <= s <= 28`. Chaque opérateur calcule le résultat exact, puis l’arrondit à un nombre de ce type. Le vérificateur distingue donc les deux :
+
+- dans le **code compilé**, `+`, `-`, `*` et `/` arrondissent leur résultat, comme à l’exécution ;
+- dans les **contrats et le code ghost**, l’arithmétique est exacte : `1` divisé par `3`, puis multiplié par `3`, vaut `1`.
+
+Ce que le vérificateur sait de l’arrondi :
+
+- il conserve l’ordre : si `0 <= b`, alors `a <= a + b` après l’arrondi ;
+- son écart avec le nombre exact `x` est au plus `10^-28 * (1 + |x|)` ;
+- il ne change pas un nombre de la forme `n / 10^s`, pour `s <= 8`, quand la preuve donne l’entier `n`.
+
+```csharp
+public static decimal Discount(decimal price, decimal rate)
+    requires 0 <= price
+    requires 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= price
+    => price * rate;
+```
+
+Une postcondition `result == a + b` demande de prouver que rien n’est arrondi. Une clause, ou un champ ghost, donne alors le nombre entier de centimes :
+
+```csharp
+public static decimal AddCents(decimal a, decimal b)
+    requires exists long cents => a + b == cents / 100m
+    ensures result == a + b
+    => a + b;
+```
+
+Règles :
+
+- un résultat hors de l’intervalle du type est refusé (`OverflowPossible`), même dans `unchecked`, parce que `decimal` lève toujours `OverflowException` ;
+- la condition d’un guard `otherwise` est exécutée : ses calculs doivent être exacts (`OverflowPossible` sinon), pour que le guard et la précondition disent la même chose ;
+- la conversion d’un entier vers `decimal` est exacte. Depuis `integer`, elle doit tenir dans l’intervalle ;
+- une expression constante, comme `1m / 3`, a la valeur que le compilateur calcule, donc arrondie, même dans un contrat ;
+- `1.0m` et `1.00m` sont égaux et ne se distinguent pas. Rien n’est connu des membres qui montrent l’échelle : `ToString` n’est pas pur, et `GetBits` n’a pas de contrat (`MissingContract`) ;
+- `%` et les conversions de `decimal` vers un autre type ne sont pas supportés en v1 (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
 
 ## Sous-types
 
@@ -872,6 +914,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 | Méthodologie du tas | Un seul encodage noyau : les **dynamic frames** (B). La méthodologie A (`invariant`, `owned`) est du sucre désucré vers B. | Un seul modèle du tas à rendre sound et à tester ; B est éprouvé par Dafny et couvre les structures partagées ; A garde la concision pour les cas simples. |
 | Suspension de l’invariant | Implicite : une méthode publique d’instance suppose et rétablit `Valid()`. Pas de bloc `expose`. | Le désucrage vers B rend la suspension naturelle et la réentrance est déjà couverte par la précondition `Valid()` de l’appelé. |
 | Arithmétique des contrats | Mathématique. | Un contrat décrit l’intention ; un contrat qui déborde serait lui-même un bug. Pratique d’ACSL, Why3 et Dafny. |
+| Arithmétique de `decimal` | Exacte dans les contrats, arrondie dans le code compilé. | Un contrat reste mathématique. Traiter `decimal` comme un réel partout prouverait `1m / 3 * 3 == 1`, qui est faux. |
 | Débordement dans le code | Interdit sauf `unchecked(…)`, y compris en contexte `checked`. L’exécutable ne change pas. | Un débordement silencieux est un bug ; l’opt-out est explicite et localisé. |
 | Visibilité | Un contrat ne mentionne que des membres au moins aussi visibles que la méthode (`ContractVisibilityViolation`). | Un appelant doit pouvoir établir ce qu’on exige de lui. |
 | Exceptions | Toute exception doit être déclarée dans le code vérifié. L’adoption progressive passe par le périmètre (`VerifyContracts`, `[NotVerified]`), pas par un mode permissif. | Une exception non déclarée invalide toute postcondition de l’appelant. |
@@ -899,7 +942,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, `decimal`, chaînes interpolées, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées, fonctions locales, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
 | opérateurs sur des valeurs nullables (`a + b` sur `int?`, `??=`), covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |

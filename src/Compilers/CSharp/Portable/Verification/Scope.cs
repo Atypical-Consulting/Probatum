@@ -30,6 +30,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         public Expr? This { get; init; }
 
+        /// <summary>
+        /// The expression runs, so that the operators of <c>decimal</c> round their result. The contracts and the ghost code are
+        /// mathematics. The integers need no such distinction: the code proves that nothing overflows.
+        /// </summary>
+        public bool IsCompiled { get; init; }
+
         /// <summary>The value before the <c>?.</c> operator.</summary>
         public Expr? ConditionalReceiver { get; init; }
 

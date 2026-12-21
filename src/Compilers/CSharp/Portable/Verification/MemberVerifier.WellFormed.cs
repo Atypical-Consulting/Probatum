@@ -167,7 +167,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundUnaryOperator unary:
                     if (unary.MethodOpt is { } unaryMethod && !_contracts.IsIntrinsic(unaryMethod))
                         CheckPureCall(node, unaryMethod, null, [unary.Operand], scope, context);
-                    else if (unary.OperatorKind.Operator() == UnaryOperatorKind.UnaryMinus && !unary.OperatorKind.IsUserDefined())
+                    else if (unary.OperatorKind.Operator() == UnaryOperatorKind.UnaryMinus && Logic.GetRange(unary.Type) is not null)
                         CheckOverflow(node, Expr.Int(0) - _logic.Translate(unary.Operand, scope), unary.Type, context);
 
                     break;
@@ -178,7 +178,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     else if (!context.IsGhost && binary.OperatorKind.IsUserDefined() && _contracts.IsDatatype(scope.Substitute(binary.Left.Type!)) && !_contracts.HasStructuralEquality(scope.Substitute(binary.Left.Type!)))
                         throw Logic.Unsupported(node, "an equality that depends on the method 'Equals' of a component");
                     else
-                        CheckOperator(node, binary.OperatorKind, _logic.Translate(binary.Left, scope), _logic.Translate(binary.Right, scope), binary.Type, context);
+                        CheckOperator(node, binary.OperatorKind, _logic.Translate(binary.Left, scope), _logic.Translate(binary.Right, scope), binary.Type, scope, context);
 
                     break;
 
@@ -315,9 +315,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             CheckPureCall(node, node.Indexer.GetOwnOrInheritedGetMethod()!, node.ReceiverOpt, arguments, scope, context);
         }
 
-        /// <summary>An operation between integers, whose operands are evaluated.</summary>
-        private void CheckOperator(BoundExpression node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol type, Context context)
+        /// <summary>An operation between numbers, whose operands are evaluated.</summary>
+        private void CheckOperator(BoundExpression node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol type, Scope scope, Context context)
         {
+            if (left.Sort == Sort.Real && Logic.GetDecimalResult(kind, left, right) is { } exact)
+            {
+                if (kind.Operator() == BinaryOperatorKind.Division)
+                    Check(Expr.Not(Expr.Equal(right, Expr.Real(0))), VerificationDiagnostic.DivisionByZero, node, context);
+
+                CheckDecimal(node, exact, type, scope, context);
+                return;
+            }
+
             if (left.Sort != Sort.Int || right.Sort != Sort.Int)
                 return;
 
@@ -350,6 +359,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
         }
 
+        /// <summary>
+        /// An operator of <c>decimal</c> fails out of the range of the type, whatever the context is. A guard runs a clause, which is
+        /// mathematics: the two only agree when nothing is rounded.
+        /// </summary>
+        private void CheckDecimal(BoundExpression node, Expr exact, TypeSymbol type, Scope scope, Context context)
+        {
+            if (!context.IsGhost)
+                Check(scope.IsCompiled ? Logic.IsInDecimalRange(exact) : Logic.IsDecimal(exact), VerificationDiagnostic.OverflowPossible, node, context, type);
+        }
+
         private void CheckOverflow(BoundExpression node, Expr result, TypeSymbol type, Context context)
         {
             if (!context.IsGhost && Logic.GetRange(type) is { } range && !Logic.IsUnchecked(node.Syntax))
@@ -367,6 +386,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (Logic.IsTruncating(source, target) && !Logic.IsUnchecked(node.Syntax))
             {
                 Check(Logic.InRange(operand, Logic.GetRange(target)!.Value), VerificationDiagnostic.OverflowPossible, node, context, target);
+                return;
+            }
+
+            if (source.Equals(_contracts.IntegerType) && target.SpecialType == SpecialType.System_Decimal)
+            {
+                Check(Logic.IsInDecimalRange(Logic.ToDecimal(operand)), VerificationDiagnostic.OverflowPossible, node, context, target);
                 return;
             }
 
@@ -512,7 +537,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Check(Logic.IsIn(reference, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);
         }
 
-        private ImmutableArray<Expr> GetOwnReads() => _ownReads ??= _logic.GetReads(_contract, s_oldHeap, _scope.This, EntryArguments);
+        private ImmutableArray<Expr> GetOwnReads() => _ownReads ??= _logic.GetReads(_contract, s_oldHeap, CurrentScope.This, EntryArguments);
 
         private ImmutableArray<Expr>? _ownReads;
 

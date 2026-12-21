@@ -19,7 +19,7 @@ public sealed class Prelude
     private readonly List<SExpr> _common = [];
     private readonly Dictionary<string, Template> _templates = [];
     private readonly Dictionary<string, (ImmutableArray<string> Parameters, string Result)> _functions = [];
-    private readonly HashSet<string> _sorts = ["Bool", "Int"];
+    private readonly HashSet<string> _sorts = ["Bool", "Int", "Real"];
 
     private sealed record Template(string Name, ImmutableArray<string> Parameters, ImmutableArray<SExpr> Items);
 

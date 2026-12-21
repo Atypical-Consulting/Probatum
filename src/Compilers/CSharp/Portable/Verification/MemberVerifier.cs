@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -49,6 +50,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The code being translated is erased: its arithmetic is the one of the mathematics.</summary>
         private bool _isGhost;
 
+        private Scope CurrentScope
+        {
+            get => _scope with { IsCompiled = !_isGhost };
+
+            [MemberNotNull(nameof(_scope))]
+            set => _scope = value;
+        }
+
+        /// <summary>The scope of the clauses that are written in the body: they are mathematics, even when the body runs.</summary>
+        private Scope ClauseScope => _scope with { IsCompiled = false };
+
         /// <summary>The local variables in scope, whose values explain a failure.</summary>
         private ImmutableList<LocalSymbol> _locals = [];
 
@@ -64,7 +76,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _isConstructor = method.MethodKind == MethodKind.Constructor;
             _logic = new Logic(contracts, method.ToDisplayString()) { VerifiedGroup = _group, HasConstructing = _isConstructor };
             _isPure = contracts.IsPure(method);
-            _scope = new Scope { Heap = s_heap, OldHeap = s_oldHeap };
+            CurrentScope = new Scope { Heap = s_heap, OldHeap = s_oldHeap };
         }
 
         internal IvlProgram Program => _logic.Program;
@@ -269,18 +281,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var result = ImmutableArray.CreateBuilder<(string, Expr)>();
             foreach (var parameter in _method?.Parameters ?? [])
             {
-                if (_scope.Variables.TryGetValue(parameter, out var value))
+                if (CurrentScope.Variables.TryGetValue(parameter, out var value))
                     Add(parameter.Name, parameter.Type, value);
             }
 
             foreach (var local in _locals)
-                Add(local.Name, local.Type, _scope.Variables.TryGetValue(local, out var value) ? value : _logic.GetLocal(local, _scope));
+                Add(local.Name, local.Type, CurrentScope.Variables.TryGetValue(local, out var value) ? value : _logic.GetLocal(local, CurrentScope));
 
             return result.ToImmutable();
 
             void Add(string name, TypeSymbol type, Expr value)
             {
-                if (value.Sort == Sort.Int || value.Sort == Sort.Bool)
+                if (value.Sort == Sort.Int || value.Sort == Sort.Real || value.Sort == Sort.Bool)
                     result.Add((name, value));
                 else if (type is ArrayTypeSymbol)
                     result.Add((name + ".Length", Logic.ArrayLength(value)));
@@ -298,12 +310,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             Assume(Logic.IsGood(s_heap));
             Assign(s_oldHeap, s_heap);
-            _scope = new Scope { Heap = s_heap, OldHeap = s_oldHeap };
+            CurrentScope = new Scope { Heap = s_heap, OldHeap = s_oldHeap };
             if (!_method.IsStatic)
             {
                 var type = TypeWithAnnotations.Create(_method.ContainingType, NullableAnnotation.NotAnnotated);
                 var instance = _logic.GetSort(type.Type) == Logic.Ref ? s_this : new Variable(s_this.Name, _logic.GetSort(type.Type));
-                _scope = _scope with { This = instance };
+                CurrentScope = CurrentScope with { This = instance };
                 if (_isConstructor)
                     AssumeNewObject(instance);
                 else
@@ -316,7 +328,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var parameter = parameters[i];
                 var value = _logic.GetParameter(parameter);
                 var old = new Variable(".old." + value.Name, value.Sort);
-                _scope = _scope with { Variables = _scope.Variables.SetItem(parameter, value), OldVariables = _scope.OldVariables.SetItem(parameter, old) };
+                CurrentScope = CurrentScope with { Variables = CurrentScope.Variables.SetItem(parameter, value), OldVariables = CurrentScope.OldVariables.SetItem(parameter, old) };
                 if (parameter.RefKind != RefKind.Out)
                 {
                     Assume(_logic.GetFacts(value, parameter.TypeWithAnnotations, s_oldHeap));
@@ -327,7 +339,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Assign(old, value);
             }
 
-            foreach (var invariant in invariants ?? _logic.GetRequiredInvariants(_method, s_heap, _scope.This, _method.Parameters.SelectAsArray(p => _scope.Variables[p])))
+            foreach (var invariant in invariants ?? _logic.GetRequiredInvariants(_method, s_heap, CurrentScope.This, _method.Parameters.SelectAsArray(p => CurrentScope.Variables[p])))
                 Assume(invariant);
 
             // The clauses of a partial method mention the parameters of its other part.
@@ -336,25 +348,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 if (contractParameters[i] != (object)parameters[i])
                 {
-                    _scope = _scope with
+                    CurrentScope = CurrentScope with
                     {
-                        Variables = _scope.Variables.SetItem(contractParameters[i], _scope.Variables[parameters[i]]),
-                        OldVariables = _scope.OldVariables.SetItem(contractParameters[i], _scope.OldVariables[parameters[i]]),
+                        Variables = CurrentScope.Variables.SetItem(contractParameters[i], CurrentScope.Variables[parameters[i]]),
+                        OldVariables = CurrentScope.OldVariables.SetItem(contractParameters[i], CurrentScope.OldVariables[parameters[i]]),
                     };
                 }
             }
         }
 
         /// <summary>The arguments that the member has received, for the clauses that its callers read.</summary>
-        private ImmutableArray<Expr> EntryArguments => _method.Parameters.SelectAsArray(p => _scope.OldVariables[p]);
+        private ImmutableArray<Expr> EntryArguments => _method.Parameters.SelectAsArray(p => CurrentScope.OldVariables[p]);
 
         /// <summary>The values of the parameters when the member returns: the caller only sees the assignments to the references.</summary>
-        private ImmutableArray<Expr> ExitArguments => _method.Parameters.SelectAsArray(p => p.RefKind is RefKind.Ref or RefKind.Out ? _scope.Variables[p] : _scope.OldVariables[p]);
+        private ImmutableArray<Expr> ExitArguments => _method.Parameters.SelectAsArray(p => p.RefKind is RefKind.Ref or RefKind.Out ? CurrentScope.Variables[p] : CurrentScope.OldVariables[p]);
 
-        private Scope CreateEntryScope(MethodSymbol origin) => _logic.CreateScope(origin, s_oldHeap, s_oldHeap, _scope.This, EntryArguments);
+        private Scope CreateEntryScope(MethodSymbol origin) => _logic.CreateScope(origin, s_oldHeap, s_oldHeap, CurrentScope.This, EntryArguments);
 
         private Scope CreateExitScope(MethodSymbol origin, Expr? result)
-            => _logic.CreateScope(origin, s_heap, s_oldHeap, _scope.This, ExitArguments, result, EntryArguments);
+            => _logic.CreateScope(origin, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result, EntryArguments);
 
         private Variable? GetResult()
             => _method.ReturnsVoid || _isConstructor || _method.MethodKind == MethodKind.StaticConstructor ? null : new Variable(".result", _logic.GetSort(_method.ReturnType));
@@ -384,14 +396,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (!own.Ensures.IsEmpty || own.Throws.Any(t => t.Condition is not null))
             {
                 if (!_isPure)
-                    ChangeHeap(s_oldHeap, GetFrame(), _isConstructor ? _scope.This : null);
+                    ChangeHeap(s_oldHeap, GetFrame(), _isConstructor ? CurrentScope.This : null);
 
                 foreach (var parameter in _method.Parameters)
                 {
                     if (parameter.RefKind is RefKind.Ref or RefKind.Out)
                     {
-                        Emit(new Havoc((Variable)_scope.Variables[parameter]));
-                        Assume(_logic.GetFacts(_scope.Variables[parameter], parameter.TypeWithAnnotations, s_heap));
+                        Emit(new Havoc((Variable)CurrentScope.Variables[parameter]));
+                        Assume(_logic.GetFacts(CurrentScope.Variables[parameter], parameter.TypeWithAnnotations, s_heap));
                     }
                 }
 
@@ -407,7 +419,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         AssumeValueOfPureMember(result);
                     }
 
-                    foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, _scope.This, ExitArguments, result))
+                    foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result))
                         Assume(invariant);
 
                     _isPostcondition = true;
@@ -431,7 +443,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                             // The body must restore the invariants before it throws (CheckInvariants), so the clause can rely on them, as an ensures does.
                             if (!_isConstructor)
                             {
-                                foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, _scope.This, ExitArguments, result: null))
+                                foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result: null))
                                     Assume(invariant);
                             }
 
@@ -456,7 +468,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void AssumeValueOfPureMember(Expr result)
         {
             if (_isPure && !_method.Parameters.Any(p => p.RefKind is not (RefKind.None or RefKind.In)))
-                Assume(Expr.Equal(_logic.Call(syntax: null, _method, _scope.This, EntryArguments, new Scope { Heap = s_oldHeap, OldHeap = s_oldHeap }), result));
+                Assume(Expr.Equal(_logic.Call(syntax: null, _method, CurrentScope.This, EntryArguments, new Scope { Heap = s_oldHeap, OldHeap = s_oldHeap }), result));
         }
 
         #endregion

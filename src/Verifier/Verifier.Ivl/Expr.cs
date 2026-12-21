@@ -16,6 +16,7 @@ public sealed record Sort
 {
     public static readonly Sort Bool = new("Bool");
     public static readonly Sort Int = new("Int");
+    public static readonly Sort Real = new("Real");
 
     public Sort(string name, params ImmutableArray<Sort> arguments)
     {
@@ -57,6 +58,18 @@ public abstract class Expr(Sort sort, int hash) : IEquatable<Expr>
 
     public static Expr Bool(bool value) => value ? True : False;
     public static Expr Int(BigInteger value) => new Literal(value.ToString(CultureInfo.InvariantCulture), Sort.Int);
+
+    /// <summary>The text is canonical, because two literals with different texts are different values: 1.50 is 1.5, and 2 is 2.0.</summary>
+    public static Expr Real(decimal value)
+    {
+        var text = value == 0 ? "0.0" : value.ToString(CultureInfo.InvariantCulture);
+        if (text.IndexOf('.') < 0)
+            text += ".0";
+
+        text = text.TrimEnd('0');
+        return new Literal(text[text.Length - 1] == '.' ? text + "0" : text, Sort.Real);
+    }
+
     public static Expr Apply(string function, Sort sort, params ImmutableArray<Expr> arguments) => new Application(function, sort, arguments);
 
     public static Expr Not(Expr e)
@@ -93,9 +106,13 @@ public abstract class Expr(Sort sort, int hash) : IEquatable<Expr>
     public static Expr Exists(ImmutableArray<Variable> variables, Expr body, params ImmutableArray<ImmutableArray<Expr>> triggers)
         => variables.IsEmpty || body is Literal ? body : new Quantifier(isForAll: false, variables, triggers, body);
 
-    public static Expr operator +(Expr left, Expr right) => Apply("+", Sort.Int, left, right);
-    public static Expr operator -(Expr left, Expr right) => Apply("-", Sort.Int, left, right);
-    public static Expr operator *(Expr left, Expr right) => Apply("*", Sort.Int, left, right);
+    public static Expr operator +(Expr left, Expr right) => Apply("+", left.Sort, left, right);
+    public static Expr operator -(Expr left, Expr right) => Apply("-", left.Sort, left, right);
+    public static Expr operator *(Expr left, Expr right) => Apply("*", left.Sort, left, right);
+
+    /// <summary>The division of the real numbers. The one of the integers is <c>int.div</c>.</summary>
+    public static Expr operator /(Expr left, Expr right) => Apply("/", Sort.Real, left, right);
+
     public static Expr operator <(Expr left, Expr right) => Apply("<", Sort.Bool, left, right);
     public static Expr operator >(Expr left, Expr right) => Apply("<", Sort.Bool, right, left);
     public static Expr operator <=(Expr left, Expr right) => Apply("<=", Sort.Bool, left, right);
@@ -174,7 +191,7 @@ public abstract class Expr(Sort sort, int hash) : IEquatable<Expr>
     }
 }
 
-/// <summary>An integer or a Boolean constant.</summary>
+/// <summary>A number or a Boolean constant.</summary>
 public sealed class Literal : Expr
 {
     internal Literal(string text, Sort sort) : base(sort, text.GetHashCode()) => Text = text;

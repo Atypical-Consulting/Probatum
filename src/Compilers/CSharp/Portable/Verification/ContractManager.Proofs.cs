@@ -100,9 +100,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
         }
 
-        /// <summary>A number or a Boolean. The solver writes <c>-1</c> as <c>(- 1)</c>.</summary>
+        /// <summary>A number or a Boolean. The solver writes <c>-1</c> as <c>(- 1)</c>, and a third as <c>(/ 1.0 3.0)</c>.</summary>
         private static string Print(SExpr value)
-            => value.Items is [{ Atom: "-" }, var operand] ? "-" + operand : value.ToString();
+            => value.Items is [{ Atom: "-" }, var operand] ? "-" + Print(operand)
+                : value.Items is [{ Atom: "/" }, var dividend, var divisor] ? $"{Print(dividend)}/{Print(divisor)}"
+                : value.ToString();
 
         private string GetSolverPath()
         {

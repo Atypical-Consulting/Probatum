@@ -25,7 +25,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _group = [];
             _logic = new Logic(contracts, name);
             _declarations = [syntax];
-            _scope = new Scope { Heap = s_heap, OldHeap = s_heap };
+            CurrentScope = new Scope { Heap = s_heap, OldHeap = s_heap };
             _isGhost = true;
         }
 
@@ -46,7 +46,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (parent is not null)
                         verifier.Assume(verifier._logic.GetSubsetCondition(parent, value));
 
-                    verifier.CheckWellFormed(type.Condition, verifier._scope.With(type.Value, value), verifier.CurrentContext);
+                    verifier.CheckWellFormed(type.Condition, verifier.CurrentScope.With(type.Value, value), verifier.CurrentContext);
                 });
 
                 // One of these values is enough: a type that contains none of them needs an explicit witness.
@@ -74,6 +74,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var number in numbers.SelectMany(n => new[] { n, n + 1, n - 1, -n }).Distinct())
                     yield return Expr.Int(number);
             }
+
+            if (_logic.GetSort(type.BaseType.Type) == Sort.Real)
+            {
+                // The bounds of the type are in the condition too, and have no neighbor.
+                var numbers = condition.DescendantsAndSelf().OfType<Literal>().Where(l => l.Sort == Sort.Real)
+                    .Select(l => decimal.Parse(l.Text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture))
+                    .Where(n => n > decimal.MinValue && n < decimal.MaxValue).Append(0m).ToImmutableArray();
+                foreach (var number in numbers.SelectMany(n => new[] { n, n + 1, n - 1, -n }).Distinct())
+                    yield return _logic.GetDecimal(number);
+            }
         }
 
         /// <summary>The conditions must have a meaning for every object of the class, and only depend on what it owns.</summary>
@@ -86,14 +96,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 verifier.StartProcedure("invariant of " + type.Name);
                 verifier.Assume(Logic.IsGood(s_heap));
                 verifier.Assume(verifier._logic.GetFacts(s_this, TypeWithAnnotations.Create(type, NullableAnnotation.NotAnnotated), s_heap));
-                verifier._scope = verifier._scope with { This = s_this };
+                verifier.CurrentScope = verifier.CurrentScope with { This = s_this };
                 verifier._isPure = true;
                 verifier._ownReads = [verifier._logic.GetFrameItem(s_heap, s_this, type)];
                 if (contracts.GetInvariantType(type.BaseTypeNoUseSiteDiagnostics) is { } parent)
                     verifier.Assume(verifier._logic.HasInvariant(s_heap, s_this, parent));
 
                 foreach (var condition in invariant.Conditions)
-                    verifier.AssumeWellFormed(condition, verifier._scope);
+                    verifier.AssumeWellFormed(condition, verifier.CurrentScope);
             });
             return verifier;
         }
@@ -102,7 +112,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <param name="container">The object that receives the reference, or null when it is returned.</param>
         private void CheckOwned(BoundExpression node, Expr value, Expr? container)
         {
-            if (value.Sort != Logic.Ref || _scope.This is not { } instance || IsKnownNew(node) || !OwnsObjects(_method.ContainingType))
+            if (value.Sort != Logic.Ref || CurrentScope.This is not { } instance || IsKnownNew(node) || !OwnsObjects(_method.ContainingType))
                 return;
 
             if (container is null && _method.DeclaredAccessibility == Accessibility.Private || instance.Equals(container))

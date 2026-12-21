@@ -163,6 +163,7 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
             return atom is "true" or "false" ? Expr.Bool(atom == "true")
                 : _variables.TryGetValue(atom, out var variable) ? variable
                 : BigInteger.TryParse(atom, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? Expr.Int(value)
+                : TryParseReal(atom, out var real) ? Expr.Real(real)
                 : Expr.Apply(atom, GetResult(atom));
         }
 
@@ -172,6 +173,9 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
             case "-" when items is [_, { Atom: { } literal }] && BigInteger.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var value):
                 return Expr.Int(-value);
 
+            case "-" when items is [_, { Atom: { } literal }] && TryParseReal(literal, out var real):
+                return Expr.Real(-real);
+
             case "forall" or "exists":
                 var variables = items[1].Items.Select(ParseVariable).ToImmutableArray();
                 var body = items[2].Head == "!" ? items[2].Items[1] : items[2];
@@ -180,16 +184,26 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
 
             case { } function:
                 var arguments = items.Skip(1).Select(ParseExpression).ToImmutableArray();
-                return Expr.Apply(function, function == "ite" ? arguments[1].Sort : GetResult(function), arguments);
+                return Expr.Apply(function, function switch
+                {
+                    "ite" => arguments[1].Sort,
+                    "+" or "-" or "*" => arguments[0].Sort,
+                    _ => GetResult(function),
+                }, arguments);
 
             default:
                 throw new FormatException($"'{expression}' is not an expression.");
         }
     }
 
+    /// <summary>The printer only writes the values of <c>decimal</c>.</summary>
+    private static bool TryParseReal(string text, out decimal value)
+        => decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) && text.IndexOf('.') > 0 && char.IsDigit(text[0]);
+
     private Sort GetResult(string function) => function switch
     {
-        "+" or "-" or "*" or "div" or "mod" => Sort.Int,
+        "div" or "mod" => Sort.Int,
+        "/" => Sort.Real,
         "not" or "and" or "or" or "=>" or "=" or "<" or "<=" => Sort.Bool,
         _ => _functions.TryGetValue(function, out var sort) ? sort : externalFunctions(function) ?? throw new FormatException($"'{function}' is not declared."),
     };

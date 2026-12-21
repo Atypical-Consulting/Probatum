@@ -15,7 +15,7 @@ public class PreludeTests
 {
     private const string Declarations =
         "(h Heap) (k Heap) (r Ref) (q Ref) (f Field) (g Field) (v Val) (i Int) (j Int) (n Int) (x Int) (y Int) (c Str) (d Closure) (e Closure) "
-        + "(s Seq<Int>) (t Seq<Int>) (w Seq<Int>) (a Set<Int>) (b Set<Int>) (m Multiset<Int>) (o Multiset<Int>) (p Map<Int,Int>) (u Map<Int,Int>)";
+        + "(s Seq<Int>) (t Seq<Int>) (w Seq<Int>) (a Set<Int>) (b Set<Int>) (m Multiset<Int>) (o Multiset<Int>) (p Map<Int,Int>) (u Map<Int,Int>) (A Real) (B Real)";
 
     /// <summary>The name of the axiom, the hypothesis and the conclusion.</summary>
     private static readonly (string Axiom, string Hypothesis, string Conclusion)[] s_facts =
@@ -29,6 +29,17 @@ public class PreludeTests
         ("unbox_box", "true", "(= (unbox<Int> (box<Int> x)) x)"),
         ("string.length_range", "true", "(<= 0 (string.length c))"),
         ("string.at_range", "true", "(<= (string.at c i) 65535)"),
+
+        ("decimal.round_monotone", "(and (= (round A) A) (<= 0.0 B))", "(<= A (round (+ A B)))"),
+        ("decimal.round_twice", "(= A (round (/ 1.0 3.0)))", "(= (round A) A)"),
+        ("decimal.round_error", "(and (<= 0.0 A) (<= A 1000.0))", "(<= (round A) 1001.0)"),
+        ("decimal.round_zero", "(<= 0.0 A)", "(<= 0.0 (round A))"),
+        ("decimal.round_max", "(<= A 79228162514264337593543950335.0)", "(<= (round A) 79228162514264337593543950335.0)"),
+        ("decimal.round_min", "(<= (- 79228162514264337593543950335.0) A)", "(<= (- 79228162514264337593543950335.0) (round A))"),
+        ("decimal.round_scaled", "(and (<= 0 n) (<= n 1000) (= (* 100.0 A) (decimal.of_int<Real> n)))", "(= (round A) A)"),
+        ("decimal.negate_value", "(= (round A) A)", "(= (round (decimal.negate<Real> A)) (- A))"),
+        ("decimal.of_int_value", "(< 0 n)", "(<= 1.0 (decimal.of_int<Real> n))"),
+        ("decimal.of_int_exact", "(and (<= 0 n) (<= n 1000) (<= A (decimal.of_int<Real> n)))", "(<= (round A) (decimal.of_int<Real> n))"),
 
         ("sum.empty", "true", "(= (sum d 3 2) 0)"),
         ("sum.next", "(<= 0 n)", "(= (sum d 0 (+ n 1)) (+ (sum d 0 n) (closure.at d n)))"),
@@ -134,7 +145,7 @@ public class PreludeTests
         Assert.Equal([(2, Outcome.Failed)], Solver.Check(program));
         Assert.Equal([(1, Outcome.Failed), (2, Outcome.Failed)], Solver.Check(program, excludedAxiom: axiom));
 
-        static string expand(string text) => text.Replace("(len ", "(seq.length<Int> ").Replace("(at ", "(seq.at<Int> ").Replace("(in ", "(set.contains<Int> ");
+        static string expand(string text) => text.Replace("(len ", "(seq.length<Int> ").Replace("(at ", "(seq.at<Int> ").Replace("(in ", "(set.contains<Int> ").Replace("(round ", "(decimal.round<Real> ");
     }
 
     [Theory]

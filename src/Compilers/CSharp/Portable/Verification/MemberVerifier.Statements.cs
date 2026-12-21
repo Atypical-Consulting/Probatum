@@ -45,7 +45,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Write(
                     new Target(value)
                     {
-                        Reference = field.IsStatic ? _logic.GetStaticObject(field.ContainingType) : _scope.This,
+                        Reference = field.IsStatic ? _logic.GetStaticObject(field.ContainingType) : CurrentScope.This,
                         Field = field,
                         Type = field.TypeWithAnnotations,
                         Subset = _logic.GetSubsetType(field),
@@ -74,11 +74,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (!block.LocalFunctions.IsEmpty)
                         throw new UnsupportedConstructException(block.LocalFunctions[0].GetNonNullSyntaxNode(), "a local function");
 
-                    var revealed = _scope.Revealed;
+                    var revealed = CurrentScope.Revealed;
                     var locals = _locals;
                     VisitAll(block.Statements);
                     _locals = locals;
-                    _scope = _scope with { Revealed = revealed };
+                    CurrentScope = CurrentScope with { Revealed = revealed };
                     break;
 
                 case BoundStatementList list:
@@ -205,7 +205,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (local.IsConst)
                 return;
 
-            var variable = _logic.GetLocal(local, _scope);
+            var variable = _logic.GetLocal(local, CurrentScope);
             if (node.InitializerOpt is { } initializer)
             {
                 var value = Evaluate(initializer);
@@ -268,14 +268,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             // The state that "old@label" refers to.
             if (label is SourceLabelSymbol)
             {
-                var variables = _scope.Variables;
+                var variables = CurrentScope.Variables;
                 foreach (var symbol in _locals.Cast<Symbol>().Concat(_method.Parameters))
                 {
-                    var current = symbol is LocalSymbol local ? _logic.GetLocal(local, _scope) : _scope.Variables[symbol];
+                    var current = symbol is LocalSymbol local ? _logic.GetLocal(local, CurrentScope) : CurrentScope.Variables[symbol];
                     variables = variables.SetItem(symbol, Keep($".{label.Name}.{symbol.Name}", current));
                 }
 
-                _scope = _scope with { Labels = _scope.Labels.SetItem(label, (Keep($".{label.Name}.heap", s_heap), variables)) };
+                CurrentScope = CurrentScope with { Labels = CurrentScope.Labels.SetItem(label, (Keep($".{label.Name}.heap", s_heap), variables)) };
             }
 
             Variable Keep(string name, Expr value)
@@ -317,7 +317,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (value is not null && result is not null)
             {
                 var returned = Evaluate(value);
-                CheckValue(value, returned, _method.ReturnTypeWithAnnotations, _contracts.GetSubsetType(_method), _scope, CurrentContext);
+                CheckValue(value, returned, _method.ReturnTypeWithAnnotations, _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
                 CheckOwned(value, returned, container: null);
                 Assign(result, returned);
             }
@@ -340,7 +340,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 bool isOwn = clause.Origin == (object)_method;
                 Check(
-                    _logic.Translate(clause.Content, CreateExitScope(clause.Origin, result) with { Revealed = _scope.Revealed }),
+                    _logic.Translate(clause.Content, CreateExitScope(clause.Origin, result) with { Revealed = CurrentScope.Revealed }),
                     isOwn ? VerificationDiagnostic.PostconditionMightNotHold : VerificationDiagnostic.InheritedPostconditionMightNotHold,
                     isOwn ? clause.Content.Syntax.Location : MemberLocation,
                     CurrentContext,
@@ -351,7 +351,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckInvariants(Expr? result, BoundNode node)
         {
-            foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, _scope.This, ExitArguments, result))
+            foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result))
                 Check(invariant, VerificationDiagnostic.InvariantMightNotHoldOnExit, MemberLocation, CurrentContext, related: node.Syntax.Location, _method.ContainingType);
         }
 
@@ -402,7 +402,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     _caught.Push((exception, isCertain ? type : clause.ExceptionTypeOpt!));
                     var locals = _locals;
                     if (clause.Locals is [var local, ..])
-                        Assign(_logic.GetLocal(local, _scope), exception);
+                        Assign(_logic.GetLocal(local, CurrentScope), exception);
 
                     if (clause.ExceptionFilterOpt is { } filter)
                     {
@@ -455,7 +455,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 {
                     bool isOwn = clause.Origin == (object)_method;
                     Check(
-                        _logic.Translate(condition, CreateExitScope(clause.Origin, result: null) with { Revealed = _scope.Revealed }),
+                        _logic.Translate(condition, CreateExitScope(clause.Origin, result: null) with { Revealed = CurrentScope.Revealed }),
                         isOwn ? VerificationDiagnostic.ExceptionalPostconditionMightNotHold : VerificationDiagnostic.InheritedPostconditionMightNotHold,
                         isOwn ? clause.Content.Syntax.Location : MemberLocation,
                         CurrentContext.Assume(isInstance),
@@ -619,13 +619,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 var items = contract.Modifies;
                 foreach (var item in items)
-                    CheckWellFormed(item, _scope, new Context(IsGhost: true));
+                    CheckWellFormed(item, ClauseScope, new Context(IsGhost: true));
 
-                _frames = _frames.Add(new Frame(before, items.SelectAsArray(i => Snapshot(_logic.GetFrameItem(s_heap, _logic.Translate(i, _scope), i.Type), "frame"))));
+                _frames = _frames.Add(new Frame(before, items.SelectAsArray(i => Snapshot(_logic.GetFrameItem(s_heap, _logic.Translate(i, ClauseScope), i.Type), "frame"))));
             }
 
-            var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, _scope)))
-                .Concat(_method.Parameters.Select(p => _logic.GetFacts(_scope.Variables[p], p.TypeWithAnnotations, s_heap)))
+            var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope)))
+                .Concat(_method.Parameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
                 .Concat(_frames.Select(f => Unchanged(f.Heap, f.Items)))
                 .Concat(facts)
@@ -640,7 +640,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             head.Invariants =
             [
                 .. known.Where(k => k != Expr.True).Select(k => new Invariant(k, Entry: null, Maintained: null, [])),
-                .. invariants.SelectMany(i => Split(_logic.Translate(i, _scope)).Select(part => new Invariant(
+                .. invariants.SelectMany(i => Split(_logic.Translate(i, ClauseScope)).Select(part => new Invariant(
                     part,
                     CreateObligation(VerificationDiagnostic.InvariantMightNotHoldOnEntry, i.Syntax.Location, location, []),
                     CreateObligation(VerificationDiagnostic.InvariantMightNotBeMaintained, i.Syntax.Location, location, []),
@@ -652,7 +652,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var measures = contract is { Decreases.IsEmpty: false }
                 ? contract.Decreases.Select<BoundExpression, Func<Logic, Scope, Expr>>(d => (_, scope) => GetSize(_logic.Translate(d, scope)) ?? throw Logic.Unsupported(d, "this type of measure")).ToList()
                 : inferMeasures(contract);
-            var current = isTerminating ? measures.SelectAsArray(m => Snapshot(m(_logic, _scope), "measure")) : [];
+            var current = isTerminating ? measures.SelectAsArray(m => Snapshot(m(_logic, ClauseScope), "measure")) : [];
 
             var condition = Snapshot(evaluateCondition(), "condition");
             var test = _block;
@@ -672,7 +672,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (isTerminating)
             {
                 Check(
-                    measures.Count == 0 ? Expr.False : Decreases(measures.SelectAsArray(m => m(_logic, _scope)), current),
+                    measures.Count == 0 ? Expr.False : Decreases(measures.SelectAsArray(m => m(_logic, ClauseScope)), current),
                     VerificationDiagnostic.TerminationMightFail,
                     contract is { Decreases: [var first, ..] } ? first.Syntax.Location : location,
                     CurrentContext,
@@ -699,10 +699,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var isGhost = _isGhost;
                 _isGhost = true;
                 foreach (var invariant in contract.Invariants)
-                    AssumeWellFormed(invariant, _scope);
+                    AssumeWellFormed(invariant, CurrentScope);
 
                 foreach (var measure in contract.Decreases)
-                    CheckWellFormed(measure, _scope, CurrentContext);
+                    CheckWellFormed(measure, CurrentScope, CurrentContext);
 
                 _isGhost = isGhost;
             }
@@ -727,7 +727,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var model = GetModel(type, expression);
             var sequence = Snapshot(model(s_heap, collection), "model");
             var contract = GetLoopContract(node.Body);
-            var index = contract?.GhostIndex is { } ghostIndex ? _logic.GetLocal(ghostIndex, _scope) : CreateTemporary("index", Sort.Int);
+            var index = contract?.GhostIndex is { } ghostIndex ? _logic.GetLocal(ghostIndex, CurrentScope) : CreateTemporary("index", Sort.Int);
             Emit(new Assign(index, Expr.Int(0)));
             var locals = _locals;
             if (contract?.GhostIndex is { } named)
@@ -739,7 +739,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 _iterated = _iterated.Add(collection);
 
             var length = Logic.SequenceLength(sequence);
-            var element = _logic.GetLocal(variable, _scope);
+            var element = _logic.GetLocal(variable, CurrentScope);
             var item = Logic.SequenceItem(sequence, index);
             if (item.Sort != element.Sort)
                 throw Logic.Unsupported(node, "a conversion of the elements of a 'foreach' statement");
@@ -779,7 +779,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (type.GetMembers("Count").OfType<PropertySymbol>().FirstOrDefault()?.GetMethod is { } getter
                 && _contracts.IsPure(getter) && _contracts.GetEffectiveContract(getter) is { IsSpecified: true, Requires.IsEmpty: true })
             {
-                Assume(_logic.GetFacts(_logic.Call(node.Syntax, getter, collection, [], _scope), getter.ReturnTypeWithAnnotations, s_heap));
+                Assume(_logic.GetFacts(_logic.Call(node.Syntax, getter, collection, [], CurrentScope), getter.ReturnTypeWithAnnotations, s_heap));
             }
         }
 
@@ -829,7 +829,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     break;
 
                 case AssertContent assert:
-                    CheckWellFormed(assert.Condition, _scope, CurrentContext);
+                    CheckWellFormed(assert.Condition, CurrentScope, CurrentContext);
                     if (assert.Proof is null)
                     {
                         CheckAssertion(assert.Condition, VerificationDiagnostic.AssertionMightNotHold);
@@ -841,17 +841,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                             Visit(assert.Proof);
                             CheckAssertion(assert.Condition, VerificationDiagnostic.AssertionMightNotHold);
                         });
-                        Assume(_logic.Translate(assert.Condition, _scope));
+                        Assume(_logic.Translate(assert.Condition, CurrentScope));
                     }
 
                     break;
 
                 case AssumeContent assume:
-                    AssumeWellFormed(assume.Condition, _scope);
+                    AssumeWellFormed(assume.Condition, CurrentScope);
                     break;
 
                 case RevealContent reveal:
-                    _scope = _scope with { Revealed = _scope.Revealed.Add(reveal.Function.OriginalDefinition) };
+                    CurrentScope = CurrentScope with { Revealed = CurrentScope.Revealed.Add(reveal.Function.OriginalDefinition) };
                     break;
 
                 case CalcContent calc:
@@ -870,17 +870,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         private void CheckAssertion(BoundExpression condition, VerificationDiagnostic diagnostic)
-            => Check(_logic.Translate(condition, _scope), diagnostic, condition, CurrentContext, MemberName);
+            => Check(_logic.Translate(condition, CurrentScope), diagnostic, condition, CurrentContext, MemberName);
 
         private void VisitCalc(CalcContent calc)
         {
-            CheckWellFormed(calc.First, _scope, CurrentContext);
+            CheckWellFormed(calc.First, CurrentScope, CurrentContext);
             var previous = calc.First;
             foreach (var step in calc.Steps)
             {
-                CheckWellFormed(step.Expression, _scope, CurrentContext);
-                var left = _logic.Translate(previous, _scope);
-                var right = _logic.Translate(step.Expression, _scope);
+                CheckWellFormed(step.Expression, CurrentScope, CurrentContext);
+                var left = _logic.Translate(previous, CurrentScope);
+                var right = _logic.Translate(step.Expression, CurrentScope);
                 var relation = step.OperatorKind switch
                 {
                     SyntaxKind.EqualsEqualsToken or SyntaxKind.LessThanEqualsEqualsGreaterThanToken => Logic.AreEqual(left, right, step.Expression),
@@ -913,9 +913,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void VisitForAll(ForAllStatementContent node)
         {
-            var outer = _scope;
+            var outer = CurrentScope;
             var context = CurrentContext;
-            var scope = _scope;
+            var scope = CurrentScope;
             foreach (var variable in node.Variables)
                 (scope, context) = CheckVariable(variable, scope, context, out _);
 
@@ -923,23 +923,23 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 // The bound variables are free here: the proof is the one of arbitrary values.
                 var (inner, _, guards) = _logic.BindVariables(node.Variables, outer);
-                _scope = inner;
+                CurrentScope = inner;
                 foreach (var guard in guards)
                     Assume(guard);
 
                 foreach (var condition in node.Requires)
-                    AssumeWellFormed(condition, _scope);
+                    AssumeWellFormed(condition, CurrentScope);
 
                 Visit(node.Body);
                 foreach (var condition in node.Ensures)
                 {
-                    CheckWellFormed(condition, _scope, CurrentContext);
+                    CheckWellFormed(condition, CurrentScope, CurrentContext);
                     CheckAssertion(condition, VerificationDiagnostic.PostconditionMightNotHold);
                 }
             });
-            _scope = outer;
+            CurrentScope = outer;
 
-            var (result, variables, conditions) = _logic.BindVariables(node.Variables, _scope);
+            var (result, variables, conditions) = _logic.BindVariables(node.Variables, CurrentScope);
             var conclusion = Expr.Implies(
                 Expr.And([.. conditions, .. node.Requires.Select(r => _logic.Translate(r, result))]),
                 Expr.And(node.Ensures.Select(e => _logic.Translate(e, result))));
