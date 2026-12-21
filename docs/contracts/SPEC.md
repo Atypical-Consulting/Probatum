@@ -623,6 +623,31 @@ public static decimal? Discount(decimal price, decimal? rate)
 - une conversion porte sur le contenu : `(byte?)x` a les mêmes obligations que `(byte)x`, que `x` soit nullable ou non (`OverflowPossible`) ;
 - un opérateur défini par l’utilisateur n’est pas supporté sur des valeurs nullables (`NotSupportedInVerifiedCode`).
 
+## Fonctions locales
+
+Tests : `27-fonctions-locales.cs`.
+
+Une fonction locale n’a pas de contrat. Le vérificateur remplace chaque appel par le corps de la fonction, dans l’état de l’appel : l’effet sur les variables capturées et sur les champs est donc connu exactement, et les vérifications du corps sont refaites pour chaque appel.
+
+```csharp
+public static int SumOfSquares(int a, int b)
+    requires -100 <= a && a <= 100
+    requires -100 <= b && b <= 100
+    ensures result == a * a + b * b
+{
+    int sum = 0;
+    void Add(int x) => sum += x * x;
+    Add(a);
+    Add(b);
+    return sum;
+}
+```
+
+- `old(e)`, dans le corps, est la valeur à l’entrée du membre. Pour un paramètre de la fonction, c’est la valeur reçue ;
+- une fonction qui n’est jamais appelée ne s’exécute pas : son corps n’est pas vérifié ;
+- une fonction locale n’est pas `pure` : un contrat, du code `ghost` ou un membre `pure` ne l’appelle pas (`ImpureCallInContract`, `WriteInGhostContext`) ;
+- une fonction récursive, générique, asynchrone, qui est un itérateur, qui a un paramètre par référence, ou qui est convertie en délégué n’est pas supportée (`NotSupportedInVerifiedCode`). Il en va de même au-delà de 256 appels remplacés dans un membre.
+
 ## Arithmétique
 
 Tests : `16-arithmetique.cs`.
@@ -991,7 +1016,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| virgule flottante, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
 | opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |

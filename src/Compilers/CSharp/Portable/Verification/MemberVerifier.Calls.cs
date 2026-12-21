@@ -324,6 +324,104 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return result;
         }
 
+        /// <summary>A call of a local function whose body is being translated.</summary>
+        /// <param name="Handlers">The <c>try</c> statements around the call.</param>
+        private sealed record LocalCall(MethodSymbol Function, Variable? Result, Block End, ImmutableStack<Handler> Handlers);
+
+        private ImmutableStack<LocalCall> _calls = [];
+        private int _localCallCount;
+        private Dictionary<MethodSymbol, BoundBlock>? _localBodies;
+
+        // ponytail: two calls in each function of a chain double the work; a cache of the translation if a real program reaches the limit.
+        private const int MaxLocalCalls = 256;
+
+        /// <summary>The parameters of the member and of the local functions that contain the current statement.</summary>
+        private IEnumerable<ParameterSymbol> VisibleParameters => _method.Parameters.Concat(_calls.SelectMany(c => c.Function.Parameters));
+
+        /// <summary>
+        /// Replaces the call by the body of the function, which has no contract: what it captures is the current state, and what it
+        /// does is known exactly.
+        /// </summary>
+        private Expr EvaluateLocalCall(BoundExpression node, MethodSymbol callee, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes)
+        {
+            var function = callee.OriginalDefinition;
+            _localBodies ??= LocalFunctionCollector.Collect(_body!);
+            var reason = function.IsAsync ? "an asynchronous local function"
+                : function.IsIterator ? "a local function that is an iterator"
+                : function.IsGenericMethod ? "a generic local function"
+                : function.RefKind != RefKind.None || function.Parameters.Any(p => p.RefKind != RefKind.None) ? "a local function with a reference in its signature"
+                : _calls.Any(c => c.Function == (object)function) ? "a recursive local function"
+                : !_localBodies.ContainsKey(function) ? "a local function without body"
+                : ++_localCallCount > MaxLocalCalls ? $"more than {MaxLocalCalls} calls of local functions, with the ones that they contain,"
+                : null;
+            if (reason is not null)
+                throw Logic.Unsupported(node, reason);
+
+            var scope = CurrentScope;
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                var parameter = function.Parameters[i];
+                CheckArgument(nodes[i], arguments[i], parameter, function, CurrentContext);
+
+                // The function can assign its parameter, and "old" is the value that it has received.
+                var value = new Variable($"{parameter.Name}#call{++_lastTemporary}", arguments[i].Sort);
+                var old = CreateTemporary("old." + parameter.Name, value.Sort);
+                Emit(new Assign(value, arguments[i]));
+                Emit(new Assign(old, value));
+                scope = scope with { Variables = scope.Variables.SetItem(parameter, value), OldVariables = scope.OldVariables.SetItem(parameter, old) };
+            }
+
+            var outer = CurrentScope;
+            var locals = _locals;
+            var result = function.ReturnsVoid ? null : CreateTemporary("result", _logic.GetSort(function.ReturnType, node.Syntax));
+            var end = CreateBlock("return");
+            CurrentScope = scope;
+            _calls = _calls.Push(new LocalCall(function, result, end, _handlers));
+            VisitCopy(_localBodies[function]);
+            _calls = _calls.Pop();
+            CurrentScope = outer;
+            _locals = locals;
+            MoveTo(end);
+            return result ?? Expr.True;
+        }
+
+        private void ReturnFromLocal(BoundExpression? value, LocalCall call)
+        {
+            if (value is not null)
+            {
+                var returned = Evaluate(value);
+                if (call.Result is not null)
+                {
+                    CheckValue(value, returned, call.Function.ReturnTypeWithAnnotations, _contracts.GetSubsetType(call.Function), CurrentScope, CurrentContext);
+                    Assign(call.Result, returned);
+                }
+            }
+
+            RunFinally(call.Handlers);
+            _block.Successors.Add(call.End);
+            EndPath();
+        }
+
+        private sealed class LocalFunctionCollector : ContractTreeWalker
+        {
+            private readonly Dictionary<MethodSymbol, BoundBlock> _bodies = new(ReferenceEqualityComparer.Instance);
+
+            internal static Dictionary<MethodSymbol, BoundBlock> Collect(BoundNode node)
+            {
+                var collector = new LocalFunctionCollector();
+                collector.Visit(node);
+                return collector._bodies;
+            }
+
+            public override BoundNode? VisitLocalFunctionStatement(BoundLocalFunctionStatement node)
+            {
+                if ((node.BlockBody ?? node.ExpressionBody) is { } body)
+                    _bodies.Add(node.Symbol, body);
+
+                return base.VisitLocalFunctionStatement(node);
+            }
+        }
+
         private bool ContainsReference(TypeSymbol type)
             => Logic.IsReference(type) && !_contracts.IsDatatype(type)
                 || type is NamedTypeSymbol named && named.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.Any(t => ContainsReference(t.Type))

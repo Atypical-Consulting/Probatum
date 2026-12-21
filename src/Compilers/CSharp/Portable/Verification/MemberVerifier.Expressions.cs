@@ -180,7 +180,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 BoundIndexerAccess indexer => SortArguments(indexer.Arguments, values, indexer.ArgsToParamsOpt, indexer.ArgumentRefKindsOpt, indexer.Expanded, callee, node),
                 _ => (values, operands, []),
             };
-            return EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
+            return callee.MethodKind == MethodKind.LocalFunction ? EvaluateLocalCall(node, callee, arguments, nodes) : EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
         }
 
         /// <summary>

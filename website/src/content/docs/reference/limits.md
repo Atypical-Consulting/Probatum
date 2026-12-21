@@ -25,7 +25,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 
 | Construct | Behaviour in v1 |
 | --- | --- |
-| floating point, interpolated strings with a format, an alignment or a hole of another type than `string`, `bool`, `char`, `decimal` and the integers, local functions, events | `FV0049` `NotSupportedInVerifiedCode` |
+| floating point, local functions that are recursive, generic or converted to a delegate, interpolated strings with a format, an alignment or a hole of another type than `string`, `bool`, `char`, `decimal` and the integers, events | `FV0049` `NotSupportedInVerifiedCode` |
 | a `ref` or `out` argument that is not a local variable or a parameter distinct from the other arguments | `FV0049` |
 | user-defined operators on nullable values, array covariance | `FV0049` |
 | conversion from `object` to `string` or to a value type | `FV0049` |
