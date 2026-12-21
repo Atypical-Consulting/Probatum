@@ -61,7 +61,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 && !IsExcluded(type)
                 && !isInside(type, parent.OriginalDefinition))
             {
-                diagnostics.Add(VerificationDiagnostic.ClosedTypeExtended, type.GetFirstLocation(), type, parent);
+                diagnostics.Add(VerificationDiagnostic.ClosedTypeExtended, type.GetFirstLocation(), parent, type);
             }
 
             if (GetDeclaredInvariant(type) is { } invariant)
