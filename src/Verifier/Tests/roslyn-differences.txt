@@ -32,3 +32,6 @@ Microsoft.CodeAnalysis.CSharp.UnitTests.CodeGen.CodeGenLengthBasedSwitchTests.Pa
 Microsoft.CodeAnalysis.CSharp.UnitTests.CodeGen.CodeGenLengthBasedSwitchTests.TryParseStatusFile
 Microsoft.CodeAnalysis.CSharp.UnitTests.CodeGen.CodeGenLengthBasedSwitchTests.WriteEntityRef
 Microsoft.CodeAnalysis.CSharp.UnitTests.Semantics.NullableReferenceTypesTests.DoesNotReturnIf_LocalFunction
+# Depends on the size of the stack: on the Linux runners of GitHub, the expression compiles without CS8078, and the unmodified
+# compiler of Roslyn fails in the same way (checked on the commit 73470d978c7 of dotnet/roslyn, 21 December 2026).
+Microsoft.CodeAnalysis.CSharp.UnitTests.CodeGen.CodeGenOperators.EmitSequenceOfBinaryExpressions_04
