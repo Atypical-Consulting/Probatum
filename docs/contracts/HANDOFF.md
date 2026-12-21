@@ -207,7 +207,9 @@ Exigences du § 8 :
 
 **Non-régression Roslyn.** Les dix suites du compilateur C# (Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine) passent, sauf 33 tests qui obtiennent en plus l'avertissement `FV0048`. Ces tests appellent une méthode nommée `assert` et compilent avec `LangVersion=preview`, qui active les contrats (spec, « Ambiguïtés résolues »). Quand `preview` n'active pas les contrats, les 33 tests passent sans modification. La CI les exclut un à un, d'après `src/Verifier/Tests/roslyn-differences.txt`.
 
-**Plateformes.** Vérifié sur macOS arm64 et Linux arm64 : tout le harnais. Sur Linux x64 émulé : tests unitaires, acceptation, soundness, emit et snapshots, identiques à ceux d'arm64. Le fuzzing, les graines et les mutations n'y ont pas été vérifiés : .NET s'y fige dès qu'il lance beaucoup de processus en parallèle, y compris dans un programme sans rapport avec Probatum. Windows n'a pas été testé.
+**Plateformes.** Vérifié sur macOS arm64 et Linux arm64 : tout le harnais. Sur Linux x64 émulé : tests unitaires, acceptation, soundness, emit et snapshots, identiques à ceux d'arm64. Le fuzzing, les graines et les mutations n'y ont pas été vérifiés : .NET s'y fige dès qu'il lance beaucoup de processus en parallèle, y compris dans un programme sans rapport avec Probatum. Sur GitHub, la CI fait tourner le vérificateur et le harnais sous Linux, Windows et macOS, puis installe le paquet dans un projet neuf sur chacun de ces systèmes.
+
+**Analyseurs .NET.** Un projet neuf les fait tourner à chaque build. Ils voient les instructions de la spécification comme des opérations opaques, sans enfants : `EmitTests.AnalyzersSeeTheSpecificationAsOpaqueNodes`, et le test du paquet avec `AnalysisLevel=latest-all`.
 
 ## 12. Décisions prises pendant la réalisation
 
