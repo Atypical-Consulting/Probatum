@@ -5,6 +5,13 @@
 <p align="center"><strong>C# with contracts that the compiler proves.</strong></p>
 
 <p align="center">
+  <a href="https://www.nuget.org/packages/Probatum"><img alt="NuGet" src="https://img.shields.io/nuget/v/Probatum?label=NuGet"></a>
+  <a href="https://github.com/Atypical-Consulting/Probatum/actions/workflows/contracts.yml"><img alt="CI" src="https://github.com/Atypical-Consulting/Probatum/actions/workflows/contracts.yml/badge.svg?branch=features%2Fcontracts"></a>
+  <a href="https://atypical-consulting.github.io/Probatum/"><img alt="Documentation" src="https://img.shields.io/badge/docs-site-2b5cf6"></a>
+  <a href="../License.txt"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
+<p align="center">
   <a href="#example">Example</a> &bull;
   <a href="#quick-start">Quick start</a> &bull;
   <a href="#what-is-proved">What is proved</a> &bull;
@@ -17,7 +24,8 @@ invariants, ghost code, lemmas. A solver proves them during the compilation, as 
 still C#. What cannot be proved is a compilation error, with a counterexample when the solver finds one.
 
 > [!IMPORTANT]
-> Probatum is experimental. It is not a Microsoft product, and no package is published: you build the compiler from this repository.
+> Probatum is experimental, and it is not a Microsoft product. The [documentation](https://atypical-consulting.github.io/Probatum/)
+> describes the language of the contracts and its limits.
 
 ## Example
 
@@ -55,22 +63,19 @@ The complete project is in [`samples/Bank`](../samples/Bank).
 
 ## Quick start
 
-You need the .NET SDK of [`global.json`](../global.json) and the .NET 10 runtime.
-
-```bash
-dotnet run --file src/Verifier/restore-solver.cs          # downloads the pinned version of Z3
-dotnet build src/Compilers/CSharp/csc/AnyCpu -f net10.0   # the compiler
-dotnet build src/Verifier/Verifier.Prelude                # the contracts of the base types
-dotnet run --project samples/Bank                         # proves the sample, then runs it
-dotnet build samples/Bank -p:Bug=true                     # refuses the wrong implementation
-```
-
-To use the compiler in another project, import [`Probatum.props`](../src/Verifier/build/Probatum.props) from its
-`Directory.Build.props` and [`Probatum.targets`](../src/Verifier/build/Probatum.targets) from its `Directory.Build.targets`, then set:
+Reference the package, and set `VerifyContracts`:
 
 ```xml
-<VerifyContracts>true</VerifyContracts>
+<ItemGroup>
+  <PackageReference Include="Probatum" Version="1.*" PrivateAssets="all" />
+</ItemGroup>
+<PropertyGroup>
+  <VerifyContracts>true</VerifyContracts>
+</PropertyGroup>
 ```
+
+The package replaces the compiler of the SDK, like `Microsoft.Net.Compilers.Toolset`. The first build downloads the pinned version of
+Z3 into the cache of the user and checks its hash; `ProbatumSolverPath` or the environment variable `PROBATUM_SOLVER` gives another copy.
 
 `[NotVerified]` excludes a type or a member, so that an existing project can adopt the contracts step by step.
 
@@ -106,7 +111,13 @@ Without `<VerifyContracts>`, `-features:contracts` or `LangVersion=preview`, the
 
 ## Development
 
+You need the .NET SDK of [`global.json`](../global.json) and the .NET 10 runtime.
+
 ```bash
+dotnet run --file src/Verifier/restore-solver.cs          # downloads the pinned version of Z3
+dotnet build src/Compilers/CSharp/csc/AnyCpu -f net10.0   # the compiler
+dotnet run --project samples/Bank                         # proves the sample, then runs it
+dotnet build samples/Bank -p:Bug=true                     # refuses the wrong implementation
 dotnet test src/Verifier/Tests/Unit
 dotnet test src/Verifier/Tests/Harness
 dotnet test src/Compilers/CSharp/Test/Syntax -f net10.0

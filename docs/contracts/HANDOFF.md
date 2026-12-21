@@ -88,6 +88,7 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `Binder/RefSafetyAnalysis.cs` | portée de la variable `ghost index`, que le code ghost du corps peut lire |
 | `Roslyn.slnx` | projets du vérificateur |
 | `.github/ISSUE_TEMPLATE/`, `.github/CODEOWNERS` | remplacés : ceux de Roslyn envoient les demandes à Microsoft |
+| `.github/workflows/` | ceux de Roslyn supprimés : ils demandent l'infrastructure et les secrets de Microsoft ; la fusion hebdomadaire garde notre `.github` |
 | `CSharp/Test/Emit3/Diagnostics/DiagnosticAnalyzerTests.AllInOne.cs` | liste des nouveaux `SyntaxKind`, que le programme de ce test ne contient pas (convention de Roslyn) |
 
 Le code propre aux contrats vit dans des fichiers séparés, que le rebase ne touche pas : `Parser/LanguageParser_Contracts.cs`, `Parser/Lexer_Contracts.cs`, `Syntax/ContractClauseOverloads.cs` (surcharges qui gardent l'API antérieure des nœuds étendus), `Binder/Binder_Contracts.cs`, `Binder/ContractBinder.cs`, `Binder/LocalBinderFactory_Contracts.cs`, `BoundTree/ContractContent.cs`, `Symbols/Synthesized/ContractSymbols.cs`, `Lowering/LocalRewriter/LocalRewriter_Contracts.cs` et le dossier `Verification/`.
@@ -222,7 +223,10 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 
 Le dépôt public `Atypical-Consulting/Probatum` est un fork de `dotnet/roslyn` (accord de l'utilisateur du 21 décembre 2026) : un clone partiel ne peut pas pousser tout l'historique de Roslyn vers un dépôt neuf, alors qu'un fork le partage. Au premier push :
 
-1. Désactiver les workflows hérités de Roslyn (Actions → le workflow → *Disable workflow*), sauf `contracts.yml` et `pr-title.yml`. Plusieurs n'ont pas de garde sur le nom du dépôt, se déclenchent tout seuls (planification, commentaires) et demandent des droits d'écriture ou des secrets de Microsoft. Les fichiers restent en place, pour garder un rebase simple.
-2. Activer *Private vulnerability reporting*, auquel `SECURITY.md` renvoie.
-3. Vérifier le premier passage de `contracts.yml`. Windows n'a jamais été testé avant ce passage.
-4. Déposer `.github/banner.png` comme *social preview* du dépôt.
+Fait le 21 décembre 2026 : workflows de Roslyn désactivés puis supprimés, *Private vulnerability reporting* activé, bannière en *social preview*, premier passage de `contracts.yml` vert sur Linux, Windows et macOS (un test de Roslyn dépendant de la taille de pile exclu, `roslyn-differences.txt`), policy *Trusted Publishing* « Probatum (release-please) » créée sur nuget.org (propriétaire `atypical`, paquets `Probatum*`), secret `NUGET_USER`.
+
+### Paquet, releases et synchronisation
+
+- **Paquet** `src/NuGet/Probatum` : même disposition que `Microsoft.Net.Compilers.Toolset` (compilateur du SDK et de Visual Studio remplacé), plus le vérificateur, `Probatum.Contracts`, les cibles `VerifyContracts` et le script du solveur, qui installe Z3 dans le cache de l'utilisateur au premier build. `.github/scripts/smoke-package.sh` l'essaie dans un projet neuf, à chaque push et avant chaque publication.
+- **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; `release-as: 1.0.0` est à retirer après la première release.
+- **Roslyn** : `sync-roslyn.yml`, chaque lundi, fusionne `dotnet/roslyn@main` (`deps(roslyn): …`), lance tout `contracts.yml` sur la fusion et n'avance la branche (fast-forward) que si tout passe ; sinon une issue `sync`. La fusion garde notre `.github` : le jeton des Actions ne peut pas pousser un changement de workflow (vérifié), et aucun workflow de Roslyn ne revient.

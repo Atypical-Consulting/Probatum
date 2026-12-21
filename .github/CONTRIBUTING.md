@@ -41,4 +41,12 @@ dotnet test src/Compilers/CSharp/Test/Syntax -f net10.0
 Use [Conventional Commits](https://www.conventionalcommits.org), one subject for each commit, in English: the title of the pull request
 becomes the commit. The CI runs the verifier on three operating systems, and the suites of the compiler.
 
+## Releases and Roslyn
+
+- **Releases.** release-please keeps a release pull request open from the Conventional Commits. Merging it tags the version, checks the
+  package in a new project, and publishes it to [nuget.org](https://www.nuget.org/packages/Probatum).
+- **Roslyn.** Every Monday, [`sync-roslyn.yml`](workflows/sync-roslyn.yml) merges the main branch of Roslyn, runs every test, and moves the
+  branch only when they pass. A conflict opens an issue: merge by hand with [`sync-roslyn.sh`](scripts/sync-roslyn.sh), which keeps our
+  `.github`, then resolve and test.
+
 By taking part, you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
