@@ -70,6 +70,25 @@ internal sealed class ProgramGenerator(int seed)
                 node.Value = 9;
             }
         }
+
+        public static class Windows
+        {
+            public static void Set(System.Span<int> s, int value)
+                modifies s
+                ensures forall i in 0..s.Length => s[i] == value
+                decreases s.Length
+            {
+                if (s.IsEmpty)
+                    return;
+
+                s[0] = value;
+                Set(s[1..], value);
+            }
+
+            public static pure int First(System.ReadOnlySpan<int> s)
+                reads s
+                => s.IsEmpty ? -1 : s[0];
+        }
         """;
 
     private static readonly string[] s_integers = ["int", "int", "int", "long", "byte", "sbyte", "short", "ushort", "uint", "ulong", "char"];
@@ -134,7 +153,7 @@ internal sealed class ProgramGenerator(int seed)
     private void Statement(int depth)
     {
         int scope = _variables.Count;
-        switch (_random.Next(depth > 0 ? 26 : 11))
+        switch (_random.Next(depth > 0 ? 28 : 11))
         {
             case 5 or 6 when TryVariable(_ => true, out var assigned):
                 Line($"{assigned.Name} = {Expression(assigned.Type, 3)};");
@@ -262,6 +281,10 @@ internal sealed class ProgramGenerator(int seed)
                 _variables.AddRange([(kept, "Node?"), (count, "int")]);
                 break;
 
+            case 26 or 27 when TryVariable(t => t == "int[]", out var storage):
+                Spans(storage.Name);
+                break;
+
             default:
                 var type = Pick(s_types);
                 var name = NewName("v");
@@ -269,6 +292,40 @@ internal sealed class ProgramGenerator(int seed)
                 _variables.Add((name, type));
                 break;
         }
+    }
+
+    /// <summary>Writes through windows that can overlap, and what they contain at the end.</summary>
+    private void Spans(string array)
+    {
+        var (first, second) = (NewName("w"), NewName("w"));
+        Line($"System.Span<int> {first} = {window()};");
+        Line($"System.Span<int> {second} = {Pick(window(), part(first))};");
+        for (int i = _random.Next(1, 5); i > 0; i--)
+        {
+            var (target, source) = Chance(50) ? (first, second) : (second, first);
+            Line(_random.Next(9) switch
+            {
+                0 or 1 => $"{target}[{index()}] = {_random.Next(-9, 9)};",
+                2 => $"{array}[{_random.Next(3)}] = {_random.Next(-9, 9)};",
+                3 => $"{target}{Pick("", ".Slice(1)", "[..1]")}.Fill({_random.Next(-9, 9)});",
+                4 => $"{target}{Pick("", "[^1..]")}.Clear();",
+                5 => $"{source}.CopyTo({target});",
+                6 => $"Windows.Set({Pick(target, part(target))}, {_random.Next(-9, 9)});",
+                7 => $"({target}[0], {target}[^1]) = ({source}[^1], {target}[0]);",
+                _ => $"{target} = {part(source)};",
+            });
+        }
+
+        foreach (var read in new[] { $"{first}[{index()}]", $"{second}.Length", $"Windows.First({second})", $"{array}[{_random.Next(3)}]", $"{first}.ToArray()[0]" }.Where(_ => Chance(60)))
+        {
+            var value = NewName("v");
+            Line($"int {value} = {read};");
+            _variables.Add((value, "int"));
+        }
+
+        string index() => Pick("0", "0", "1", "2", "^1", "^2");
+        string window() => Pick(array, $"{array}.AsSpan()", $"{array}.AsSpan({_random.Next(3)})", $"new System.Span<int>({array}, {_random.Next(2)}, {_random.Next(1, 3)})", "[1, 2, 3]", "stackalloc int[] { 4, 5 }");
+        string part(string span) => Pick($"{span}[1..]", $"{span}[..^1]", $"{span}.Slice(0, {_random.Next(1, 3)})", $"{span}.Slice(1)");
     }
 
     private void Switch(int depth)

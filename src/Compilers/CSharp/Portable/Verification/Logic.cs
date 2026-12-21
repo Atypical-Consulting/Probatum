@@ -111,6 +111,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case NamedTypeSymbol { IsTupleType: true }:
                     return GetTuple(type).Sort;
 
+                case NamedTypeSymbol when IsSpan(type):
+                    GetSort(GetSpanElementType(type).Type, syntax);
+                    return DeclareSpan();
+
                 case NamedTypeSymbol named when ContractManager.GetGhostCollection(named) is not GhostCollectionKind.None and var kind:
                     var arguments = named.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.SelectAsArray(t => GetSort(t.Type, syntax));
                     return new Sort(kind switch { GhostCollectionKind.Sequence => "Seq", GhostCollectionKind.Set => "Set", GhostCollectionKind.Multiset => "Multiset", _ => "Map" }, arguments);
@@ -275,6 +279,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 : sort == Floating ? GetFloating(0, type)
                 : sort == Ref ? Null
                 : sort == Str ? NullString
+                : sort == Span ? CreateSpan(Null, Expr.Int(0), Expr.Int(0))
                 : sort.Name switch
                 {
                     "Seq" => Expr.Apply($"seq.empty<{sort.Arguments[0]}>", sort),
@@ -516,6 +521,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     heap is null ? Expr.True : IsAllocated(heap, value),
                     isNullChecked && IsNonNullable(type) ? Expr.Not(isNull) : Expr.True,
                     Expr.Implies(Expr.Not(isNull), symbol.TypeKind == TypeKind.Delegate ? Expr.True : HasType(value, symbol)));
+            }
+
+            if (value.Sort == Span)
+            {
+                var array = SpanArray(value);
+                return Expr.And(
+                    GetFacts(array, TypeWithAnnotations.Create(GetSpanArrayType(symbol), NullableAnnotation.Annotated), heap),
+                    Expr.Int(0) <= SpanStart(value),
+                    Expr.Int(0) <= SpanLength(value),
+                    SpanStart(value) + SpanLength(value) <= ArrayLength(array),
+                    Expr.Implies(Expr.Equal(array, Null), Expr.Equal(value, GetDefaultValue(symbol))));
             }
 
             if (symbol.IsTupleType)

@@ -102,6 +102,11 @@
 30-math.cs(32) MathDemo.Price: 0 -> (0 + 1)
 31-iterateurs.cs(66) Iterators.Sum: 0 -> (0 + 1)
 31-iterateurs.cs(66) Iterators.Sum: 1000 -> (1000 + 1)
+32-spans.cs(9) Spans.Sum: 0 -> (0 + 1)
+32-spans.cs(10) Spans.Sum: 1000 -> (1000 + 1)
+32-spans.cs(53) Spans.Halves: 10 -> (10 + 1)
+32-spans.cs(76) Spans.Swap: 0 -> (0 + 1)
+32-spans.cs(76) Spans.Swap: 0 -> (0 + 1)
 
 # The precondition is only there for the reader: the order is kept without it, the body tests the sum itself, or the body is empty.
 24-decimal.cs(8) Decimals.Deposit: 0 <= balance -> >
@@ -145,6 +150,11 @@
 30-math.cs(33) MathDemo.Price: 2000001 -> (2000001 + 1)
 30-math.cs(48) MathDemo.Norm: 2000001 -> (2000001 + 1)
 31-iterateurs.cs(32) Iterators.Before: 0 -> (0 + 1)
+32-spans.cs(11) Spans.Sum: 10 -> (10 + 1)
+32-spans.cs(55) Spans.Halves: 0 -> (0 + 1)
+32-spans.cs(56) Spans.Halves: 5 -> (5 + 1)
+32-spans.cs(79) Spans.Swap: 0 -> (0 + 1)
+32-spans.cs(87) Spans.Sort: 0 -> (0 + 1)
 
 # No contract gives the value: the callers of a transparent function see its new definition, and the other members promise nothing.
 00-compatibilite.cs(17) Compat.Locals: 2 -> (2 + 1)
@@ -215,3 +225,7 @@
 29-virgule-flottante.cs(22) FloatingPoint.Average: 2 -> (2 + 1)
 30-math.cs(34) MathDemo.Price: 2 -> (2 + 1)
 31-iterateurs.cs(34) Iterators.Before: 0 -> (0 + 1)
+32-spans.cs(58) Spans.Halves: 5 -> (5 + 1)
+32-spans.cs(113) Spans.Count: 0 -> (0 + 1)
+32-spans.cs(113) Spans.Count: s[0] == wanted -> !=
+32-spans.cs(131) Spans.Local: 0 -> (0 + 1)

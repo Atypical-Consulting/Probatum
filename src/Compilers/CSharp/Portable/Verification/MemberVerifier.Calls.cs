@@ -167,19 +167,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void CheckFrameItem(Expr item, VerificationDiagnostic diagnostic, BoundNode node)
         {
             foreach (var collection in _iterated)
-                CheckFrameItem(item, r => Expr.Not(Expr.Equal(r, collection)), VerificationDiagnostic.CollectionModifiedDuringIteration, node, CurrentContext);
+                CheckFrameItem(item, r => Expr.Not(Expr.Equal(Logic.GetObject(r), collection)), VerificationDiagnostic.CollectionModifiedDuringIteration, node, CurrentContext);
 
             foreach (var frame in _frames)
-                CheckFrameItem(item, r => Expr.Or(Expr.Not(Logic.IsAllocated(frame.Heap, r)), Logic.IsIn(r, frame.Items)), diagnostic, node, CurrentContext);
+                CheckFrameItem(item, r => Expr.Or(Expr.Not(Logic.IsAllocated(frame.Heap, Logic.GetObject(r))), Logic.IsIn(r, frame.Items)), diagnostic, node, CurrentContext);
         }
 
-        /// <param name="item">An object, or a set of objects.</param>
+        /// <param name="item">An object, a set of objects, or a span.</param>
         private void CheckFrameItem(Expr item, Func<Expr, Expr> condition, VerificationDiagnostic diagnostic, BoundNode node, Context context)
         {
             if (item.Sort == Logic.Ref)
             {
                 // Nothing can be written or read through null.
                 Check(Expr.Or(Expr.Equal(item, Logic.Null), condition(item)), diagnostic, node, context);
+                return;
+            }
+
+            if (item.Sort == Logic.Span)
+            {
+                Check(Expr.Or(Expr.Equal(Logic.SpanLength(item), Expr.Int(0)), condition(item)), diagnostic, node, context);
                 return;
             }
 
@@ -214,7 +220,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (constructed is not null)
                 isReadOnly = Expr.And(isReadOnly, Expr.Not(Expr.Equal(reference, constructed)));
 
-            var isWritable = items.IsEmpty ? Expr.False : Expr.And(Logic.IsIn(reference, items), Expr.Not(isReadOnly));
+            var isWritable = items.IsEmpty ? Expr.False : Expr.And(Logic.IsIn(reference, field, items), Expr.Not(isReadOnly));
             return Expr.ForAll(
                 [reference, field],
                 Expr.Implies(Expr.And(Logic.IsAllocated(start ?? before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
@@ -564,6 +570,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private bool ContainsReference(TypeSymbol type)
             => Logic.IsReference(type) && !_contracts.IsDatatype(type)
+                || Logic.IsSpan(type)
                 || type is NamedTypeSymbol named && named.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics.Any(t => ContainsReference(t.Type))
                 || type.IsTupleType && ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.Any(t => ContainsReference(t.Type));
 

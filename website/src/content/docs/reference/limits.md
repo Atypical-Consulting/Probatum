@@ -12,7 +12,7 @@ The verifier prefers to refuse a correct program than to accept a wrong one. Thi
 These constructs are refused in verified code with `FV0049` (`NotSupportedInVerifiedCode`), and planned for later:
 
 - `await foreach`, `await using` and asynchronous iterators;
-- `Span<T>`, `ref struct`, `unsafe`, pointers;
+- `Memory<T>`, the `ref struct` types of the project, `unsafe`, pointers;
 - concurrency (threads, `lock`, `volatile`);
 - `dynamic` and reflection;
 - modules with refinement, two-state predicates, the "such that" assignment (`:|` of Dafny).
@@ -30,6 +30,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 | a task that is not awaited where it is created, a method that returns a task without `async`, `async void`, `await` in a `foreach` over an array or a collection | `FV0049` `NotSupportedInVerifiedCode` |
 | an iterator that is not enumerated where it is called, or that has a `throws`, `modifies` or `decreases *` clause; `yield return` in a `try`, or in a `foreach` over an array or a collection | `FV0049` `NotSupportedInVerifiedCode` |
 | user-defined operators on nullable values or on a component of a tuple compared with `==`, nested deconstructions, array covariance | `FV0049` |
+| a span over the text of a `string`, a reference to an element of a span (`ref s[0]`), a variable of type `Index` or `Range` | `FV0049` |
 | conversion from `object` to `string` or to a value type | `FV0049` |
 | conversion to a derived class that can fail | `FV0037` `UndeclaredException`: prove that the `InvalidCastException` cannot happen with `is` |
 | `x.Value` on a `T?` without proof | `FV0029` `NullDereference` |

@@ -46,6 +46,39 @@ contracts for Arrays
         ensures forall i in 0..length => result[i] == init(i);
 }
 
+contracts for Span<T>
+{
+    public void Clear()
+        modifies this
+        ensures forall i in 0..Length => this[i] == default(T);
+
+    public void Fill(T value)
+        modifies this
+        ensures forall i in 0..Length => this[i] == value;
+
+    // The two spans can overlap: the elements are the ones that the source had before the call.
+    public void CopyTo(Span<T> destination)
+        requires Length <= destination.Length otherwise ArgumentException
+        modifies destination.Slice(0, Length)
+        ensures forall i in 0..Length => destination[i] == old(this[i]);
+
+    public T[] ToArray()
+        ensures fresh(result)
+        ensures result[..] == this[..];
+}
+
+contracts for ReadOnlySpan<T>
+{
+    public void CopyTo(Span<T> destination)
+        requires Length <= destination.Length otherwise ArgumentException
+        modifies destination.Slice(0, Length)
+        ensures forall i in 0..Length => destination[i] == old(this[i]);
+
+    public T[] ToArray()
+        ensures fresh(result)
+        ensures result[..] == this[..];
+}
+
 contracts for Exception
 {
     public Exception();

@@ -804,7 +804,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void VisitForEach(BoundForEachStatement node)
         {
             var expression = node.Expression is BoundConversion { Conversion.IsImplicit: true, Operand: var inner } ? inner : node.Expression;
-            if (node.EnumeratorInfoOpt is { IsAsync: true } || node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
+            if (node.EnumeratorInfoOpt is { IsAsync: true } || node.IterationVariables is not [var variable] || variable.RefKind != RefKind.None || node.DeconstructionOpt is not null || expression.Type is not { } type)
                 throw Logic.Unsupported(node, "this 'foreach' statement");
 
             // The model of an iterator is the sequence of its elements.
@@ -831,13 +831,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             AssumeCount(node, type, collection);
             var iterated = _iterated;
-            if (collection.Sort == Logic.Ref)
-                _iterated = _iterated.Add(collection);
+            if (Logic.GetObject(collection) is var iteratedObject && iteratedObject.Sort == Logic.Ref)
+                _iterated = _iterated.Add(iteratedObject);
 
             var length = Logic.SequenceLength(sequence);
             var element = _logic.GetLocal(variable, CurrentScope);
             var item = Logic.SequenceItem(sequence, index);
-            var elementType = type is ArrayTypeSymbol array ? array.ElementTypeWithAnnotations : ContractManager.GetGhostElementType(GetModelType(type, expression));
+            var elementType = type is ArrayTypeSymbol array ? array.ElementTypeWithAnnotations
+                : Logic.IsSpan(type) ? Logic.GetSpanElementType(type)
+                : ContractManager.GetGhostElementType(GetModelType(type, expression));
             var converted = _logic.ApplyConversion(node.ElementConversion, item, elementType.Type, CurrentScope);
             if (converted.Sort != element.Sort)
                 throw Logic.Unsupported(node, "a conversion of the elements of a 'foreach' statement");
@@ -904,6 +906,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             if (type is ArrayTypeSymbol { IsSZArray: true } array)
                 return (heap, reference) => Logic.ArrayElements(heap, reference, _logic.GetSort(array.ElementType, node.Syntax));
+
+            if (Logic.IsSpan(type))
+                return (heap, span) => _logic.SpanElements(heap, span, type, node.Syntax);
 
             if (ContractManager.GetGhostCollection(type) == GhostCollectionKind.Sequence)
                 return (_, sequence) => sequence;

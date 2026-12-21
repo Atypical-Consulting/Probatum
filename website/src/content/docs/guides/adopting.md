@@ -81,5 +81,5 @@ See [Trust and soundness](/Probatum/reference/trust-and-soundness/) for the deta
 
 - Expect the first errors in a type to be about nullability and overflow. They are often the most valuable ones.
 - Keep `[NotVerified]` at the boundary of the program, not in the middle of the logic.
-- Constructs that are not supported in v1 (`Span<T>`, `lock`...) belong in `[NotVerified]` members. See [Known limits](/Probatum/reference/limits/).
+- Constructs that are not supported in v1 (`unsafe`, `lock`...) belong in `[NotVerified]` members. See [Known limits](/Probatum/reference/limits/).
 - While a type is not finished, a failed proof stops the build. Work on one type at a time, and keep `[NotVerified]` on the others until they are ready.
