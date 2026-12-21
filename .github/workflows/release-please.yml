@@ -1,0 +1,89 @@
+name: release-please
+
+# Conventional-Commits-driven releases. On every push to features/contracts, release-please keeps a release pull request up to date
+# (CHANGELOG.md, .release-please-manifest.json, src/NuGet/Probatum/version.txt). Merging it tags vX.Y.Z and creates the GitHub
+# Release, and the publish job of the same run packs Probatum, checks the package in a new project, and pushes it to nuget.org.
+#
+# Publishing lives here and not in a workflow started by the tag: release-please creates the tag with the token of the workflow, and
+# GitHub starts no workflow for the events of that token. For the same reason, sync-roslyn.yml starts this workflow by hand after
+# its merge. nuget.org trusts this file through a Trusted Publishing policy (owner atypical, packages Probatum*): no API key is stored.
+
+on:
+  push:
+    branches: [features/contracts]
+  # Re-runs a release whose run failed: with no merged release pull request waiting, nothing is published.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  # release-please finds a merged release pull request by its label "autorelease: pending", which it must be able to create.
+  issues: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        id: release
+        with:
+          target-branch: features/contracts
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # A job-level block replaces the workflow-level one: every scope this job needs is restated.
+    permissions:
+      contents: write # upload the package to the release
+      id-token: write # the OIDC token of NuGet Trusted Publishing
+      actions: write  # rebuild the site, which lists the releases
+    env:
+      NUGET_USER: ${{ secrets.NUGET_USER }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Pack
+        run: dotnet pack src/NuGet/Probatum/Probatum.Package.msbuildproj -c Release -p:PackageVersion="$VERSION" -o nupkg
+
+      - name: Use the package in a new project
+        run: bash .github/scripts/smoke-package.sh nupkg "$VERSION"
+
+      - name: NuGet login (OIDC, short-lived key)
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ env.NUGET_USER }}
+
+      - name: Push to nuget.org
+        run: dotnet nuget push nupkg/*.nupkg --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" nupkg/*.nupkg --clobber
+
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref features/contracts
