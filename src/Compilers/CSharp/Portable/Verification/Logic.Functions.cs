@@ -73,7 +73,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _pendingFunctions.Enqueue(function);
             return function;
 
-            static bool containsReference(Sort sort) => sort == Ref || sort.Arguments.Any(containsReference) || sort.Name.StartsWith("Tuple[", StringComparison.Ordinal) || sort.Name.StartsWith("Nullable[", StringComparison.Ordinal);
+            static bool containsReference(Sort sort) => sort == Ref || sort == Span || sort.Arguments.Any(containsReference) || sort.Name.StartsWith("Tuple[", StringComparison.Ordinal) || sort.Name.StartsWith("Nullable[", StringComparison.Ordinal);
         }
 
         internal static UnsupportedConstructException UnreadableContract(SyntaxNode? syntax, MethodSymbol method)
@@ -214,9 +214,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var left = ReadBox(heap, reference, field);
                 var right = ReadBox(other, reference, field);
                 var unchanged = Expr.ForAll(
-                    [reference, field], Expr.Implies(IsIn(reference, GetReads(function.Contract, heap, instance, arguments)), Expr.Equal(left, right)), [left], [right]);
+                    [reference, field], Expr.Implies(IsIn(reference, field, GetReads(function.Contract, heap, instance, arguments)), Expr.Equal(left, right)), [left], [right]);
                 var otherResult = result.Substitute(v => v.Equals(heap) ? other : null);
-                var isAllocated = parameters.Where(p => p.Sort == Ref).Select(p => Expr.And(IsAllocated(heap, p), IsAllocated(other, p)));
+                var isAllocated = parameters.Where(p => p.Sort == Ref || p.Sort == Span).Select(p => Expr.And(IsAllocated(heap, GetObject(p)), IsAllocated(other, GetObject(p))));
                 Program.Axioms.Add(Expr.ForAll(
                     [s_fuel, .. parameters, other],
                     Expr.Implies(Expr.And([IsGood(heap), IsGood(other), .. isAllocated, unchanged]), Expr.Equal(result, otherResult)),
@@ -247,13 +247,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal ImmutableArray<Expr> GetReads(EffectiveContract contract, Expr heap, Expr? instance, ImmutableArray<Expr> arguments)
             =>
             [
-                .. instance?.Sort == Ref ? [GetFrameItem(heap, instance, contract.Method.ContainingType)] : ImmutableArray<Expr>.Empty,
+                .. instance?.Sort == Ref || instance?.Sort == Span ? [GetFrameItem(heap, instance, contract.Method.ContainingType)] : ImmutableArray<Expr>.Empty,
                 .. contract.Reads.Select(r => GetFrameItem(heap, Translate(r.Content, CreateScope(r.Origin, heap, heap, instance, arguments)), r.Content.Type)),
             ];
 
-        /// <summary>The object belongs to a frame, whose items are objects and sets of objects.</summary>
+        /// <summary>An object or a span belongs to a frame, whose items are objects, sets of objects and spans.</summary>
         internal static Expr IsIn(Expr reference, ImmutableArray<Expr> frame)
-            => Expr.Or(frame.Select(item => item.Sort == Ref ? Expr.Equal(reference, item) : IsIn(reference, item)));
+            => Expr.Or(frame.Select(item =>
+                item.Sort == Span ? reference.Sort == Span ? IsPartOf(reference, item) : Expr.False
+                : item.Sort == Ref ? Expr.Equal(GetObject(reference), item)
+                : IsIn(GetObject(reference), item)));
 
         internal Expr GetSubsetCondition(SubsetType subset, Expr value)
         {

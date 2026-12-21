@@ -61,6 +61,7 @@ Où chaque diagnostic est attendu :
 | 29-virgule-flottante.cs | `double` et `float` : arrondi, infinis, NaN, conversions |
 | 30-math.cs | contrats de `Math` et de `MathF` |
 | 31-iterateurs.cs | itérateurs (`yield`) : suite des éléments, interférences, parcours par `foreach` |
+| 32-spans.cs | `Span<T>` et `ReadOnlySpan<T>` : parties de tableaux, cadres par élément, `stackalloc` |
 
 ## Choix sémantiques figés par ces tests
 

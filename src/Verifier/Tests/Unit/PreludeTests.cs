@@ -134,6 +134,8 @@ public class PreludeTests
         ("seq.take_all", "(= n (len s))", "(= (seq.take<Int> s n) s)"),
         ("seq.drop_none", "true", "(= (seq.drop<Int> s 0) s)"),
         ("seq.take_update", "(and (= n 3) (< 5 (len s)))", "(= (seq.take<Int> (seq.update<Int> s 4 x) n) (seq.take<Int> s n))"),
+        ("seq.take_update_inside", "(and (<= 0 i) (< i 3) (< 5 (len s)))", "(= (seq.take<Int> (seq.update<Int> s i x) 3) (seq.update<Int> (seq.take<Int> s 3) i x))"),
+        ("seq.drop_update_inside", "(and (<= 3 i) (< i (len s)))", "(= (seq.drop<Int> (seq.update<Int> s i x) 3) (seq.update<Int> (seq.drop<Int> s 3) (- i 3) x))"),
 
         ("multiset.of_unit", "true", "(= (multiset.of<Int> (seq.unit<Int> x)) (multiset.add<Int> multiset.empty<Int> x))"),
         ("multiset.of_concat", "true", "(= (multiset.of<Int> (seq.concat<Int> s t)) (multiset.union<Int> (multiset.of<Int> s) (multiset.of<Int> t)))"),

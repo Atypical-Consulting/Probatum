@@ -136,6 +136,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     CheckNotNull(length.Expression, scope, context);
                     break;
 
+                case BoundImplicitIndexerAccess { Argument: not BoundRangeExpression } access:
+                    var span = _logic.Translate(access.Receiver, scope);
+                    CheckSpanElement(node, span, _logic.GetIndex(access.Argument, span, scope), context);
+                    break;
+
+                case BoundImplicitIndexerAccess:
+                    CheckPart(node, scope, context);
+                    break;
+
                 case BoundCall call:
                     if (call.Method.MethodKind == MethodKind.DelegateInvoke)
                     {
@@ -148,6 +157,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     else if (_contracts.IsIntrinsic(call.Method))
                     {
                         // The tests of the floating-point values are total too.
+                        CheckPart(node, scope, context);
                     }
                     else
                     {
@@ -166,6 +176,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     for (int i = 0; i < arguments.Length; i++)
                         CheckArgument(arguments[i], _logic.Translate(arguments[i], scope), constructor.Parameters[i], constructor, context);
 
+                    break;
+
+                case BoundObjectCreationExpression:
+                    CheckPart(node, scope, context);
                     break;
 
                 case BoundUnaryOperator unary:
@@ -222,6 +236,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case BoundArrayLength length:
                     return [length.Expression];
+
+                case BoundImplicitIndexerAccess access when Logic.IsSpan(access.Receiver.Type):
+                    var indexes = access.Argument is BoundRangeExpression range ? new[] { range.LeftOperandOpt, range.RightOperandOpt } : [access.Argument];
+                    return [access.Receiver, .. indexes.OfType<BoundExpression>().Select(i => Logic.GetIndexOperand(i).Operand)];
 
                 case BoundCall call:
                     for (int i = 0; i < call.Arguments.Length; i++)
@@ -295,10 +313,29 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void CheckIndex(BoundExpression node, Expr index, Expr length, Context context)
             => Check(Expr.And(Expr.Int(0) <= index, index < length), VerificationDiagnostic.IndexOutOfRange, node, context);
 
+        private void CheckSpanElement(BoundExpression node, Expr span, Expr index, Context context)
+        {
+            CheckIndex(node, index, Logic.SpanLength(span), context);
+            CheckRead(node, Logic.Slice(span, index, Expr.Int(1)), context);
+        }
+
+        /// <summary>The bounds of a slice are the ones of a part of the span or of the array.</summary>
+        private void CheckPart(BoundExpression node, Scope scope, Context context)
+        {
+            if (_logic.GetPart(node, scope) is { } part)
+                Check(part.IsValid, VerificationDiagnostic.IndexOutOfRange, node, context);
+        }
+
         private void CheckIndexer(BoundIndexerAccess node, Scope scope, Context context)
         {
             var type = scope.Substitute(node.ReceiverOpt!.Type!);
             var receiver = _logic.Translate(node.ReceiverOpt, scope);
+            if (receiver.Sort == Logic.Span)
+            {
+                CheckSpanElement(node, receiver, _logic.Translate(node.Arguments[0], scope), context);
+                return;
+            }
+
             switch (ContractManager.GetGhostCollection(type))
             {
                 case GhostCollectionKind.Sequence:
@@ -525,7 +562,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     CheckWellFormed(slice.Receiver, scope, context);
                     CheckNotNull(slice.Receiver, scope, context);
                     var sequence = _logic.ToSequence(slice.Receiver, _logic.Translate(slice.Receiver, scope), scope);
-                    if (slice.Receiver.Type is ArrayTypeSymbol)
+                    if (slice.Receiver.Type is ArrayTypeSymbol || Logic.IsSpan(slice.Receiver.Type))
                         CheckRead(slice.Receiver, _logic.Translate(slice.Receiver, scope), context);
 
                     var start = Expr.Int(0);
@@ -601,7 +638,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>A pure member only reads the objects of its frame.</summary>
         private void CheckRead(BoundExpression node, Expr reference, Context context)
         {
-            if (_isPure && !_isPostcondition && !context.IsLambda && reference.Sort == Logic.Ref)
+            if (_isPure && !_isPostcondition && !context.IsLambda && reference.Sort == Logic.Span)
+                CheckFrameItem(reference, r => Logic.IsIn(r, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);
+            else if (_isPure && !_isPostcondition && !context.IsLambda && reference.Sort == Logic.Ref)
                 Check(Logic.IsIn(reference, GetOwnReads()), VerificationDiagnostic.ReadsViolation, node, context);
         }
 

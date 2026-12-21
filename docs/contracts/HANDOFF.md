@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (32 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (33 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -136,6 +136,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M17 `Math` | contrats de `Math` et de `MathF` dans le prélude | `30` et `MathContractsTests` |
 | M18 Itérateurs | `yield` : suite des éléments, interférences, `foreach` | `31` et `Soundness/iterators.cs` |
 | M19 Couverture | valeurs qu'aucun contrat ne décrit (`FV0051`) | `Coverage/coverage.cs` et `CoverageTests.cs` |
+| M20 Spans | `Span<T>` et `ReadOnlySpan<T>` : parties de tableaux, cadres par élément | `32` et `Soundness/spans.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -186,7 +187,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 
 ## 10. Hors périmètre v1
 
-`Span<T>` et `ref struct`, `unsafe`, concurrence, `dynamic`, réflexion, modules avec raffinement, prédicats à deux états, affectation « such that ». Ces constructions produisent `NotSupportedInVerifiedCode` dans du code vérifié.
+`Memory<T>` et `ref struct` du projet, `unsafe`, concurrence, `dynamic`, réflexion, modules avec raffinement, prédicats à deux états, affectation « such that ». Ces constructions produisent `NotSupportedInVerifiedCode` dans du code vérifié.
 
 ## 11. État d'avancement
 
@@ -214,6 +215,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M17 | terminé | `30` : contrats de `Math` et de `MathF`. `MathContractsTests` évalue chaque clause sur le runtime, valeurs limites comprises, et `ProgramGenerator` écrit des appels à ces membres |
 | M18 | terminé | `31` : itérateurs. L'attente de `Gen`, dans `22-perimetre.cs`, reste la même, mais la méthode retourne `IEnumerator<int>`, qui n'est pas supporté. `ProgramGenerator` écrit des boucles sur deux itérateurs, dont un qui modifie l'objet qu'il a donné |
 | M19 | terminé | `Coverage/coverage.cs` : rapport des valeurs qu'aucun contrat ne décrit (issue n° 15) |
+| M20 | terminé | `32` : spans. Un span est un datatype (tableau, début, longueur) ; ses éléments se lisent à travers la `seq` du tableau, pour que les axiomes des séquences relient une partie au tout. Un élément de cadre peut être un span (`Logic.Spans.cs`). `ProgramGenerator` écrit dans des fenêtres qui se chevauchent |
 
 Exigences du § 8 :
 

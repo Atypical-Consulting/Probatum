@@ -14,7 +14,7 @@ The verifier knows a called method only by its contract. It must therefore know 
 | `fresh(e)` | `e` (an object or a set of objects) was allocated during the call | none |
 | `unchanged(e)` | the fields of `e` have not changed since entry | none |
 
-`S` can be an object (`this`, `c`, an array `a`), a list of objects, or a ghost expression of type `set<object>`. A method without `modifies` modifies nothing that already exists.
+`S` can be an object (`this`, `c`, an array `a`), a [span](#spans), a list of objects, or a ghost expression of type `set<object>`. A method without `modifies` modifies nothing that already exists.
 
 ## modifies
 
@@ -71,6 +71,41 @@ public static void Alias(Cell c, Cell d)
     Set(c, 5);
 }
 ```
+
+## Spans
+
+`Span<T>` and `ReadOnlySpan<T>` are windows on an array. In a frame, a span stands for **its elements**: the other elements of the array are unchanged.
+
+```csharp
+public static void Fill(Span<int> target, int value)
+    modifies target
+    ensures forall i in 0..target.Length => target[i] == value
+{
+    for (int i = 0; i < target.Length; i++)
+        invariant 0 <= i && i <= target.Length
+        invariant forall j in 0..i => target[j] == value
+    {
+        target[i] = value;
+    }
+}
+
+public static void Halves(int[] a)
+    requires a.Length == 10
+    modifies a
+    ensures forall i in 0..5 => a[i] == 1
+    ensures forall i in 5..10 => a[i] == 2
+{
+    Fill(a.AsSpan(0, 5), 1);
+    Fill(a.AsSpan(5), 2);   // the first five elements are unchanged
+}
+```
+
+- `s[i]`, `s[^i]`, `s[i..j]`, `Slice`, `AsSpan` and `new Span<T>(a, i, n)` must stay in the bounds (`FV0024`). `Clear`, `Fill`, `CopyTo` and `ToArray` have a contract.
+- In a contract, `s[i..j]` is a `seq<T>`, as for an array. A part in a frame is written `modifies s.Slice(0, n)`.
+- Two spans can be windows on the same elements: a write in one forgets the other one, unless the two parts are proved disjoint.
+- A pure function that reads the elements needs `reads s`.
+- The content of `stackalloc int[n]` is unknown, because `[SkipLocalsInit]` leaves it undefined. Call `Clear` first.
+- `foreach` works on a span, and forbids the writes in its array.
 
 ## Fresh objects
 

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
@@ -21,7 +22,9 @@ public sealed class EmitTests
     private static ImmutableArray<byte> Emit(CSharpCompilation compilation)
     {
         using var stream = new MemoryStream();
-        var result = compilation.Emit(stream, cancellationToken: TestContext.Current.CancellationToken);
+        using var debugInformation = new MemoryStream();
+        var result = compilation.Emit(
+            stream, debugInformation, options: new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
         return [.. stream.ToArray()];
     }
@@ -256,6 +259,50 @@ public sealed class EmitTests
         // The guard is a part of the body, which begins with the iteration.
         var numbers = (IEnumerable<int>)Invoke(assembly.GetType("Numbers")!, "Odd", -1)!;
         Assert.Throws<ArgumentException>(() => numbers.First());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheContractOfASpanIsKnownInAnotherAssembly(bool isCompiled)
+    {
+        const string Source = """
+            using System;
+            public static class Buffers
+            {
+                public static void Reset(Span<int> s, int count)
+                    requires 0 <= count && count <= s.Length otherwise ArgumentException
+                    modifies s.Slice(0, count)
+                    ensures forall i in 0..count => s[i] == 0
+                {
+                    s.Slice(0, count).Clear();
+                }
+
+                public static int Guarded()
+                {
+                    Span<int> s = stackalloc int[] { 7, 8 };
+                    Reset(s, 1);
+                    return s[0] + s[1];
+                }
+            }
+            """;
+        Assert.Equal(8, Invoke(Load(Source).GetType("Buffers")!, "Guarded"));
+        var library = Compile("SpanLibrary", Source);
+        Assert.Empty(GetErrors(library));
+        Assert.Equal(["10: AssertionMightNotHold"], GetErrors(Compile("SpanClient", """
+            using System;
+            public static class Client
+            {
+                public static void Run()
+                {
+                    int[] a = [1, 2, 3];
+                    Buffers.Reset(a, 2);
+                    assert a[1] == 0;
+                    assert a[2] == 3;
+                    assert a[0] == 1;
+                }
+            }
+            """, Reference(library, isCompiled))));
     }
 
     [Theory]
