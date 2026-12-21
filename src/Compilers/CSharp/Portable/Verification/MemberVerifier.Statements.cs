@@ -258,6 +258,65 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return target.Block;
         }
 
+        /// <summary>
+        /// Visits a block that is translated once for each path that enters it, such as a <c>finally</c> block: each copy has its own labels.
+        /// No jump enters such a block.
+        /// </summary>
+        private void VisitCopy(BoundBlock? body)
+        {
+            if (body is null)
+                return;
+
+            foreach (var label in LabelCollector.Collect(body))
+            {
+                _labels.Remove(label);
+                _placedLabels.Remove(label);
+            }
+
+            Visit(body);
+        }
+
+        private sealed class LabelCollector : ContractTreeWalker
+        {
+            private readonly List<LabelSymbol> _labels = [];
+
+            internal static List<LabelSymbol> Collect(BoundNode node)
+            {
+                var collector = new LabelCollector();
+                collector.Visit(node);
+                return collector._labels;
+            }
+
+            public override BoundNode? Visit(BoundNode? node)
+            {
+                switch (node)
+                {
+                    case BoundLoopStatement loop:
+                        _labels.Add(loop.BreakLabel);
+                        _labels.Add(loop.ContinueLabel);
+                        break;
+
+                    case BoundSwitchStatement statement:
+                        _labels.Add(statement.BreakLabel);
+                        break;
+
+                    case BoundSwitchLabel label:
+                        _labels.Add(label.Label);
+                        break;
+
+                    case BoundLabelStatement label:
+                        _labels.Add(label.Label);
+                        break;
+
+                    case BoundLabeledStatement label:
+                        _labels.Add(label.Label);
+                        break;
+                }
+
+                return base.Visit(node);
+            }
+        }
+
         private void DeclareLabel(LabelSymbol label) => _labels[label] = (GetLabel(label), _handlers);
 
         private void PlaceLabel(LabelSymbol label)
@@ -305,7 +364,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             while (_handlers != target && !_handlers.IsEmpty)
             {
                 _handlers = _handlers.Pop(out var handler);
-                Visit(handler.Finally);
+                VisitCopy(handler.Finally);
             }
 
             _handlers = origin;
@@ -417,11 +476,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(condition);
                     }
 
-                    Visit(clause.Body);
+                    VisitCopy(clause.Body);
                     _locals = locals;
                     _caught.Pop();
                     _handlers = outer;
-                    Visit(handler.Finally);
+                    VisitCopy(handler.Finally);
                     _block.Successors.Add(handler.End);
 
                     StartBlock(rest);
@@ -437,7 +496,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(Expr.Not(_logic.IsInstance(exception, clause.ExceptionTypeOpt!)));
                 }
 
-                Visit(handler.Finally);
+                VisitCopy(handler.Finally);
             }
 
             _handlers = origin;
@@ -489,7 +548,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end));
             Visit(node.TryBlock);
             _handlers = outer;
-            Visit(node.FinallyBlockOpt);
+            VisitCopy(node.FinallyBlockOpt);
             MoveTo(end);
         }
 
