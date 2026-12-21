@@ -91,9 +91,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal IEnumerable<SyntaxNode> QuantifiersWithoutTrigger => _logic.QuantifiersWithoutTrigger.Distinct().Where(q => _declarations.Any(d => d.SyntaxTree == q.SyntaxTree && d.FullSpan.Contains(q.FullSpan)));
 
         /// <param name="body">The body, or null for a member that only has a contract.</param>
-        internal static MemberVerifier Translate(ContractManager contracts, MethodSymbol method, BoundBlock? body, ImmutableArray<BoundInitializer> initializers)
+        /// <param name="isTracking">Gives a name to the values of the code (<see cref="TrackedValues"/>).</param>
+        internal static MemberVerifier Translate(ContractManager contracts, MethodSymbol method, BoundBlock? body, ImmutableArray<BoundInitializer> initializers, bool isTracking = false)
         {
-            var verifier = new MemberVerifier(contracts, method);
+            var verifier = new MemberVerifier(contracts, method) { _isTracking = isTracking };
             verifier.Translate(() =>
             {
                 verifier.CheckSignature(hasBody: body is not null);

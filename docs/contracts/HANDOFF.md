@@ -133,6 +133,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M14 Fonctions locales | corps inséré à chaque appel | `27` et `Soundness/local-functions.cs` |
 | M15 `async` | contrat de la valeur attendue, interférences aux `await` | `28` et `Soundness/async.cs` |
 | M16 Virgule flottante | `double` et `float` : arrondi, infinis, NaN | `29`, `Soundness/floating.cs` et `Unit/FloatTests.cs` |
+| M17 Couverture | valeurs qu'aucun contrat ne décrit (`FV0051`) | `Coverage/coverage.cs` et `CoverageTests.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -207,6 +208,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M14 | terminé | `27` : fonctions locales |
 | M15 | terminé | `28` : `async` et `await`. L'attente de `Later`, dans `22-perimetre.cs`, passe de la signature à `Task.Yield()`, qui n'est pas une tâche |
 | M16 | terminé | `29` : `double` et `float`. L'attente `NotSupportedInVerifiedCode` de `Float`, dans `limits.cs`, est retirée. `Unit/FloatTests.cs` compare les axiomes au runtime |
+| M17 | terminé | `Coverage/coverage.cs` : rapport des valeurs qu'aucun contrat ne décrit (issue n° 15) |
 
 Exigences du § 8 :
 
@@ -249,6 +251,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **`double` et `float`** : une sorte à part (`Floating`), et non `Real`, qui est celle de `decimal`, ni la théorie des flottants de Z3, trop lente pour des preuves de bornes. Une valeur a un genre (nombre, infini, NaN) et un nombre ; `float.round` donne le nombre de 53 ou 24 bits le plus proche. L'arithmétique est la même dans les contrats, sinon `ensures result == a + b` serait faux pour `=> a + b`, même entre deux petits nombres. Deux zéros de signes opposés sont une seule valeur : c'est pourquoi la division par zéro est refusée. Les noms des sortes du prélude sont réservés : avant, un record nommé `Ref` arrêtait le solveur.
 - **Conversions des tuples** : jusqu'à la 1.2.0, `((byte, byte))t`, pour un `(int, int) t`, n'avait pas d'obligation et gardait la valeur. Trouvé pendant M16, `Soundness/tuple-conversions.cs`. La conversion porte maintenant sur chaque composante.
 - **Motifs `not`** : jusqu'à la 1.2.0, `x is not P` avait le sens de `x is P`. `BoundIsPatternExpression.Pattern` contient déjà le `not`, et `IsNegated` ne concerne que l'arbre de décision. Trouvé pendant M16, `Soundness/negated-patterns.cs`.
+- **Couverture des contrats** : accord de l'utilisateur du 21 décembre 2026 sur `FV0051`. Une valeur suivie est une variable `.source.N` de l'IVL, donc la traduction normale ne change pas : `CoverageTests.ProofsAreTheSameWithTheReport` compare tous les scripts. La seconde exécution ne pose que les questions des contrats et de leurs étapes. Le noyau (*unsat core*) que donne Z3 contient souvent des faits inutiles, et `smt.core.minimize` ne les retire pas : `SmtSolver.GetCore` essaie de retirer chaque fait, avec une petite limite de ressources. Limite connue : nommer les valeurs gêne l'arithmétique non linéaire, et certains membres prouvés ont alors un résultat inconnu, signalé. Mesuré sur la démo des indicateurs boursiers (54 membres) : 19 s sans l'option, 29 s avec elle, 2 résultats inconnus.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne
