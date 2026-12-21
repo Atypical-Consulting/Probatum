@@ -322,6 +322,11 @@ namespace Microsoft.CodeAnalysis.Operations
                         _ => null
                     };
                     return new NoneOperation(children, _semanticModel, boundNode.Syntax, type: type, constantValue, isImplicit: isImplicit);
+                case BoundKind.ContractStatement:
+                case BoundKind.ContractExpression:
+                    // Specification code is erased from the compiled program: analyzers see it as an opaque node without children.
+                    return new NoneOperation(ImmutableArray<IOperation>.Empty, _semanticModel, boundNode.Syntax,
+                        type: (boundNode as BoundExpression)?.GetPublicTypeSymbol(), constantValue: null, isImplicit: boundNode.WasCompilerGenerated);
                 case BoundKind.CollectionBuilderElementsPlaceholder:
                     return new CollectionExpressionElementsPlaceholderOperation(
                         _semanticModel, boundNode.Syntax,
