@@ -22,7 +22,7 @@ public static int Abs(int x)
 Every caller of `Abs` must prove that `x != int.MinValue`. In exchange, it knows that the result is not negative, without reading the body of `Abs`.
 
 :::caution[Experimental]
-Probatum is experimental, and it is not a Microsoft product. The package is not published on nuget.org yet.
+Probatum is experimental, and it is not a Microsoft product.
 :::
 
 ## Three design ideas
