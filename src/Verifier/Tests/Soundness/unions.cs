@@ -26,7 +26,10 @@ public static class Unions
     public static void Values()
     {
         Number n = 3;
-        assert n is int i && i == 3;
+        if (n is int i)
+            assert i == 3;
+        else
+            assert false;
         assert n is 3;
         assert n is not string;
         assert n is string;                                     //! AssertionMightNotHold

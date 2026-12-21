@@ -1006,7 +1006,7 @@ Sont refusés (`NotSupportedInVerifiedCode`) :
 - un motif d’union sur une valeur `Rsi?` ;
 - un type marqué `[Union]` sans déclaration `union`, ainsi que ses conversions et ses motifs d’union.
 
-Une union déclarée dans une autre assembly vérifiée est supportée : ses contrats en métadonnées disent que c’est une déclaration `union`, ce que les métadonnées seules ne disent pas. Sur `net10.0`, qui n’a ni `UnionAttribute` ni `IUnion`, le paquet fournit les deux, comme `IsClosedTypeAttribute`.
+Une union déclarée dans une autre assembly vérifiée est supportée : ses contrats en métadonnées disent que c’est une déclaration `union`, ce que les métadonnées seules ne disent pas. Sur `net11.0`, le framework contient `UnionAttribute` et `IUnion`. Sur `net10.0`, qui n’a ni l’un ni l’autre, le projet les déclare lui-même dans `System.Runtime.CompilerServices`, comme C# le demande pour tout type du compilateur absent du framework (sinon `CS0518`) ; `Probatum.Contracts` n’en fournit pas de copie, qui entrerait en conflit avec celle de `net11.0`. Le constructeur d’`Attribute` n’a pas de contrat : la déclaration de `UnionAttribute` porte `[NotVerified]`.
 
 ## Héritage et interfaces
 

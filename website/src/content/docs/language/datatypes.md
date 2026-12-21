@@ -117,7 +117,23 @@ A pattern tests the type of the content, not the case that built the union: with
 
 These are refused (`FV0049`, `NotSupportedInVerifiedCode`): a union whose cases can overlap (an interface, a class that is not sealed, a type parameter, a conversion from one to another), the `Value` property and `Equals` of a union, a union pattern on a `Rsi?` value, and a type marked `[Union]` without a `union` declaration.
 
-On `net10.0`, which has neither `UnionAttribute` nor `IUnion`, the package supplies both, as it does for `IsClosedTypeAttribute`. A union declared in another verified assembly is supported.
+Unions work out of the box on `net11.0`. On `net10.0`, which has neither `UnionAttribute` nor `IUnion`, the project declares both itself, as C# expects for any compiler type that the framework lacks (otherwise `CS0518`). The package ships no copy of them. The constructor of `Attribute` has no contract, so mark the attribute `[NotVerified]`:
+
+```csharp
+namespace System.Runtime.CompilerServices
+{
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+    [Probatum.Contracts.NotVerified]
+    public sealed class UnionAttribute : Attribute;
+
+    public interface IUnion
+    {
+        object? Value { get; }
+    }
+}
+```
+
+A union declared in another verified assembly is supported.
 
 ## Equality
 
