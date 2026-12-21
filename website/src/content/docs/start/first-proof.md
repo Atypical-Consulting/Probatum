@@ -202,6 +202,7 @@ The verifier never reads the body of `Deposit` to check `Open`: it only uses its
 
 ## Next steps
 
+- [The tutorial](/Probatum/tutorial/) builds a lending library in eight lessons, from a first contract to datatypes, lemmas and exceptions.
 - [Method contracts](/Probatum/language/method-contracts/) covers `requires`, `ensures`, `otherwise` and `old` in detail.
 - [Reading a failed proof](/Probatum/guides/reading-errors/) explains what to do when a proof fails.
 - [Adopting Probatum](/Probatum/guides/adopting/) shows how to start in an existing project.

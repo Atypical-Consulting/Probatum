@@ -70,4 +70,5 @@ Probatum aims at the features of Dafny, with C# syntax and the .NET toolchain:
 
 - [Installation](/Probatum/start/installation/) adds the package to a project.
 - [Your first proof](/Probatum/start/first-proof/) walks through a small bank account: prove it, break it, read the error, fix it.
+- [The tutorial](/Probatum/tutorial/) builds a small lending library in eight lessons, one construct at a time.
 - [The language](/Probatum/language/syntax/) section describes every construct.
