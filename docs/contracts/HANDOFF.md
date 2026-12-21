@@ -128,6 +128,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M10 `decimal` | arrondi du code, exactitude des contrats | `24` et `Soundness/decimal.cs` |
 | M11 Chaînes interpolées | texte opaque et non null, trous évalués | `25` et `Soundness/interpolation.cs` |
 | M12 Valeurs nullables | opérateurs, conversions, `??=` | `26` et `Soundness/nullables.cs` |
+| M13 `decimal`, suite | `%`, conversions vers les entiers | `24` et `Soundness/decimal-conversions.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -198,6 +199,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M10 | terminé | `24` : type `decimal` (`+ - * /`, comparaisons, conversions depuis les entiers) |
 | M11 | terminé | `25` : chaînes interpolées du code compilé |
 | M12 | terminé | `26` : opérateurs et conversions des types valeur nullables |
+| M13 | terminé | `24` : `%` et conversions de `decimal` vers les entiers. Les deux attentes `NotSupportedInVerifiedCode` de `24-decimal.cs` sont retirées. `Unit/DecimalTests.cs` compare le reste et la troncature du runtime au calcul exact |
 
 Exigences du § 8 :
 

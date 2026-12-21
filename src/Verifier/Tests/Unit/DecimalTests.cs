@@ -56,6 +56,54 @@ public class DecimalTests
         return new decimal((int)(uint)(number & uint.MaxValue), (int)(uint)((number >> 32) & uint.MaxValue), (int)(uint)(number >> 64), random.Next(2) == 0, scale);
     }
 
+    /// <summary>The axioms decimal.rem_value and decimal.rem_exact: the remainder is exact, and it never overflows.</summary>
+    [Fact]
+    public void TheRemainderIsExact()
+    {
+        var random = new Random('%');
+        for (int i = 0; i < 200_000; i++)
+        {
+            var (left, right) = (Next(random), Next(random));
+            if (right == 0)
+                continue;
+
+            var ((x, p), (y, q), (n, power)) = (Split(left), Split(right), Split(left % right));
+            Assert.True(n * p * q == BigInteger.Remainder(x * q, y * p) * power, $"{left} % {right}");
+        }
+    }
+
+    /// <summary>The axiom decimal.truncate_value, and the obligation of the conversions to the integers: they only fail out of the range.</summary>
+    [Fact]
+    public void TheConversionsTruncate()
+    {
+        var random = new Random(0);
+        decimal[] bounds = [sbyte.MinValue, sbyte.MaxValue, byte.MaxValue, short.MinValue, short.MaxValue, ushort.MaxValue, int.MinValue, int.MaxValue, uint.MaxValue, long.MinValue, long.MaxValue, ulong.MaxValue, 0];
+        var values = bounds.SelectMany(b => new[] { -1m, -0.9999999m, -0.5m, 0, 0.5m, 0.9999999m, 1 }.Select(d => b + d)).Concat(Enumerable.Range(0, 50_000).Select(_ => Next(random)));
+        foreach (var value in values)
+        {
+            var (number, power) = Split(value);
+            var expected = BigInteger.Divide(number, power);
+            Assert.Equal(expected, (BigInteger)value);
+            check(v => (sbyte)v, sbyte.MinValue, sbyte.MaxValue);
+            check(v => (byte)v, byte.MinValue, byte.MaxValue);
+            check(v => (short)v, short.MinValue, short.MaxValue);
+            check(v => (ushort)v, ushort.MinValue, ushort.MaxValue);
+            check(v => (char)v, char.MinValue, char.MaxValue);
+            check(v => (int)v, int.MinValue, int.MaxValue);
+            check(v => (uint)v, uint.MinValue, uint.MaxValue);
+            check(v => (long)v, long.MinValue, long.MaxValue);
+            check(v => (ulong)v, ulong.MinValue, ulong.MaxValue);
+
+            void check(Func<decimal, BigInteger> convert, BigInteger low, BigInteger high)
+            {
+                if (low <= expected && expected <= high)
+                    Assert.Equal(expected, convert(value));
+                else
+                    Assert.Throws<OverflowException>(() => convert(value));
+            }
+        }
+    }
+
     [Theory]
     [InlineData('+')]
     [InlineData('-')]

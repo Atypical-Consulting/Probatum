@@ -40,6 +40,9 @@ public class PreludeTests
         ("decimal.negate_value", "(= (round A) A)", "(= (round (decimal.negate<Real> A)) (- A))"),
         ("decimal.of_int_value", "(< 0 n)", "(<= 1.0 (decimal.of_int<Real> n))"),
         ("decimal.of_int_exact", "(and (<= 0 n) (<= n 1000) (<= A (decimal.of_int<Real> n)))", "(<= (round A) (decimal.of_int<Real> n))"),
+        ("decimal.truncate_value", "(and (<= 2.5 A) (< A 3.0))", "(= (decimal.truncate<Real> A) 2)"),
+        ("decimal.rem_value", "(= A 7.5)", "(= (decimal.rem<Real> A 2.0) 1.5)"),
+        ("decimal.rem_exact", "(and (= (round A) A) (= (round B) B) (not (= B 0.0)))", "(= (round (decimal.rem<Real> A B)) (decimal.rem<Real> A B))"),
 
         ("sum.empty", "true", "(= (sum d 3 2) 0)"),
         ("sum.next", "(<= 0 n)", "(= (sum d 0 (+ n 1)) (+ (sum d 0 n) (closure.at d n)))"),

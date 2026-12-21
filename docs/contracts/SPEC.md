@@ -637,6 +637,8 @@ Le code compilé garde la sémantique de C#, mais le vérificateur exige que les
 | `unchecked(…)` | aucune : arithmétique modulo 2ⁿ, modélisée exactement | — |
 | `integer` | aucune : non borné | — |
 | `+`, `-`, `*`, `/`, `++`, `--` sur `decimal` | résultat dans l’intervalle du type, même dans `unchecked` | `OverflowPossible` |
+| `/`, `%` sur `decimal` | diviseur non nul | `DivisionByZero` |
+| `(int)x` pour un `decimal x` | partie entière dans l’intervalle cible, même dans `unchecked` | `OverflowPossible` |
 
 Comme les contrats sont mathématiques, ils peuvent décrire la valeur exacte sans précaution. Le contrat de `Mid` parle de la vraie moyenne, et seul le code doit éviter le débordement :
 
@@ -688,7 +690,17 @@ Règles :
 - la conversion d’un entier vers `decimal` est exacte. Depuis `integer`, elle doit tenir dans l’intervalle ;
 - une expression constante, comme `1m / 3`, a la valeur que le compilateur calcule, donc arrondie, même dans un contrat ;
 - `1.0m` et `1.00m` sont égaux et ne se distinguent pas. Rien n’est connu des membres qui montrent l’échelle : `ToString` n’est pas pur, et `GetBits` n’a pas de contrat (`MissingContract`) ;
-- `%` et les conversions de `decimal` vers un autre type ne sont pas supportés en v1 (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
+- `%` est exact, dans le code comme dans les contrats, et son diviseur doit être non nul (`DivisionByZero`). Le reste a le signe du dividende ;
+- la conversion d’un `decimal` vers un type entier, `char` ou un enum supprime les décimales : elle va vers zéro. La partie entière doit tenir dans le type (`OverflowPossible`), même dans `unchecked`. Vers `integer`, elle n’a pas d’obligation ;
+- les conversions entre `decimal` et la virgule flottante ne sont pas supportées (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
+
+```csharp
+// Arrondit un prix aux cinq centimes inférieurs.
+public static decimal ToFiveCents(decimal price)
+    requires 0 <= price && price <= 1000000
+    ensures 0 <= result && result <= price
+    => price - price % 0.05m;
+```
 
 ## Chaînes interpolées
 
@@ -979,7 +991,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| virgule flottante, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, fonctions locales, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
 | opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |

@@ -15,6 +15,8 @@ Compiled code keeps the semantics of C#, but the verifier requires the dangerous
 | `unchecked(...)` | none: arithmetic modulo 2<sup>n</sup>, modelled exactly | none |
 | `integer` | none: unbounded | none |
 | `+`, `-`, `*`, `/`, `++`, `--` on `decimal` | the result is in the range of the type, even in `unchecked` | `FV0028` `OverflowPossible` |
+| `/`, `%` on `decimal` | the divisor is not zero | `FV0027` `DivisionByZero` |
+| `(int)x` for a `decimal x` | the integer part fits in the target type, even in `unchecked` | `FV0028` `OverflowPossible` |
 
 ```csharp
 public static int AddBad(int a, int b) => a + b;   // error FV0028
@@ -178,7 +180,17 @@ This works up to 8 decimal places.
 - The conversion from an integer is exact.
 - A constant expression such as `1m / 3` has the rounded value that the compiler computes, even in a contract.
 - `1.0m` and `1.00m` are the same value. Nothing is known of the members that show the scale: `ToString` is not pure, and `GetBits` has no contract (`FV0038`).
-- `%` and the conversions from `decimal` to another type are not supported (`FV0049`).
+- `%` is exact, in the code and in the contracts. Its divisor must not be zero (`FV0027`), and the remainder has the sign of the dividend.
+- The conversion to an integer type, `char` or an enum removes the digits after the point. The integer part must fit in the type (`FV0028`), even in `unchecked(...)`.
+- The conversions between `decimal` and floating point are not supported (`FV0049`).
+
+```csharp
+// Rounds a price down to five cents.
+public static decimal ToFiveCents(decimal price)
+    requires 0 <= price && price <= 1000000
+    ensures 0 <= result && result <= price
+    => price - price % 0.05m;
+```
 
 ## Not supported
 

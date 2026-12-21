@@ -33,6 +33,8 @@
   (function decimal.round<T> (T) T)
   (function decimal.negate<T> (T) T)
   (function decimal.of_int<T> (Int) T)
+  (function decimal.truncate<T> (T) Int)
+  (function decimal.rem<T> (T T) T)
 
   ; The rounding keeps the order: a finer scale is only used for smaller numbers.
   (axiom decimal.round_monotone (forall ((x T) (y T))
@@ -69,7 +71,23 @@
   (axiom decimal.of_int_value (forall ((n Int)) (! (= (decimal.of_int<T> n) (to_real n)) :pattern ((decimal.of_int<T> n)))))
   (axiom decimal.of_int_exact (forall ((n Int))
     (! (=> (and (<= (- 79228162514264337593543950335) n) (<= n 79228162514264337593543950335)) (= (decimal.round<T> (decimal.of_int<T> n)) (decimal.of_int<T> n)))
-      :pattern ((decimal.of_int<T> n))))))
+      :pattern ((decimal.of_int<T> n)))))
+
+  ; The conversion to an integer removes the digits after the point: it goes toward zero.
+  (axiom decimal.truncate_value (forall ((x T))
+    (! (ite (<= 0.0 x)
+         (and (<= (to_real (decimal.truncate<T> x)) x) (< x (+ (to_real (decimal.truncate<T> x)) 1.0)))
+         (and (<= x (to_real (decimal.truncate<T> x))) (< (- (to_real (decimal.truncate<T> x)) 1.0) x)))
+      :pattern ((decimal.truncate<T> x)))))
+
+  ; The remainder of the division toward zero.
+  (axiom decimal.rem_value (forall ((x T) (y T))
+    (! (=> (not (= y 0.0)) (= (decimal.rem<T> x y) (- x (* y (to_real (decimal.truncate<T> (/ x y))))))) :pattern ((decimal.rem<T> x y)))))
+
+  ; The remainder of two decimals has at most the scale of the most precise one, and it is smaller than both: it is a decimal.
+  (axiom decimal.rem_exact (forall ((x T) (y T))
+    (! (=> (and (not (= y 0.0)) (= (decimal.round<T> x) x) (= (decimal.round<T> y) y)) (= (decimal.round<T> (decimal.rem<T> x y)) (decimal.rem<T> x y)))
+      :pattern ((decimal.round<T> (decimal.rem<T> x y)))))))
 
 ; The unfolding depth of the pure functions: a definition can be used while there is some fuel left.
 (sort Fuel)
