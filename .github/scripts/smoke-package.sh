@@ -61,6 +61,31 @@ cat > "$work/app/app.csproj" << XML
 </Project>
 XML
 
+# The default folder of the solver is the one that the documentation gives (start/installation.md).
+mkdir "$work/defaults"
+cat > "$work/defaults/defaults.csproj" << XML
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <VerifyContracts>true</VerifyContracts>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Probatum" Version="$version" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
+XML
+(cd "$work" && dotnet restore defaults -nologo)
+solver="$(cd "$work" && dotnet msbuild defaults -nologo -getProperty:ProbatumSolverPath | tr '\\' '/')"
+case "$(uname -s)" in
+  Darwin) expected="$HOME/Library/Application Support/Probatum/z3/5.5.0/z3" ;;
+  Linux) expected="$HOME/.local/share/Probatum/z3/5.5.0/z3" ;;
+  *) expected="$(tr '\\' '/' <<< "$LOCALAPPDATA")/Probatum/z3/5.5.0/z3.exe" ;;
+esac
+if [ "$solver" != "$expected" ]; then
+  echo "The default solver is '$solver', and the documentation gives '$expected'"
+  exit 1
+fi
+
 cd "$work"
 dotnet run --project app
 if output=$(dotnet build app -p:Bug=true 2>&1); then
