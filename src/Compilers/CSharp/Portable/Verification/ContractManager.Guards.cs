@@ -31,7 +31,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 var factory = new SyntheticBoundNodeFactory(method, condition.Syntax, compilationState, diagnostics);
                 var error = factory.Throw(factory.New(GetGuardConstructor(method, exception)!));
-                guards.Add(factory.If(factory.Not(condition), error));
+
+                // The debug information of a method starts with its first instruction, which can be the one of a guard.
+                guards.Add(factory.SequencePoint(condition.Syntax, factory.If(factory.Not(condition), error)));
             }
 
             if (guards.Count == 0)

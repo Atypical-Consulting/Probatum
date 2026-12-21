@@ -105,7 +105,7 @@ internal sealed class AcceptanceSuite
             assemblyName,
             [
                 .. files.Select(f => SyntaxFactory.ParseSyntaxTree(f.Text, parseOptions, f.Path)),
-                SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs"),
+                SyntaxFactory.ParseSyntaxTree(ImplicitUsings, parseOptions, "ImplicitUsings.cs", Encoding.UTF8),
             ],
             [.. Basic.Reference.Assemblies.Net110.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location), .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
