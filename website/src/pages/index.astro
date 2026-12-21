@@ -1,11 +1,14 @@
 ---
 import '@fontsource-variable/archivo';
 import '@fontsource-variable/jetbrains-mono';
+// The version of the package, kept up to date by release-please.
+import versionFile from '../../../src/NuGet/Probatum/version.txt?raw';
 
 const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const start = `${base}start/introduction/`;
 const github = 'https://github.com/Atypical-Consulting/Probatum';
 const nuget = 'https://www.nuget.org/packages/Probatum';
+const version = versionFile.trim();
 const tutorial = `${base}tutorial/`;
 const img = (name: string) => `${base}landing/${name}-1280.webp 1280w, ${base}landing/${name}-2400.webp 2400w`;
 ---
@@ -17,10 +20,38 @@ const img = (name: string) => `${base}landing/${name}-1280.webp 1280w, ${base}la
 <title>Probatum · C# that the compiler proves</title>
 <meta name="description" content="Probatum adds contracts to C# and proves them at build time with the Z3 solver. When a proof fails, the compiler names the input that breaks your code.">
 <link rel="canonical" href="https://atypical-consulting.github.io/Probatum/">
+<meta name="theme-color" content="#0f1a3d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Probatum">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://atypical-consulting.github.io/Probatum/">
 <meta property="og:title" content="Probatum · C# that the compiler proves">
 <meta property="og:description" content="Contracts for C#, proved at build time. When a proof fails, the compiler names the input that breaks your code.">
 <meta property="og:image" content="https://atypical-consulting.github.io/Probatum/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Probatum: C# that the compiler proves">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Probatum · C# that the compiler proves">
+<meta name="twitter:description" content="Contracts for C#, proved at build time. When a proof fails, the compiler names the input that breaks your code.">
+<meta name="twitter:image" content="https://atypical-consulting.github.io/Probatum/og.png">
+<link rel="sitemap" href={`${base}sitemap-index.xml`}>
+<script type="application/ld+json" set:html={JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Probatum',
+  description: 'A fork of the Roslyn C# compiler that adds contracts to C# and proves them at build time with the Z3 solver, in the spirit of Dafny.',
+  url: 'https://atypical-consulting.github.io/Probatum/',
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'Windows, Linux, macOS',
+  softwareVersion: version,
+  license: 'https://opensource.org/licenses/MIT',
+  downloadUrl: 'https://www.nuget.org/packages/Probatum',
+  codeRepository: 'https://github.com/Atypical-Consulting/Probatum',
+  programmingLanguage: 'C#',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  author: { '@type': 'Organization', name: 'Atypical Consulting', url: 'https://github.com/Atypical-Consulting' },
+})}></script>
 <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml">
 <link rel="preload" as="image" type="image/webp" imagesrcset={img('plate')} imagesizes="100vw">
 <link rel="stylesheet" href={`${base}scrollcraft/scrollcraft.css`}>
@@ -333,7 +364,7 @@ const img = (name: string) => `${base}landing/${name}-1280.webp 1280w, ${base}la
 <header class="top" id="tb">
   <a class="top__brand" href="#plate-1" aria-label="Probatum, back to the top">
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#2b5cf6"/><path d="M10 7v18M10 16h13" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="square"/></svg>
-    Probatum<span class="top__ver">v1.0</span>
+    Probatum<span class="top__ver">v{version}</span>
   </a>
   <nav class="top__links" aria-label="Site">
     <a class="keep" href={start}>Docs</a>
