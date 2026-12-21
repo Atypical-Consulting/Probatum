@@ -222,7 +222,8 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Expression en erreur** : une expression que le binder a refusée n'est jamais traduite (`Logic.ThrowIfErroneous`). Elle peut venir du contrat d'un autre membre, ou d'une erreur que celle du parser masque. Trouvé par `FuzzingTests`.
 - **Contrat illisible** : un contrat importé qui ne se lie pas rend le membre inutilisable, au lieu d'être ignoré.
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
-- **Question ouverte (complétude, pas soundness)** : dans un `throws E ensures …`, un appel à un membre `pure` public de `this` échoue (`InvariantMightNotHoldAtCall`), alors que l'invariant est vérifié à la sortie exceptionnelle (`InvariantMightNotHoldOnExit`). La spec ne dit pas si l'invariant peut y être supposé. Contournement : citer un champ ou un membre ghost. À trancher avec l'utilisateur.
+- **Postcondition exceptionnelle et invariant** : le corps rétablit l'invariant avant de lever, donc la clause `throws … ensures` le suppose, comme un `ensures`. Le contrat d'un constructeur qui lève ne le suppose pas (l'objet n'est pas rendu). Trouvé par le tutoriel, cas `Shelf` de `14-exceptions.cs`.
+- **Portée d'un invariant** : il se lie dans le contexte d'un constructeur sans ses paramètres ; un nom y désigne toujours un membre du type.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne
