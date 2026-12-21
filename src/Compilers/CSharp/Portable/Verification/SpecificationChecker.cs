@@ -38,6 +38,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return null;
         }
 
+        public override BoundNode? VisitWithExpression(BoundWithExpression node)
+        {
+            // The components that change are the ones of the copy: nothing is written.
+            Visit(node.Receiver);
+            foreach (var initializer in node.InitializerExpression.Initializers)
+                Visit(initializer is BoundAssignmentOperator assignment ? assignment.Right : initializer);
+
+            return null;
+        }
+
         public override BoundNode? VisitInterpolatedString(BoundInterpolatedString node)
         {
             // The calls that build the text are not a part of the program.

@@ -37,7 +37,7 @@ public sealed class ProofQualityTests
         => [.. SmtSolver.Run(AcceptanceSuite.SolverPath, new SmtScript(program, SmtSolver.DefaultResourceLimit, seed), TestContext.Current.CancellationToken)
             .Where(r => r.Outcome != Outcome.Proved).Select(r => r.Id)];
 
-    /// <summary>The members whose end cannot be reached, each for a reason that the source explains.</summary>
+    /// <summary>The members whose end, or a loop, cannot be reached, each for a reason that the source explains.</summary>
     private static readonly string[] s_expectedContradictions =
     [
         // They do not return.
@@ -54,6 +54,11 @@ public sealed class ProofQualityTests
         "Functions.Even(int)",
         "Functions.Odd(int)",
 
+        // The invariant that does not hold on entry is false at the head of the loop.
+        "ForEach.BadEntry(int[]): loop.4",
+        "Loops.BadEntry(int): loop.5",
+        "NestedLoops.Entry(int): loop.9",
+
         // What follows the obligation that fails is impossible: an integer under an empty limit, an object outside of the frame
         // that changes, a non-null element that is null, and a stack that contains more than its capacity.
         "Clients.Use(ISource)",
@@ -63,7 +68,7 @@ public sealed class ProofQualityTests
     ];
 
     /// <summary>
-    /// <c>assert false</c> at the end of a procedure must fail: the axioms or the hypotheses would contradict each other otherwise,
+    /// <c>assert false</c> at the end of a procedure, or at the head of a loop, must fail: the axioms or the hypotheses would contradict each other otherwise,
     /// and everything would be proved.
     /// </summary>
     [Fact]
@@ -91,6 +96,13 @@ public sealed class ProofQualityTests
                 {
                     ends.Add((procedure.Name, 1_000_000 + ends.Count));
                     block.Statements.Add(new Ivl.Assert(Expr.False, ends[^1].Id, []));
+                }
+
+                // A loop that is never entered would hide its body, and what follows it.
+                foreach (var block in procedure.Blocks.Where(b => b.Invariants is not null))
+                {
+                    ends.Add(($"{procedure.Name}: {block.Label}", 1_000_000 + ends.Count));
+                    block.Statements.Insert(0, new Ivl.Assert(Expr.False, ends[^1].Id, []) { IsAssumed = false });
                 }
             }
 
