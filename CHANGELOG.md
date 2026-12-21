@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.2.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.1.0...v1.2.0) (2026-12-21)
+
+
+### Added
+
+* **verifier:** support the type decimal ([d7607fa](https://github.com/Atypical-Consulting/Probatum/commit/d7607faacf9809942ac83432999f42157185acbd))
+
+
+### Fixed
+
+* **verifier:** check the numbers of a ghost value against its declared type ([3a63474](https://github.com/Atypical-Consulting/Probatum/commit/3a63474a0a5e54303390fd6ecc53e365654797cf))
+* **verifier:** let throws ensures rely on the class invariant ([f607871](https://github.com/Atypical-Consulting/Probatum/commit/f607871c33e1e5e1552239bd1c6075c9c1bdb203))
+
+
+### Documentation
+
+* **handoff:** record the release, the agent tooling and an open question ([4ba8afa](https://github.com/Atypical-Consulting/Probatum/commit/4ba8afaf73afb929b7e885632e4ca3f1e9513672))
+
 ## [1.1.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.0.0...v1.1.0) (2026-12-21)
 
 
