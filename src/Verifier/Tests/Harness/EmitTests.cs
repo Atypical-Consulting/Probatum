@@ -131,6 +131,42 @@ public sealed class EmitTests
         Assert.Equal(": 3, False", Invoke(assembly.GetType("Texts")!, "Describe", null, 3, false));
     }
 
+    [Fact]
+    public void LocalFunctionsAreErasedLikeTheirMember()
+    {
+        var assembly = Load("""
+            public static class Local
+            {
+                public static int Sum(int n)
+                    requires 0 <= n && n <= 100
+                    ensures result == 2 * n
+                {
+                    int sum = 0;
+                    ghost int calls = 0;
+                    void Count(int limit)
+                    {
+                        int start = sum;
+                        while (limit > 0)
+                            invariant 0 <= limit && limit <= old(limit)
+                            invariant sum == start + old(limit) - limit
+                        {
+                            sum++;
+                            limit--;
+                        }
+                        assert limit == 0;
+                        calls = calls + 1;
+                    }
+                    Count(n);
+                    Count(n);
+                    assert calls == 2;
+                    return sum;
+                }
+            }
+            """);
+
+        Assert.Equal(14, Invoke(assembly.GetType("Local")!, "Sum", 7));
+    }
+
     /// <summary>The compiler uses the handler of the project when there is one: its code is not known.</summary>
     [Fact]
     public void AnInterpolatedStringHandlerOfTheProjectIsNotTrusted()

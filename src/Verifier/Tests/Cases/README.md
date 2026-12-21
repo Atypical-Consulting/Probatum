@@ -56,6 +56,7 @@ Où chaque diagnostic est attendu :
 | 24-decimal.cs | `decimal` : arrondi, exactitude, débordement, conversions |
 | 25-chaines-interpolees.cs | chaînes interpolées : texte opaque, trous |
 | 26-nullables.cs | opérateurs et conversions des types valeur nullables, `??=` |
+| 27-fonctions-locales.cs | fonctions locales : captures, `return`, exceptions |
 
 ## Choix sémantiques figés par ces tests
 

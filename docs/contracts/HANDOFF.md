@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (27 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (28 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -129,6 +129,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M11 Chaînes interpolées | texte opaque et non null, trous évalués | `25` et `Soundness/interpolation.cs` |
 | M12 Valeurs nullables | opérateurs, conversions, `??=` | `26` et `Soundness/nullables.cs` |
 | M13 `decimal`, suite | `%`, conversions vers les entiers | `24` et `Soundness/decimal-conversions.cs` |
+| M14 Fonctions locales | corps inséré à chaque appel | `27` et `Soundness/local-functions.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -200,6 +201,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M11 | terminé | `25` : chaînes interpolées du code compilé |
 | M12 | terminé | `26` : opérateurs et conversions des types valeur nullables |
 | M13 | terminé | `24` : `%` et conversions de `decimal` vers les entiers. Les deux attentes `NotSupportedInVerifiedCode` de `24-decimal.cs` sont retirées. `Unit/DecimalTests.cs` compare le reste et la troncature du runtime au calcul exact |
+| M14 | terminé | `27` : fonctions locales |
 
 Exigences du § 8 :
 
@@ -237,6 +239,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Valeurs ghost et types** : une valeur ghost donnée à un paramètre, ou retournée, est vérifiée contre l'intervalle de son type, quelle que soit la forme de l'expression. Avant, seule une opération directe l'était : une variable `ghost int` hors de l'intervalle rendait `false` prouvable à travers un lemme. Trouvé pendant M10, cas `GhostArguments` de `Soundness/arithmetic.cs`.
 - **Chaînes interpolées** : accord de l'utilisateur du 21 décembre 2026 sur le texte opaque et sur les types des trous, donc sur le retrait de l'attente `NotSupportedInVerifiedCode` de `limits.cs`. Chaque évaluation est un `havoc` suivi de « non null », et non une fonction des trous : le texte dépend de la culture courante, hors du tas. C'est pourquoi elles sont refusées dans les clauses et les membres `pure`. Un `DefaultInterpolatedStringHandler` déclaré par le projet est refusé, parce que le compilateur l'utiliserait.
 - **Conversions des valeurs nullables** : jusqu'à la 1.2.0, `(byte?)x`, et `(byte)n` ou `(byte?)n` pour un `int? n`, n'avaient pas d'obligation de débordement : un `byte` pouvait contenir 1000, et `false` était prouvable. Trouvé pendant M12, cas `Narrow` de `Soundness/nullables.cs`. Une conversion porte maintenant toujours sur le contenu.
+- **Fonctions locales** : le corps est inséré à chaque appel (`EvaluateLocalCall`), au lieu d'une vérification modulaire. Les captures n'ont alors besoin ni d'un contrat ni d'un `modifies` sur des variables. Un bloc traduit plusieurs fois (fonction locale, `finally`, `catch`) passe par `VisitCopy`, qui donne des étiquettes neuves à chaque copie : jusqu'à la 1.2.0, une boucle dans un `finally` faisait planter le compilateur.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

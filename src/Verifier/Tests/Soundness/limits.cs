@@ -18,12 +18,6 @@ public static class Limits
 {
     public static double Float(double x) => x;            //! NotSupportedInVerifiedCode
 
-    public static int Local()
-    {
-        int F() => 1;                                     //! NotSupportedInVerifiedCode
-        return F();
-    }
-
     public static void Set(ref int x, ref int y) { x = 1; y = 2; }
 
     public static void SameVariable()

@@ -78,6 +78,10 @@
 24-decimal.cs(73) Decimals.Fraction: 0 -> (0 + 1)
 24-decimal.cs(83) Decimals.ToFiveCents: 0 -> (0 + 1)
 24-decimal.cs(83) Decimals.ToFiveCents: 1000000 -> (1000000 + 1)
+27-fonctions-locales.cs(9) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(9) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
 
 # The precondition is only there for the reader: the order is kept without it, the body tests the sum itself, or the body is empty.
 24-decimal.cs(8) Decimals.Deposit: 0 <= balance -> >

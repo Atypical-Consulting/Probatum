@@ -20,7 +20,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The <c>try</c> statements that contain the current statement.</summary>
         private ImmutableStack<Handler> _handlers = [];
 
-        private sealed record Handler(ImmutableArray<BoundCatchBlock> Catches, BoundBlock? Finally, Block End);
+        /// <param name="Calls">The calls of local functions that contain the statement.</param>
+        private sealed record Handler(ImmutableArray<BoundCatchBlock> Catches, BoundBlock? Finally, Block End, ImmutableStack<LocalCall> Calls);
+
+        private BoundBlock? _body;
 
         /// <summary>The target of a jump, with the <c>try</c> statements around it.</summary>
         private readonly Dictionary<LabelSymbol, (Block Block, ImmutableStack<Handler>? Handlers)> _labels = new(ReferenceEqualityComparer.Instance);
@@ -34,6 +37,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             foreach (var clause in _contract.Requires)
                 Assume(_logic.Translate(clause.Content.Condition, CreateEntryScope(clause.Origin)));
 
+            _body = body;
             _frames = [new Frame(s_oldHeap, GetFrame())];
             _isGhost = _contracts.IsGhost(_method);
             foreach (var initializer in initializers)
@@ -67,13 +71,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             switch (node)
             {
-                case null or BoundNoOpStatement:
+                case null or BoundNoOpStatement or BoundLocalFunctionStatement:
                     break;
 
                 case BoundBlock block:
-                    if (!block.LocalFunctions.IsEmpty)
-                        throw new UnsupportedConstructException(block.LocalFunctions[0].GetNonNullSyntaxNode(), "a local function");
-
                     var revealed = CurrentScope.Revealed;
                     var locals = _locals;
                     VisitAll(block.Statements);
@@ -328,7 +329,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (label is SourceLabelSymbol)
             {
                 var variables = CurrentScope.Variables;
-                foreach (var symbol in _locals.Cast<Symbol>().Concat(_method.Parameters))
+                foreach (var symbol in _locals.Cast<Symbol>().Concat(VisibleParameters))
                 {
                     var current = symbol is LocalSymbol local ? _logic.GetLocal(local, CurrentScope) : CurrentScope.Variables[symbol];
                     variables = variables.SetItem(symbol, Keep($".{label.Name}.{symbol.Name}", current));
@@ -372,6 +373,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void Return(BoundExpression? value, BoundNode node)
         {
+            if (!_calls.IsEmpty)
+            {
+                ReturnFromLocal(value, _calls.Peek());
+                return;
+            }
+
             var result = GetResult();
             if (value is not null && result is not null)
             {
@@ -438,9 +445,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void Throw(Expr exception, TypeSymbol type, BoundNode node)
         {
             var origin = _handlers;
+            var calls = _calls;
             while (!_handlers.IsEmpty)
             {
                 _handlers = _handlers.Pop(out var handler);
+                _calls = handler.Calls;
                 var outer = _handlers;
                 foreach (var clause in handler.Catches)
                 {
@@ -489,6 +498,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Assume(Expr.False);
                         EndPath();
                         _handlers = origin;
+                        _calls = calls;
                         return;
                     }
 
@@ -500,6 +510,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             _handlers = origin;
+            _calls = calls;
 
             // The caller only knows the exceptions that are declared.
             bool isDeclared = false;
@@ -545,7 +556,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             var end = CreateBlock("endtry");
             var outer = _handlers;
-            _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end));
+            _handlers = outer.Push(new Handler(node.CatchBlocks, node.FinallyBlockOpt, end, _calls));
             Visit(node.TryBlock);
             _handlers = outer;
             VisitCopy(node.FinallyBlockOpt);
@@ -684,7 +695,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope)))
-                .Concat(_method.Parameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
+                .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
                 .Concat(_frames.Select(f => Unchanged(f.Heap, f.Items)))
                 .Concat(facts)
