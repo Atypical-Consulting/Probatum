@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "73470d978c7389401c92365a7161ebe6efef58ba",
+  "packages": {
+    ".": {
+      "$comment": "The version of the NuGet package Probatum, independent of the one of Roslyn. bootstrap-sha is the commit of dotnet/roslyn that the fork started from: without it, the first release would read the whole history of Roslyn. release-as makes the first release 1.0.0; remove it after that release. The weekly merge with Roslyn commits as deps(roslyn), a patch release listed under Dependencies.",
+      "release-type": "simple",
+      "package-name": "Probatum",
+      "include-component-in-tag": false,
+      "release-as": "1.0.0",
+      "changelog-path": "CHANGELOG.md",
+      "version-file": "src/NuGet/Probatum/version.txt",
+      "changelog-sections": [
+        { "type": "feat", "section": "Added" },
+        { "type": "fix", "section": "Fixed" },
+        { "type": "perf", "section": "Performance" },
+        { "type": "deps", "section": "Dependencies" },
+        { "type": "refactor", "section": "Changed" },
+        { "type": "revert", "section": "Reverted" },
+        { "type": "docs", "section": "Documentation" },
+        { "type": "build", "section": "Changed" },
+        { "type": "ci", "section": "Changed", "hidden": true },
+        { "type": "chore", "section": "Miscellaneous", "hidden": true },
+        { "type": "style", "section": "Miscellaneous", "hidden": true },
+        { "type": "test", "section": "Miscellaneous", "hidden": true }
+      ]
+    }
+  }
+}
