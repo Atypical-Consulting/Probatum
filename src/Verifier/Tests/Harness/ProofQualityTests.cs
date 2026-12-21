@@ -61,10 +61,11 @@ public sealed class ProofQualityTests
         "NestedLoops.Entry(int): loop.9",
 
         // What follows the obligation that fails is impossible: an integer under an empty limit, an object outside of the frame
-        // that changes, a non-null element that is null, and a stack that contains more than its capacity.
+        // that changes, a write after the end of a span, a non-null element that is null, and a stack that contains more than its capacity.
         "Clients.Use(ISource)",
         "IntListClient.UseInvalid(IntList)",
         "Nullability.FirstOfNew()",
+        "SpanTraps.FromTheEnd(System.Span<int>)",
         "StackClient.Overflow()",
     ];
 

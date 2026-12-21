@@ -188,7 +188,7 @@ Le `modifies` de boucle compte quand une méthode modifie une partie de son cadr
 
 ### foreach
 
-`foreach` est accepté sur toute collection qui expose un modèle `seq` : un tableau (`a[..]`), ou un type muni d’une propriété ghost `Model` via `contracts for` (par exemple `List<T>`). La clause `ghost index i` déclare le nombre d’itérations déjà faites, utilisable dans les invariants.
+`foreach` est accepté sur toute collection qui expose un modèle `seq` : un tableau ou un span (`a[..]`), ou un type muni d’une propriété ghost `Model` via `contracts for` (par exemple `List<T>`). La clause `ghost index i` déclare le nombre d’itérations déjà faites, utilisable dans les invariants.
 
 ```csharp
 foreach (var x in a)
@@ -446,7 +446,7 @@ Le vérificateur ne connaît d’une méthode appelée que son contrat. Il doit 
 | `fresh(e)` | `e` (objet ou ensemble d’objets) a été alloué pendant l’appel | — |
 | `unchanged(e)` | les champs de `e` n’ont pas changé depuis l’entrée | — |
 
-`S` peut être un objet (`this`, `c`, un tableau `a`), une liste d’objets, ou une expression ghost de type `set<object>`. Une méthode sans `modifies` ne modifie rien d’existant.
+`S` peut être un objet (`this`, `c`, un tableau `a`), un span, une liste d’objets, ou une expression ghost de type `set<object>`. Un span ne désigne que ses éléments, et non le tableau entier (voir « Spans »). Une méthode sans `modifies` ne modifie rien d’existant.
 
 ```csharp
 public static void Preserve(Cell c, Cell d)
@@ -730,6 +730,48 @@ Règles :
 - un `yield return` dans un `try`, ou dans un `foreach` sur un tableau ou une collection, n’est pas supporté : l’appelant peut changer la collection. Un `foreach` sur un autre itérateur est permis ;
 - un itérateur ne garantit pas les invariants de classe à la fin, parce que l’appelant a pu les changer. La boucle garde ceux qu’elle connaît ;
 - le guard `otherwise` fait partie du corps : l’exception est levée quand l’itération commence.
+
+## Spans
+
+Tests : `32-spans.cs`.
+
+`Span<T>` et `ReadOnlySpan<T>` sont des fenêtres sur un tableau : le tableau, l’indice du premier élément et la longueur. Dans `modifies` et `reads`, un span désigne **ses éléments** : les autres éléments du tableau sont inchangés.
+
+```csharp
+public static void Fill(Span<int> target, int value)
+    modifies target
+    ensures forall i in 0..target.Length => target[i] == value
+{ ... }
+
+public static void Halves(int[] a)
+    requires a.Length == 10
+    modifies a
+    ensures forall i in 0..5 => a[i] == 1
+    ensures forall i in 5..10 => a[i] == 2
+{
+    Fill(a.AsSpan(0, 5), 1);
+    Fill(a.AsSpan(5), 2);    // les cinq premiers éléments sont inchangés
+}
+```
+
+| Opération | Sens |
+| --- | --- |
+| `s[i]`, `s[^i]` | lecture ou écriture d’un élément ; `IndexOutOfRange` si l’indice n’est pas dans le span |
+| `s.Slice(i)`, `s.Slice(i, n)`, `a.AsSpan(...)`, `new Span<T>(a, i, n)` | une partie ; `IndexOutOfRange` si elle dépasse |
+| `s[i..j]` | dans le code, une partie. Dans un contrat, une `seq<T>`, comme pour un tableau : `modifies s.Slice(0, n)` donne la partie d’un cadre |
+| conversion d’un tableau, ou d’un `Span<T>` en `ReadOnlySpan<T>` | les mêmes éléments ; un tableau `null` donne un span vide |
+| `[a, b]`, `stackalloc T[n]` | un nouveau tableau. Le contenu de `stackalloc` sans initialiseur est inconnu, parce que `[SkipLocalsInit]` le laisse indéfini |
+| `Clear`, `Fill`, `CopyTo`, `ToArray` | contrats du prélude. `CopyTo` accepte deux parties qui se chevauchent |
+
+Règles :
+
+- deux spans, ou un span et un tableau, peuvent désigner les mêmes éléments : écrire dans l’un oublie l’autre, sauf si les parties sont prouvées disjointes ;
+- une fonction pure qui lit les éléments déclare `reads s` ;
+- un `foreach` sur un span interdit d’écrire dans tout le tableau (`CollectionModifiedDuringIteration`) ;
+- un span d’un tableau `owned` ne peut pas sortir de l’objet (`OwnedObjectEscapes`) ;
+- le vérificateur suppose que le code non vérifié ne crée pas un span sur autre chose qu’un tableau que le code vérifié pourrait aussi nommer (un champ, par `MemoryMarshal`).
+
+Ne sont pas supportés : un span sur le texte d’une `string`, la covariance, les références à un élément (`ref T x = ref s[0]`, `foreach (ref ...)`, `ref s[0]` en argument), les variables de type `Index` et `Range`, `Memory<T>` et les `ref struct` du projet.
 
 ## Arithmétique
 
@@ -1150,7 +1192,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSupportedInVerifiedCode`), et prévues pour plus tard :
 
 - `await foreach`, `await using` et itérateurs asynchrones ;
-- `Span<T>`, `ref struct`, `unsafe`, pointeurs ;
+- `Memory<T>`, `ref struct` du projet, `unsafe`, pointeurs ;
 - concurrence (threads, `lock`, `volatile`) ;
 - `dynamic` et réflexion ;
 - modules avec raffinement, prédicats à deux états, affectation « such that » (`:|` de Dafny).
@@ -1175,6 +1217,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |
 | tâche qui n’est pas attendue là où elle est créée, méthode qui retourne une tâche sans `async`, `async void`, `await` dans un `foreach` sur un tableau ou une collection | `NotSupportedInVerifiedCode` |
 | itérateur qui n’est pas parcouru là où il est appelé, qui a une clause `throws`, `modifies` ou `decreases *`, `yield return` dans un `try` ou dans un `foreach` sur un tableau ou une collection | `NotSupportedInVerifiedCode` |
+| span sur le texte d’une `string`, référence à un élément d’un span, variable de type `Index` ou `Range` | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |

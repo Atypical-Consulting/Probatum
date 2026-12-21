@@ -40,6 +40,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (Logic.IsFloating(type))
                 return symbol is MethodSymbol { Name: "IsNaN" or "IsFinite" or "IsInfinity" or "IsPositiveInfinity" or "IsNegativeInfinity", IsStatic: true, ParameterCount: 1 };
 
+            if (Logic.IsSpan(type))
+            {
+                return symbol is PropertySymbol { Name: "Length" or "IsEmpty" or "Empty" } or PropertySymbol { IsIndexer: true } or MethodSymbol { Name: "Slice" }
+                    || symbol is MethodSymbol { AssociatedSymbol: { } accessed } && IsIntrinsic(accessed)
+                    || symbol is MethodSymbol { MethodKind: MethodKind.Constructor } constructor && (constructor.ParameterCount == 0 || constructor.Parameters[0].Type is ArrayTypeSymbol);
+            }
+
+            if (type is { Name: "MemoryExtensions", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } })
+                return symbol is MethodSymbol { Name: "AsSpan", Parameters: [{ Type: ArrayTypeSymbol }, .. var bounds] } && bounds.All(b => b.Type.SpecialType == SpecialType.System_Int32);
+
             return symbol is PropertySymbol { Name: "Length" } or MethodSymbol { Name: "get_Length" } && type.SpecialType == SpecialType.System_Array;
         }
 

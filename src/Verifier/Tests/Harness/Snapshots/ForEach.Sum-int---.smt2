@@ -90,6 +90,8 @@
 (assert (forall ((s Seq<Int>) (n Int)) (! (=> (= n (seq.length<Int> s)) (= (seq.take<Int> s n) s)) :pattern ((seq.take<Int> s n)))))
 (assert (forall ((s Seq<Int>) (n Int)) (! (=> (= n 0) (= (seq.drop<Int> s n) s)) :pattern ((seq.drop<Int> s n)))))
 (assert (forall ((s Seq<Int>) (i Int) (x Int) (n Int)) (! (=> (and (<= 0 n) (<= n i) (< i (seq.length<Int> s))) (= (seq.take<Int> (seq.update<Int> s i x) n) (seq.take<Int> s n))) :pattern ((seq.take<Int> (seq.update<Int> s i x) n)))))
+(assert (forall ((s Seq<Int>) (i Int) (x Int) (n Int)) (! (=> (and (<= 0 i) (< i n) (<= n (seq.length<Int> s))) (= (seq.take<Int> (seq.update<Int> s i x) n) (seq.update<Int> (seq.take<Int> s n) i x))) :pattern ((seq.take<Int> (seq.update<Int> s i x) n)))))
+(assert (forall ((s Seq<Int>) (i Int) (x Int) (n Int)) (! (=> (and (<= 0 n) (<= n i) (< i (seq.length<Int> s))) (= (seq.drop<Int> (seq.update<Int> s i x) n) (seq.update<Int> (seq.drop<Int> s n) (- i n) x))) :pattern ((seq.drop<Int> (seq.update<Int> s i x) n)))))
 (assert (forall ((x Int)) (! (= (unbox<Int> (box<Int> x)) x) :pattern ((box<Int> x)))))
 (assert (forall ((h Heap) (a Ref)) (! (= (seq.length<Int> (array.elements<Int> h a)) (array.length a)) :pattern ((array.elements<Int> h a)))))
 (assert (forall ((h Heap) (a Ref) (i Int)) (! (=> (and (<= 0 i) (< i (array.length a))) (= (seq.at<Int> (array.elements<Int> h a) i) (unbox<Int> (heap.read h a (element i))))) :pattern ((seq.at<Int> (array.elements<Int> h a) i)) :pattern ((array.elements<Int> h a) (heap.read h a (element i))))))

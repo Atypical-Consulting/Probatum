@@ -572,7 +572,15 @@
   (axiom seq.drop_none (forall ((s Seq<T>) (n Int)) (! (=> (= n 0) (= (seq.drop<T> s n) s)) :pattern ((seq.drop<T> s n)))))
   (axiom seq.take_update (forall ((s Seq<T>) (i Int) (x T) (n Int))
     (! (=> (and (<= 0 n) (<= n i) (< i (seq.length<T> s))) (= (seq.take<T> (seq.update<T> s i x) n) (seq.take<T> s n)))
-      :pattern ((seq.take<T> (seq.update<T> s i x) n))))))
+      :pattern ((seq.take<T> (seq.update<T> s i x) n)))))
+
+  ; An update of a part is a part of the update: a write in a span changes one occurrence of its multiset (see multiset.of_update).
+  (axiom seq.take_update_inside (forall ((s Seq<T>) (i Int) (x T) (n Int))
+    (! (=> (and (<= 0 i) (< i n) (<= n (seq.length<T> s))) (= (seq.take<T> (seq.update<T> s i x) n) (seq.update<T> (seq.take<T> s n) i x)))
+      :pattern ((seq.take<T> (seq.update<T> s i x) n)))))
+  (axiom seq.drop_update_inside (forall ((s Seq<T>) (i Int) (x T) (n Int))
+    (! (=> (and (<= 0 n) (<= n i) (< i (seq.length<T> s))) (= (seq.drop<T> (seq.update<T> s i x) n) (seq.update<T> (seq.drop<T> s n) (- i n) x)))
+      :pattern ((seq.drop<T> (seq.update<T> s i x) n))))))
 
 (template SeqMultiset (T)
   (function multiset.of<T> (Seq<T>) Multiset<T>)

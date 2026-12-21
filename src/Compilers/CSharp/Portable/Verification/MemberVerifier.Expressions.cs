@@ -28,7 +28,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 _ when node.ConstantValueOpt is not null => false,
                 BoundAssignmentOperator or BoundCompoundAssignmentOperator or BoundIncrementOperator or BoundNullCoalescingAssignmentOperator
-                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression or BoundInterpolatedString or BoundAwaitExpression => true,
+                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundStackAllocArrayCreationBase or BoundThrowExpression or BoundInterpolatedString or BoundAwaitExpression => true,
                 BoundConditionalOperator conditional => HasEffects(conditional.Condition) || HasEffects(conditional.Consequence) || HasEffects(conditional.Alternative),
                 BoundNullCoalescingOperator coalescing => HasEffects(coalescing.LeftOperand) || HasEffects(coalescing.RightOperand),
                 BoundConditionalAccess access => HasEffects(access.Receiver) || HasEffects(access.AccessExpression),
@@ -103,11 +103,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundArrayCreation array:
                     return EvaluateArrayCreation(array);
 
-                case BoundCollectionExpression { CollectionTypeKind: CollectionExpressionTypeKind.Array } collection:
+                case BoundConvertedStackAllocExpression stackAlloc when Logic.IsSpan(stackAlloc.Type):
+                    return EvaluateStackAlloc(stackAlloc);
+
+                case BoundCollectionExpression { CollectionTypeKind: CollectionExpressionTypeKind.Array or CollectionExpressionTypeKind.Span or CollectionExpressionTypeKind.ReadOnlySpan } collection:
                     if (collection.Elements.Any(e => e is not BoundExpression))
                         throw Logic.Unsupported(node, "a spread element in an array");
 
-                    return CreateArray(node, (ArrayTypeSymbol)collection.Type, EvaluateAll(collection.Elements.SelectAsArray(e => (BoundExpression)e)), collection.Elements.SelectAsArray(e => (BoundExpression)e));
+                    var elements = collection.Elements.SelectAsArray(e => (BoundExpression)e);
+                    bool isSpan = Logic.IsSpan(collection.Type);
+                    var created = CreateArray(node, isSpan ? Logic.GetSpanArrayType(collection.Type) : (ArrayTypeSymbol)collection.Type, EvaluateAll(elements), elements);
+                    return isSpan ? _logic.SpanOf(created) : created;
 
                 case BoundInterpolatedString interpolation:
                     return EvaluateInterpolation(interpolation);
@@ -358,6 +364,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             public Expr? Reference { get; init; }
             public FieldSymbol? Field { get; init; }
             public Expr? Index { get; init; }
+
+            /// <summary>The type of the array that contains the element. The reference is this array, or a span.</summary>
+            public ArrayTypeSymbol? ArrayType { get; init; }
+
             public MethodSymbol? Getter { get; init; }
             public MethodSymbol? Setter { get; init; }
             public ImmutableArray<Expr> Arguments { get; init; } = [];
@@ -414,6 +424,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         Type = property.TypeWithAnnotations,
                     };
 
+                case BoundIndexerAccess { ReceiverOpt: { Type: { } spanType } spanNode, Arguments: [var position] } when Logic.IsSpan(spanType):
+                    return createElement(spanNode, spanType, position, isFromEnd: false);
+
+                case BoundImplicitIndexerAccess { Receiver: { Type: { } receiverType } spanReceiver, Argument: not BoundRangeExpression and var argument } when Logic.IsSpan(receiverType):
+                    var (operand, isFromEnd) = Logic.GetIndexOperand(argument);
+                    return createElement(spanReceiver, receiverType, operand, isFromEnd);
+
                 case BoundIndexerAccess indexer:
                     var reference = evaluateReceiver(indexer.ReceiverOpt!);
                     var (arguments, nodes, _) = SortArguments(
@@ -434,6 +451,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     {
                         Reference = keep(checkNotNull(array.Expression, values[0])),
                         Index = keep(values[1]),
+                        ArrayType = (ArrayTypeSymbol)array.Expression.Type!,
                         Type = ((ArrayTypeSymbol)array.Expression.Type!).ElementTypeWithAnnotations,
                     };
 
@@ -442,6 +460,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             Expr keep(Expr value) => isStable ? value : Snapshot(value);
+
+            Target createElement(BoundExpression span, TypeSymbol spanType, BoundExpression index, bool isFromEnd)
+            {
+                var values = EvaluateAll([span, index]);
+                return new Target(node)
+                {
+                    Reference = keep(values[0]),
+                    Index = keep(isFromEnd ? Logic.SpanLength(values[0]) - values[1] : values[1]),
+                    ArrayType = Logic.GetSpanArrayType(spanType),
+                    Type = Logic.GetSpanElementType(spanType),
+                };
+            }
 
             Expr evaluateReceiver(BoundExpression receiver) => keep(checkNotNull(receiver, Evaluate(receiver)));
 
@@ -459,8 +489,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (target.Index is { } index)
             {
-                CheckIndex(target.Node, index, Logic.ArrayLength(target.Reference!), CurrentContext);
-                return _logic.ReadElement(s_heap, target.Reference!, index, (ArrayTypeSymbol)((BoundArrayAccess)target.Node).Expression.Type!, target.Node.Syntax);
+                var (array, position) = Locate(target, index);
+                return _logic.ReadElement(s_heap, array, position, target.ArrayType!, target.Node.Syntax);
             }
 
             if (target.Field is { } field)
@@ -478,6 +508,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             return EmitCall(node, getter, target.Reference, target.Arguments, target.ArgumentNodes, [])!;
+        }
+
+        /// <summary>The array that contains an element, and its index in it.</summary>
+        private (Expr Array, Expr Index) Locate(Target target, Expr index)
+        {
+            var reference = target.Reference!;
+            bool isSpan = reference.Sort == Logic.Span;
+            CheckIndex(target.Node, index, isSpan ? Logic.SpanLength(reference) : Logic.ArrayLength(reference), CurrentContext);
+            return isSpan ? (Logic.SpanArray(reference), Logic.SpanStart(reference) + index) : (reference, index);
         }
 
         /// <param name="node">The assigned expression, or the node that gives the value.</param>
@@ -507,22 +546,26 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             Expr field;
+            var written = target.Reference!;
+            var container = Logic.GetObject(written);
             if (target.Index is { } index)
             {
-                CheckIndex(target.Node, index, Logic.ArrayLength(target.Reference!), CurrentContext);
-                field = Logic.Element(index);
+                (_, var position) = Locate(target, index);
+                field = Logic.Element(position);
+                if (written.Sort == Logic.Span)
+                    written = Logic.CreateSpan(container, position, Expr.Int(1));
 
                 // Gives the solver the facts about the elements of this type of array.
-                _logic.ReadElement(s_heap, target.Reference!, index, (ArrayTypeSymbol)((BoundArrayAccess)target.Node).Expression.Type!, target.Node.Syntax);
+                _logic.ReadElement(s_heap, container, position, target.ArrayType!, target.Node.Syntax);
             }
             else
             {
                 field = _logic.GetField(target.Field!, target.Node.Syntax);
             }
 
-            CheckWrite(target.Node, target.Reference!);
-            CheckOwned(node, value, target.Reference);
-            Assign(s_heap, Logic.Write(s_heap, target.Reference!, field, value));
+            CheckWrite(target.Node, written);
+            CheckOwned(node, value, container);
+            Assign(s_heap, Logic.Write(s_heap, container, field, value));
             Assume(Logic.IsGood(s_heap));
         }
 
@@ -749,6 +792,21 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (node.InitializerOpt is { } initializer)
                 return CreateArray(node, type, EvaluateAll(initializer.Initializers), initializer.Initializers);
 
+            return CreateArray(node, type, bound, isCleared: true);
+        }
+
+        /// <summary>A new array, that nothing else can name. Its elements are unknown: <c>[SkipLocalsInit]</c> does not clear them.</summary>
+        private Expr EvaluateStackAlloc(BoundConvertedStackAllocExpression node)
+        {
+            var type = Logic.GetSpanArrayType(node.Type);
+            return _logic.SpanOf(
+                node.InitializerOpt is { } initializer
+                    ? CreateArray(node, type, EvaluateAll(initializer.Initializers), initializer.Initializers)
+                    : CreateArray(node, type, node.Count, isCleared: false));
+        }
+
+        private Expr CreateArray(BoundExpression node, ArrayTypeSymbol type, BoundExpression bound, bool isCleared)
+        {
             if (_isPure)
                 Reject(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
 
@@ -759,9 +817,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var result = Allocate(type);
             Assume(Expr.Equal(Logic.ArrayLength(result), length));
-            var index = _logic.CreateBoundVariable("i", Sort.Int);
-            var element = _logic.ReadElement(s_heap, result, index, type, node.Syntax);
-            Assume(Expr.ForAll([index], Expr.Equal(element, _logic.GetDefaultValue(type.ElementType, node.Syntax)), [element]));
+            if (isCleared)
+            {
+                var index = _logic.CreateBoundVariable("i", Sort.Int);
+                var element = _logic.ReadElement(s_heap, result, index, type, node.Syntax);
+                Assume(Expr.ForAll([index], Expr.Equal(element, _logic.GetDefaultValue(type.ElementType, node.Syntax)), [element]));
+            }
+
             EndAllocation(result);
             return result;
         }

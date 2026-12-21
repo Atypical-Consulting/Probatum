@@ -63,6 +63,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundArrayLength length:
                     return ArrayLength(Translate(length.Expression, scope));
 
+                case BoundImplicitIndexerAccess { Receiver: { Type: { } spanType } spanNode } access when IsSpan(spanType):
+                    if (GetPart(access, scope) is { } part)
+                        return part.Value;
+
+                    var span = Translate(spanNode, scope);
+                    return SequenceItem(SpanElements(scope.Heap, span, scope.Substitute(spanType), node.Syntax), GetIndex(access.Argument, span, scope));
+
                 case BoundCall call:
                     return TranslateCall(call, scope);
 
@@ -204,6 +211,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (container.Equals(_contracts.IntegerType) && _contracts.IsIntrinsic(property))
                     return Expr.Int(property.Name switch { "Zero" => 0, "One" => 1, _ => -1 });
 
+                if (IsSpan(container))
+                    return GetDefaultValue(scope.Substitute(container), node.Syntax);
+
                 return _contracts.GetStoredField(property) is { } staticField
                     ? ReadField(scope.Heap, GetStaticObject(container), staticField, scope.Substitute(property.Type), node.Syntax)
                     : Call(node.Syntax, scope.Substitute(property.GetMethod!), instance: null, [], scope);
@@ -233,6 +243,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (property.Name == "Length" && type is ArrayTypeSymbol)
                 return ArrayLength(instance);
 
+            if (instance.Sort == Span)
+                return property.Name == "IsEmpty" ? Expr.Equal(SpanLength(instance), Expr.Int(0)) : SpanLength(instance);
+
             if (_contracts.GetDatatype(type) is not null)
                 return property.OriginalDefinition is SynthesizedRecordPropertySymbol ? GetComponent(instance, property) : null;
 
@@ -258,6 +271,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var type = scope.Substitute(node.ReceiverOpt!.Type!);
             if (type.SpecialType == SpecialType.System_String)
                 return Expr.Apply("string.at", Sort.Int, instance, arguments[0]);
+
+            if (instance.Sort == Span)
+                return SequenceItem(SpanElements(scope.Heap, instance, type, node.Syntax), arguments[0]);
 
             switch (ContractManager.GetGhostCollection(type))
             {
@@ -290,6 +306,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private Expr TranslateCall(BoundCall node, Scope scope)
         {
+            if (GetPart(node, scope) is { } part)
+                return part.Value;
+
             var method = node.Method;
             var arguments = GetArguments(node).SelectAsArray(a => Translate(a, scope));
             if (method.MethodKind == MethodKind.DelegateInvoke)
@@ -368,6 +387,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private Expr TranslateCreation(BoundObjectCreationExpression node, Scope scope)
         {
+            if (GetPart(node, scope) is { } part)
+                return part.Value;
+
             var type = scope.Substitute(node.Type);
             var nodes = GetArguments(node.Arguments, node.ArgsToParamsOpt, node.Expanded, node.Constructor.Parameters, node);
             var arguments = nodes.SelectAsArray(a => Translate(a, scope));
@@ -743,6 +765,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The value after a conversion, whose validity is checked separately.</summary>
         internal Expr Convert(BoundConversion node, Expr operand, TypeSymbol source, TypeSymbol target)
         {
+            if (IsSpan(target))
+            {
+                // The elements of a span that is seen with another type would have another type.
+                var element = source is ArrayTypeSymbol { IsSZArray: true } array ? array.ElementType : IsSpan(source) ? GetSpanElementType(source).Type : null;
+                if (element is null || !element.Equals(GetSpanElementType(target).Type, TypeCompareKind.AllIgnoreOptions))
+                    throw Unsupported(node, $"the conversion from '{GetTypeName(source)}' to '{GetTypeName(target)}'");
+
+                return operand.Sort == Span ? operand : SpanOf(operand);
+            }
+
             // The content of a nullable value is converted like any other value.
             if (target.IsNullableType() && !source.Equals(target, TypeCompareKind.AllIgnoreOptions) && operand.Sort != Ref)
             {
@@ -1086,9 +1118,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _ => Contains(collection, element),
         };
 
-        /// <summary>The sequence of the elements of a sequence or of an array.</summary>
+        /// <summary>The sequence of the elements of a sequence, of an array or of a span.</summary>
         internal Expr ToSequence(BoundExpression node, Expr value, Scope scope)
-            => scope.Substitute(node.Type!) is ArrayTypeSymbol array ? ArrayElements(scope.Heap, value, GetSort(array.ElementType, node.Syntax)) : value;
+            => value.Sort == Span ? SpanElements(scope.Heap, value, scope.Substitute(node.Type!), node.Syntax)
+                : scope.Substitute(node.Type!) is ArrayTypeSymbol array ? ArrayElements(scope.Heap, value, GetSort(array.ElementType, node.Syntax)) : value;
 
         private Expr TranslateSlice(SliceContent slice, Scope scope)
         {
@@ -1158,7 +1191,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (triggers.IsEmpty && formula is not Literal)
                     QuantifiersWithoutTrigger.Add(node.Syntax);
 
-                return isForAll ? Expr.ForAll(variables, formula, triggers) : Expr.Exists(variables, formula, triggers);
+                return MentionSpans(isForAll ? Expr.ForAll(variables, formula, triggers) : Expr.Exists(variables, formula, triggers));
             }
 
             if (quantifier.Variables.Any(v => !v.IsRange))

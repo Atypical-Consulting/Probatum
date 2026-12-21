@@ -305,12 +305,12 @@ namespace Microsoft.CodeAnalysis.CSharp
         internal BoundExpression BindSpecificationValue(ExpressionSyntax node, BindingDiagnosticBag diagnostics)
             => CreateContractCodeBinder(node).BindRValueWithoutTargetType(node, diagnostics);
 
-        /// <summary>Binds an element of a <c>modifies</c> or <c>reads</c> clause: an object, or a set of objects.</summary>
+        /// <summary>Binds an element of a <c>modifies</c> or <c>reads</c> clause: an object, a set of objects, or a span.</summary>
         internal BoundExpression BindFrame(ExpressionSyntax node, BindingDiagnosticBag diagnostics)
         {
             var frame = BindSpecificationValue(node, diagnostics);
-            if (frame.Type is { IsReferenceType: false, TypeKind: not (TypeKind.Error or TypeKind.TypeParameter) } type && !IsSetOfObjects(type))
-                diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, node.Location, "an object or a 'set<object>' is expected");
+            if (frame.Type is { IsReferenceType: false, TypeKind: not (TypeKind.Error or TypeKind.TypeParameter) } type && !IsSetOfObjects(type) && !Logic.IsSpan(type))
+                diagnostics.Add(ErrorCode.ERR_ContractSyntaxError, node.Location, "an object, a span or a 'set<object>' is expected");
 
             return frame;
         }
@@ -517,7 +517,7 @@ namespace Microsoft.CodeAnalysis.CSharp
         }
 
         /// <summary>
-        /// <c>a[i..j]</c> in a specification: a sequence, for an array as for a sequence. Returns null for another receiver.
+        /// <c>a[i..j]</c> in a specification: a sequence, for an array or a span as for a sequence. Returns null for another receiver.
         /// </summary>
         private BoundExpression? TryBindSlice(ElementAccessExpressionSyntax node, BoundExpression receiver, BindingDiagnosticBag diagnostics)
         {
@@ -527,6 +527,8 @@ namespace Microsoft.CodeAnalysis.CSharp
             TypeSymbol type;
             if (receiver.Type is ArrayTypeSymbol { IsSZArray: true } array)
                 type = Compilation.Contracts.GetSequenceType(array.ElementTypeWithAnnotations);
+            else if (Logic.IsSpan(receiver.Type))
+                type = Compilation.Contracts.GetSequenceType(Logic.GetSpanElementType(receiver.Type!));
             else if (ContractManager.GetGhostCollection(receiver.Type) == GhostCollectionKind.Sequence)
                 type = receiver.Type!;
             else

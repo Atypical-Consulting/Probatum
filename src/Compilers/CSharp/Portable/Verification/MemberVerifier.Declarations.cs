@@ -120,6 +120,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <param name="container">The object that receives the reference, or null when it is returned.</param>
         private void CheckOwned(BoundExpression node, Expr value, Expr? container)
         {
+            value = Logic.GetObject(value);
             if (value.Sort != Logic.Ref || CurrentScope.This is not { } instance || IsKnownNew(node) || !OwnsObjects(_method.ContainingType))
                 return;
 
