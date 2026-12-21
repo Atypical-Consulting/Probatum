@@ -102,7 +102,7 @@ The NuGet packages themselves must also be available offline, as for any .NET bu
 An example for GitHub Actions, on Linux or macOS runners:
 
 ```yaml
-- uses: actions/cache@v4
+- uses: actions/cache@v6
   with:
     path: .z3
     key: z3-5.5.0-${{ runner.os }}-${{ runner.arch }}
