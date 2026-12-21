@@ -247,7 +247,12 @@ namespace Microsoft.CodeAnalysis.CSharp
             {
                 // The factory of the local binders has associated the clause with the scope of its variable.
                 scope = GetBinder(indexClause)!;
-                ghostIndex = scope.Locals.Single();
+                // The semantic model wraps that scope to add its own flags.
+                var declaring = scope;
+                while (declaring.Locals.IsEmpty)
+                    declaring = declaring.Next!;
+
+                ghostIndex = declaring.Locals.Single();
             }
 
             var binder = new ContractBinder(scope, ContractContext.Ghost | ContractContext.Old);

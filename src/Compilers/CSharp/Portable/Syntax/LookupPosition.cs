@@ -363,6 +363,11 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax
                 case SyntaxKind.YieldBreakStatement:
                     return ((YieldStatementSyntax)statement).YieldKeyword;
                 case SyntaxKind.LocalFunctionStatement:
+                case SyntaxKind.AssertStatement:
+                case SyntaxKind.AssumeStatement:
+                case SyntaxKind.RevealStatement:
+                case SyntaxKind.CalcStatement:
+                case SyntaxKind.ForAllStatement:
                     return statement.GetFirstToken();
                 default:
                     throw ExceptionUtilities.UnexpectedValue(statement.Kind());
@@ -445,6 +450,12 @@ namespace Microsoft.CodeAnalysis.CSharp.Syntax
                     if (localFunctionStmt.SemicolonToken != default(SyntaxToken))
                         return localFunctionStmt.SemicolonToken;
                     return localFunctionStmt.ParameterList.GetLastToken();
+                case SyntaxKind.AssertStatement:
+                case SyntaxKind.AssumeStatement:
+                case SyntaxKind.RevealStatement:
+                case SyntaxKind.CalcStatement:
+                case SyntaxKind.ForAllStatement:
+                    return statement.GetLastToken(includeZeroWidth: true);
                 default:
                     throw ExceptionUtilities.UnexpectedValue(statement.Kind());
             }

@@ -25,40 +25,40 @@
 
 ### Added
 
-* **verifier:** support the type decimal ([d7607fa](https://github.com/Atypical-Consulting/Probatum/commit/d7607faacf9809942ac83432999f42157185acbd))
+* **verifier:** support the type decimal ([95053ce](https://github.com/Atypical-Consulting/Probatum/commit/95053ce696094287fca51bfb4c5f01b0a8175c2e))
 
 
 ### Fixed
 
-* **verifier:** check the numbers of a ghost value against its declared type ([3a63474](https://github.com/Atypical-Consulting/Probatum/commit/3a63474a0a5e54303390fd6ecc53e365654797cf))
-* **verifier:** let throws ensures rely on the class invariant ([f607871](https://github.com/Atypical-Consulting/Probatum/commit/f607871c33e1e5e1552239bd1c6075c9c1bdb203))
+* **verifier:** check the numbers of a ghost value against its declared type ([7a0a6a5](https://github.com/Atypical-Consulting/Probatum/commit/7a0a6a50a6605696f138a983fe26d2043d94a8f2))
+* **verifier:** let throws ensures rely on the class invariant ([dd334e0](https://github.com/Atypical-Consulting/Probatum/commit/dd334e05543dfb847968ecbf2b9c95225de0955e))
 
 
 ### Documentation
 
-* **handoff:** record the release, the agent tooling and an open question ([4ba8afa](https://github.com/Atypical-Consulting/Probatum/commit/4ba8afaf73afb929b7e885632e4ca3f1e9513672))
+* **handoff:** record the release, the agent tooling and an open question ([5c2b1e7](https://github.com/Atypical-Consulting/Probatum/commit/5c2b1e720c3a80627114103ac235d90134a6036f))
 
 ## [1.1.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.0.0...v1.1.0) (2026-12-21)
 
 
 ### Added
 
-* **plugin:** add a Claude Code plugin with Probatum skills ([c59c66f](https://github.com/Atypical-Consulting/Probatum/commit/c59c66f5d2b25d1e043d00e1acf3007f11cbe0a2))
-* **website:** complete the social and search metadata ([f575d00](https://github.com/Atypical-Consulting/Probatum/commit/f575d002ef4dfdaa4f9a013ade289e27e37390ce))
-* **website:** give the landing a top bar and stronger visuals ([2c2efb4](https://github.com/Atypical-Consulting/Probatum/commit/2c2efb4a983198edb0b34ba0673b824e64ba156f))
-* **website:** publish llms.txt and a guide for AI agents ([b8d3fec](https://github.com/Atypical-Consulting/Probatum/commit/b8d3fec3c1048a1abd2f627944e039623419f950))
+* **plugin:** add a Claude Code plugin with Probatum skills ([df03164](https://github.com/Atypical-Consulting/Probatum/commit/df03164335de4eceebc3d59b1292263d2a221ddd))
+* **website:** complete the social and search metadata ([1264b09](https://github.com/Atypical-Consulting/Probatum/commit/1264b09388ed8fd03f444927d38701e658d84614))
+* **website:** give the landing a top bar and stronger visuals ([01918c7](https://github.com/Atypical-Consulting/Probatum/commit/01918c7bda3887607545dfa9ba0bbaa0d9f45892))
+* **website:** publish llms.txt and a guide for AI agents ([b11dc90](https://github.com/Atypical-Consulting/Probatum/commit/b11dc908326c5e14f81d36543359dc3bf49628de))
 
 
 ### Fixed
 
-* **verifier:** stop crashing on a pure call in a class invariant ([1c7076c](https://github.com/Atypical-Consulting/Probatum/commit/1c7076c21dfa934209abdfb383fefda5fda321bc))
+* **verifier:** stop crashing on a pure call in a class invariant ([c2ebfce](https://github.com/Atypical-Consulting/Probatum/commit/c2ebfce6a151f9417ede30804e0293f8829508b6))
 
 
 ### Documentation
 
-* **spec:** document the property pattern after 'is T' in a clause ([c83819a](https://github.com/Atypical-Consulting/Probatum/commit/c83819a7ef74fe0c8339ff391fe0a742b40a12b6))
-* **website:** add a tutorial in eight lessons ([aa68e29](https://github.com/Atypical-Consulting/Probatum/commit/aa68e29ae36eb8e1c330f0184867a2cf651c431f))
-* **website:** say that the package is on nuget.org ([82ac03c](https://github.com/Atypical-Consulting/Probatum/commit/82ac03ccc9bb71d00f3195997b5dd8497398f7f6))
+* **spec:** document the property pattern after 'is T' in a clause ([a8053d9](https://github.com/Atypical-Consulting/Probatum/commit/a8053d96e357de7be597087ae2514c32ac53d51d))
+* **website:** add a tutorial in eight lessons ([8fb29eb](https://github.com/Atypical-Consulting/Probatum/commit/8fb29eb44da4a80065b40e4c3cca73f68cbbd1b8))
+* **website:** say that the package is on nuget.org ([8d448d2](https://github.com/Atypical-Consulting/Probatum/commit/8d448d2185a1a6ee1851d28132dd7df7cfad5848))
 
 ## 1.0.0 (2026-12-21)
 
@@ -68,7 +68,7 @@
 * **binder:** bind the contracts and report the errors that need no proof ([4b2ac73](https://github.com/Atypical-Consulting/Probatum/commit/4b2ac73a115eb50c9ee1748200e8b923dc321b43))
 * **build:** enable the proofs of a project with VerifyContracts ([0186da2](https://github.com/Atypical-Consulting/Probatum/commit/0186da26cd88184f3877c4fcacf10d7cef84099f))
 * **emit:** erase the ghost code, emit the guards and export the contracts ([da05325](https://github.com/Atypical-Consulting/Probatum/commit/da05325f69944a2ae531ff407df0d19668de9f5b))
-* **package:** publish the compiler with the verifier as the NuGet package Probatum ([4c89a5c](https://github.com/Atypical-Consulting/Probatum/commit/4c89a5c9759466c395670873790e789fbad6f2a6))
+* **package:** publish the compiler with the verifier as the NuGet package Probatum ([146f706](https://github.com/Atypical-Consulting/Probatum/commit/146f70661ed04028af3f23aa95c6ff9e8c83d74a))
 * **prelude:** add the mathematical types and the contracts of the base library ([ab33b22](https://github.com/Atypical-Consulting/Probatum/commit/ab33b22f7b4ed5e0efd6982d425788756590faa2))
 * **syntax:** parse contracts behind the contracts feature ([e99c122](https://github.com/Atypical-Consulting/Probatum/commit/e99c122903b5656b1fb4ccfd33cd826f14f6cc67))
 * **verifier:** add the intermediate language, the VC generator and the solver driver ([dbce27d](https://github.com/Atypical-Consulting/Probatum/commit/dbce27d1eec2136a4ee9059cecbfd6dbede24c68))
@@ -77,12 +77,12 @@
 
 ### Fixed
 
-* **operations:** do not fail when an analyzer asks for the operations of a contract ([49b5d0b](https://github.com/Atypical-Consulting/Probatum/commit/49b5d0ba603f2d74d322e9f7c733e95d3c8a526c))
+* **operations:** do not fail when an analyzer asks for the operations of a contract ([2e08cbc](https://github.com/Atypical-Consulting/Probatum/commit/2e08cbc0b3625be365bd57eab866b19e9fed91a4))
 * **smt:** read the answers of the solver that have several lines ([0be409b](https://github.com/Atypical-Consulting/Probatum/commit/0be409bab73a2e544795fef01059c917fad55577))
 * **verifier:** accept any unfinished program and name the labels deterministically ([7bf67be](https://github.com/Atypical-Consulting/Probatum/commit/7bf67be8f3161b63fb43f20c2134f2abc5320c9c))
 * **verifier:** close the soundness holes found by adversarial programs ([57d7457](https://github.com/Atypical-Consulting/Probatum/commit/57d745777fe428cc1295fc4a29e35ceedbdd8563))
-* **verifier:** follow a thrown exception with the type of the object that is created ([6a76e1d](https://github.com/Atypical-Consulting/Probatum/commit/6a76e1da392579c0054144ace6949880ac2a0d96))
-* **verifier:** name the closed type in FV0036 ([7ba53a2](https://github.com/Atypical-Consulting/Probatum/commit/7ba53a2ec1c53e57e0ae59c043f9a8c5e1ef6d4c))
+* **verifier:** follow a thrown exception with the type of the object that is created ([7199dc1](https://github.com/Atypical-Consulting/Probatum/commit/7199dc15daa0575e71868141ffe393ab2300cc8b))
+* **verifier:** name the closed type in FV0036 ([fb4b6ae](https://github.com/Atypical-Consulting/Probatum/commit/fb4b6ae463dd8d3b563ad3bd6e7a81381bd7a5ca))
 * **verifier:** never translate an expression that contains errors ([6c4d005](https://github.com/Atypical-Consulting/Probatum/commit/6c4d00509fc5bd499d01c1cce12176e3274ab8b8))
 
 
@@ -93,8 +93,8 @@
 
 ### Changed
 
-* **release:** pin the first release with a commit footer, not with the configuration ([110924c](https://github.com/Atypical-Consulting/Probatum/commit/110924c3e46d5bb8ed5103f53d558a83d320e530))
-* **verifier:** remove the solver seed flag, which nothing reads ([9f8ad51](https://github.com/Atypical-Consulting/Probatum/commit/9f8ad516e61447590db113e7c3bddfd8a21eb7f6))
+* **release:** pin the first release with a commit footer, not with the configuration ([10792fe](https://github.com/Atypical-Consulting/Probatum/commit/10792fe0e7b727bf3f7a1e589fe872b312a9b651))
+* **verifier:** remove the solver seed flag, which nothing reads ([fa74a99](https://github.com/Atypical-Consulting/Probatum/commit/fa74a99e8af06eff92a0f505d33b1e8049e9343d))
 
 
 ### Documentation
@@ -102,18 +102,18 @@
 * add the community files and the banner of the project ([389d69a](https://github.com/Atypical-Consulting/Probatum/commit/389d69a91ee73b5a491e5f685245eca9662c4cd6))
 * **contracts:** add the language spec, the handoff and the acceptance suite ([4f76386](https://github.com/Atypical-Consulting/Probatum/commit/4f76386467d09b414428926330ea16ad8376e704))
 * **contracts:** record the approval of the decisions ([8002e9d](https://github.com/Atypical-Consulting/Probatum/commit/8002e9d41d5c1c9d672aedbbceaa97c62123ae07))
-* **contracts:** record the package, the website and the CI on GitHub in the handoff ([1cf3894](https://github.com/Atypical-Consulting/Probatum/commit/1cf3894cd5fa06877ab7560ed04e70befeb2543d))
+* **contracts:** record the package, the website and the CI on GitHub in the handoff ([cd5e3bc](https://github.com/Atypical-Consulting/Probatum/commit/cd5e3bc66df881a50db6790049bb5ba927f1c3b5))
 * **contracts:** record the platforms that were tested ([8f71999](https://github.com/Atypical-Consulting/Probatum/commit/8f719992e7132ef012c0c6355746034c9b87412e))
 * **contracts:** record the progress, the decisions and the limits of v1 ([4a10db8](https://github.com/Atypical-Consulting/Probatum/commit/4a10db8b7286b25099488715f23035e6f978dd3f))
-* **handoff:** record the platforms of the CI and the analyzers ([2a00178](https://github.com/Atypical-Consulting/Probatum/commit/2a00178cb3a015cf7a901877cf7d13189936d7aa))
-* **handoff:** the CI runs the whole harness on Linux x64, Windows and macOS ([e474aab](https://github.com/Atypical-Consulting/Probatum/commit/e474aab9a47a26182810c0fe07de8127d210fd59))
-* present the package, the releases and the weekly merge with Roslyn ([f2026b4](https://github.com/Atypical-Consulting/Probatum/commit/f2026b44d854ac23ed81074da2a3e5a9d97467ab))
-* **spec:** list every member of the prelude ([3124787](https://github.com/Atypical-Consulting/Probatum/commit/31247874a34c10368a982d9558cdb3e49e02795f))
-* **spec:** name the one solver that the compiler accepts ([056bdde](https://github.com/Atypical-Consulting/Probatum/commit/056bdde6852bdf4693731911ffb2b17f21089f22))
-* **spec:** state that the warnings of C# do not read the contracts ([60371af](https://github.com/Atypical-Consulting/Probatum/commit/60371af86075c52a23f4870146b61943a07983ac))
-* **website:** add the site, with a landing page drawn as a patent sheet ([206e113](https://github.com/Atypical-Consulting/Probatum/commit/206e11348e18e3b79e29930fe159da4213d0d7db))
-* **website:** use the current version of actions/cache ([de18bd7](https://github.com/Atypical-Consulting/Probatum/commit/de18bd7ce65ed913851a8b9fffc624b8c211d28e))
-* **website:** write the English documentation ([068b4b5](https://github.com/Atypical-Consulting/Probatum/commit/068b4b50a985e1693cf0411c52a07b4a655f8464))
+* **handoff:** record the platforms of the CI and the analyzers ([12341c7](https://github.com/Atypical-Consulting/Probatum/commit/12341c77a3aea398b3350abb93a1212d372db2d9))
+* **handoff:** the CI runs the whole harness on Linux x64, Windows and macOS ([9ab3898](https://github.com/Atypical-Consulting/Probatum/commit/9ab38981ad78730b33eec7073b966cc139192786))
+* present the package, the releases and the weekly merge with Roslyn ([c346ed0](https://github.com/Atypical-Consulting/Probatum/commit/c346ed05ea392c7e0c68908f3a72532f507622eb))
+* **spec:** list every member of the prelude ([e0902cb](https://github.com/Atypical-Consulting/Probatum/commit/e0902cb14db927f12276423517cc4955f070ea76))
+* **spec:** name the one solver that the compiler accepts ([1a1b634](https://github.com/Atypical-Consulting/Probatum/commit/1a1b63425b76bd1d8dcd79b5afad9e1b33077bd5))
+* **spec:** state that the warnings of C# do not read the contracts ([3593e44](https://github.com/Atypical-Consulting/Probatum/commit/3593e44bb59fbd43b0d761d104a84ed18c288c79))
+* **website:** add the site, with a landing page drawn as a patent sheet ([4f67ab6](https://github.com/Atypical-Consulting/Probatum/commit/4f67ab60e69c9bea080391e8b5f3f3d9a80eb486))
+* **website:** use the current version of actions/cache ([3e33ee4](https://github.com/Atypical-Consulting/Probatum/commit/3e33ee4f257c03ce0bd5a77a81f0ef05266f11ad))
+* **website:** write the English documentation ([8a3cce9](https://github.com/Atypical-Consulting/Probatum/commit/8a3cce96e9cccc7728e9c978eda7cff89159c531))
 
 ## Changelog
 
