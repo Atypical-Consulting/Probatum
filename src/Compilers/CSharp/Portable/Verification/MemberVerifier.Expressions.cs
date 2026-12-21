@@ -572,6 +572,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private Expr Increment(BoundIncrementOperator node, Expr value, TypeSymbol type, Context context)
         {
+            if (value.Sort == Logic.Floating)
+            {
+                var operation = node.OperatorKind.Operator() is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? BinaryOperatorKind.Addition : BinaryOperatorKind.Subtraction;
+                return Logic.GetFloatingResult(operation, value, _logic.GetFloating(1, type), type)!;
+            }
+
             if (value.Sort != Sort.Int && value.Sort != Sort.Real)
                 throw Logic.Unsupported(node, "this operator");
 

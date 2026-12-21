@@ -89,6 +89,145 @@
     (! (=> (and (not (= y 0.0)) (= (decimal.round<T> x) x) (= (decimal.round<T> y) y)) (= (decimal.round<T> (decimal.rem<T> x y)) (decimal.rem<T> x y)))
       :pattern ((decimal.round<T> (decimal.rem<T> x y)))))))
 
+; ---------------------------------------------------------------------------------------------------------------------
+; The types double and float of IEEE 754. The number of bits is the first argument of the functions that round: 64 or 32.
+;
+; A value has a kind: 0 for a number, -1 and 1 for the infinities, 2 for NaN. Two zeros that only differ by their sign are one
+; value, and so are two NaN: the translator refuses the operations that see the difference, which are the division by zero and
+; the members without contract. "round" gives the nearest number with 53 or 24 significant bits, and the even one in the
+; middle, without upper limit: a result over the limit is an infinity. FloatTests compares the axioms with the runtime.
+;
+; The only instance is T = Floating, a sort without definition.
+
+(template Float (T)
+  (function float.kind<T> (T) Int)
+  (function float.value<T> (T) Real)
+  (function float.round<T> (Int Real) Real)
+  (function float.of_real<T> (Int Real) T)
+  (function float.of_kind<T> (Int) T)
+  (function float.of_int<T> (Int Int) T)
+  (function float.to_single<T> (T) T)
+  (function float.truncate<T> (T) Int)
+  (function float.negate<T> (T) T)
+  (function float.add<T> (Int T T) T)
+  (function float.subtract<T> (Int T T) T)
+  (function float.multiply<T> (Int T T) T)
+  (function float.divide<T> (Int T T) T)
+  (function float.less<T> (T T) Bool)
+  (function float.equal<T> (T T) Bool)
+
+  (axiom float.kind_values (forall ((x T))
+    (! (and (<= (- 1) (float.kind<T> x)) (<= (float.kind<T> x) 2)) :pattern ((float.kind<T> x)))))
+
+  ; The limits are the greatest numbers of the types: 1.8 * 10^308 and 3.4 * 10^38.
+  (function float.max<T> (Int) Real)
+  (axiom float.max_value (and
+    (= (float.max<T> 32) 340282346638528859811704183484516925440.0)
+    (= (float.max<T> 64) 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0)))
+  (axiom float.value_range (forall ((x T))
+    (! (=> (= (float.kind<T> x) 0) (and (<= (- (float.max<T> 64)) (float.value<T> x)) (<= (float.value<T> x) (float.max<T> 64)))) :pattern ((float.value<T> x)))))
+
+  ; The nearest number keeps the order, and it is its own nearest number.
+  (axiom float.round_monotone (forall ((b Int) (x Real) (y Real))
+    (! (=> (<= x y) (<= (float.round<T> b x) (float.round<T> b y))) :pattern ((float.round<T> b x) (float.round<T> b y)))))
+  (axiom float.round_twice (forall ((b Int) (x Real))
+    (! (= (float.round<T> b (float.round<T> b x)) (float.round<T> b x)) :pattern ((float.round<T> b x)))))
+
+  ; Half of a unit of the last bit: |x| / 2^53 or |x| / 2^24, and less than 10^-40 for the numbers that are too small to have
+  ; all their bits. The constants are greater than the exact ones.
+  (axiom float.round_error (forall ((b Int) (x Real))
+    (! (and (<= (- (float.round<T> b x) x) (+ 0.0000000000000000000000000000000000000001 (* (ite (= b 32) 0.00000006 0.00000000000000012) (ite (<= 0.0 x) x (- x)))))
+            (<= (- x (float.round<T> b x)) (+ 0.0000000000000000000000000000000000000001 (* (ite (= b 32) 0.00000006 0.00000000000000012) (ite (<= 0.0 x) x (- x))))))
+      :pattern ((float.round<T> b x)))))
+  (axiom float.round_zero (and (= (float.round<T> 64 0.0) 0.0) (= (float.round<T> 32 0.0) 0.0)))
+
+  ; Every number of the type float is a number of the type double.
+  (axiom float.round_single (forall ((x Real))
+    (! (=> (= (float.round<T> 32 x) x) (= (float.round<T> 64 x) x)) :pattern ((float.round<T> 32 x)))))
+
+  ; Over the limit, a number can still be rounded to it: the kind is then not known.
+  (axiom float.of_real_finite (forall ((b Int) (x Real))
+    (! (=> (<= (ite (<= 0.0 x) x (- x)) (float.max<T> b)) (= (float.kind<T> (float.of_real<T> b x)) 0))
+      :pattern ((float.of_real<T> b x)))))
+  (axiom float.of_real_value (forall ((b Int) (x Real))
+    (! (and (=> (= (float.kind<T> (float.of_real<T> b x)) 0) (= (float.value<T> (float.of_real<T> b x)) (float.round<T> b x)))
+            (=> (= (float.kind<T> (float.of_real<T> b x)) 0)
+              (and (<= (- (float.max<T> b)) (float.value<T> (float.of_real<T> b x))) (<= (float.value<T> (float.of_real<T> b x)) (float.max<T> b))))
+            (=> (= (float.kind<T> (float.of_real<T> b x)) 1) (< 0.0 x))
+            (=> (= (float.kind<T> (float.of_real<T> b x)) (- 1)) (< x 0.0))
+            (not (= (float.kind<T> (float.of_real<T> b x)) 2)))
+      :pattern ((float.of_real<T> b x)))))
+  (axiom float.of_kind_value (forall ((k Int))
+    (! (=> (or (= k (- 1)) (= k 1) (= k 2)) (= (float.kind<T> (float.of_kind<T> k)) k)) :pattern ((float.of_kind<T> k)))))
+
+  ; The conversion of a 64-bit integer. The machine can round twice on the way to the type float, so that only the integers
+  ; that have no rounding are exact, and the error of the other ones is the double of the one of a rounding.
+  (axiom float.of_int_value (forall ((b Int) (n Int))
+    (! (=> (and (<= (- 18446744073709551616) n) (<= n 18446744073709551616))
+         (and (= (float.kind<T> (float.of_int<T> b n)) 0)
+              (= (float.round<T> b (float.value<T> (float.of_int<T> b n))) (float.value<T> (float.of_int<T> b n)))
+              (<= (- (float.value<T> (float.of_int<T> b n)) (to_real n)) (* (ite (= b 32) 0.00000012 0.00000000000000024) (to_real (ite (<= 0 n) n (- n)))))
+              (<= (- (to_real n) (float.value<T> (float.of_int<T> b n))) (* (ite (= b 32) 0.00000012 0.00000000000000024) (to_real (ite (<= 0 n) n (- n)))))))
+      :pattern ((float.of_int<T> b n)))))
+  (axiom float.of_int_exact (forall ((b Int) (n Int))
+    (! (=> (<= (ite (<= 0 n) n (- n)) (ite (= b 32) 16777216 9007199254740992)) (= (float.value<T> (float.of_int<T> b n)) (to_real n)))
+      :pattern ((float.of_int<T> b n)))))
+
+  (axiom float.to_single_value (forall ((x T))
+    (! (and (=> (= (float.kind<T> x) 0) (= (float.to_single<T> x) (float.of_real<T> 32 (float.value<T> x))))
+            (=> (not (= (float.kind<T> x) 0)) (= (float.kind<T> (float.to_single<T> x)) (float.kind<T> x))))
+      :pattern ((float.to_single<T> x)))))
+
+  ; The conversion to an integer goes toward zero.
+  (axiom float.truncate_value (forall ((x T))
+    (! (ite (<= 0.0 (float.value<T> x))
+         (and (<= (to_real (float.truncate<T> x)) (float.value<T> x)) (< (float.value<T> x) (+ (to_real (float.truncate<T> x)) 1.0)))
+         (and (<= (float.value<T> x) (to_real (float.truncate<T> x))) (< (- (to_real (float.truncate<T> x)) 1.0) (float.value<T> x))))
+      :pattern ((float.truncate<T> x)))))
+
+  ; The sign is separate from the number: the opposite is exact.
+  (axiom float.negate_value (forall ((x T))
+    (! (and (= (float.kind<T> (float.negate<T> x)) (ite (= (float.kind<T> x) 2) 2 (- (float.kind<T> x))))
+            (=> (= (float.kind<T> x) 0) (= (float.value<T> (float.negate<T> x)) (- (float.value<T> x)))))
+      :pattern ((float.negate<T> x)))))
+  (axiom float.round_symmetric (forall ((b Int) (x T))
+    (! (= (float.round<T> b (- (float.value<T> x))) (- (float.round<T> b (float.value<T> x)))) :pattern ((float.negate<T> x) (float.round<T> b (float.value<T> x))))))
+
+  ; An operator rounds the exact result. An operand that is not a number never gives one, except for a divisor.
+  (axiom float.add_value (forall ((b Int) (x T) (y T))
+    (! (ite (and (= (float.kind<T> x) 0) (= (float.kind<T> y) 0))
+         (= (float.add<T> b x y) (float.of_real<T> b (+ (float.value<T> x) (float.value<T> y))))
+         (not (= (float.kind<T> (float.add<T> b x y)) 0)))
+      :pattern ((float.add<T> b x y)))))
+  (axiom float.subtract_value (forall ((b Int) (x T) (y T))
+    (! (ite (and (= (float.kind<T> x) 0) (= (float.kind<T> y) 0))
+         (= (float.subtract<T> b x y) (float.of_real<T> b (- (float.value<T> x) (float.value<T> y))))
+         (not (= (float.kind<T> (float.subtract<T> b x y)) 0)))
+      :pattern ((float.subtract<T> b x y)))))
+  (axiom float.multiply_value (forall ((b Int) (x T) (y T))
+    (! (ite (and (= (float.kind<T> x) 0) (= (float.kind<T> y) 0))
+         (= (float.multiply<T> b x y) (float.of_real<T> b (* (float.value<T> x) (float.value<T> y))))
+         (not (= (float.kind<T> (float.multiply<T> b x y)) 0)))
+      :pattern ((float.multiply<T> b x y)))))
+  (axiom float.divide_value (forall ((b Int) (x T) (y T))
+    (! (=> (and (= (float.kind<T> y) 0) (not (= (float.value<T> y) 0.0)))
+         (ite (= (float.kind<T> x) 0)
+           (= (float.divide<T> b x y) (float.of_real<T> b (/ (float.value<T> x) (float.value<T> y))))
+           (not (= (float.kind<T> (float.divide<T> b x y)) 0))))
+      :pattern ((float.divide<T> b x y)))))
+
+  ; The comparisons are false for NaN. The kinds order the infinities and the numbers.
+  (axiom float.less_definition (forall ((x T) (y T))
+    (! (= (float.less<T> x y)
+          (ite (and (= (float.kind<T> x) 0) (= (float.kind<T> y) 0)) (< (float.value<T> x) (float.value<T> y))
+            (and (not (= (float.kind<T> x) 2)) (not (= (float.kind<T> y) 2)) (< (float.kind<T> x) (float.kind<T> y)))))
+      :pattern ((float.less<T> x y)))))
+  (axiom float.equal_definition (forall ((x T) (y T))
+    (! (= (float.equal<T> x y)
+          (ite (and (= (float.kind<T> x) 0) (= (float.kind<T> y) 0)) (= (float.value<T> x) (float.value<T> y))
+            (and (not (= (float.kind<T> x) 2)) (= (float.kind<T> x) (float.kind<T> y)))))
+      :pattern ((float.equal<T> x y))))))
+
 ; The unfolding depth of the pure functions: a definition can be used while there is some fuel left.
 (sort Fuel)
 (function fuel.zero () Fuel)

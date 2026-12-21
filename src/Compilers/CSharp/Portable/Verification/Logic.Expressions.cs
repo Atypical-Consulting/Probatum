@@ -78,8 +78,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     return TranslateConversion(conversion, scope);
 
                 case BoundIsPatternExpression pattern:
-                    var matches = Match(Translate(pattern.Expression, scope), scope.Substitute(pattern.Expression.Type!), pattern.Pattern, scope);
-                    return pattern.IsNegated ? Expr.Not(matches) : matches;
+                    // 'IsNegated' is for the decision dag: the pattern still has its 'not'.
+                    return Match(Translate(pattern.Expression, scope), scope.Substitute(pattern.Expression.Type!), pattern.Pattern, scope);
 
                 case BoundIsOperator isOperator:
                     return IsOfType(Translate(isOperator.Operand, scope), scope.Substitute(isOperator.Operand.Type!), scope.Substitute(isOperator.TargetType.Type), node.Syntax);
@@ -168,7 +168,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 : constant.IsDecimal ? GetDecimal(constant.DecimalValue)
                 : constant.IsIntegral ? Expr.Int(constant.IsUnsigned ? constant.UInt64Value : constant.Int64Value)
                 : constant.IsDefaultValue ? GetDefaultValue(scope.Substitute(node.Type!), node.Syntax)
-                : throw Unsupported(node, "a floating-point value");
+                : constant.Discriminator is ConstantValueTypeDiscriminator.Double or ConstantValueTypeDiscriminator.Single ? GetFloating(constant.DoubleValue, scope.Substitute(node.Type!))
+                : throw Unsupported(node, "this constant");
 
         #region Members
 
@@ -292,6 +293,19 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (method.MethodKind == MethodKind.DelegateInvoke)
                 return Invoke(scope.Heap, Translate(node.ReceiverOpt!, scope), arguments, GetSort(scope.Substitute(method.ReturnType), node.Syntax));
 
+            if (IsFloating(method.ContainingType) && _contracts.IsIntrinsic(method))
+            {
+                var kind = GetKind(arguments[0]);
+                return method.Name switch
+                {
+                    "IsNaN" => Expr.Equal(kind, Expr.Int(2)),
+                    "IsFinite" => IsFinite(arguments[0]),
+                    "IsInfinity" => Expr.Or(Expr.Equal(kind, Expr.Int(1)), Expr.Equal(kind, Expr.Int(-1))),
+                    "IsPositiveInfinity" => Expr.Equal(kind, Expr.Int(1)),
+                    _ => Expr.Equal(kind, Expr.Int(-1)),
+                };
+            }
+
             if (ContractManager.IsPreludeType(method.ContainingType, "ContractFunctions"))
             {
                 var argument = arguments[0];
@@ -385,9 +399,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return node.OperatorKind.Operator() switch
             {
                 UnaryOperatorKind.LogicalNegation => Expr.Not(operand),
-                UnaryOperatorKind.UnaryPlus when operand.Sort == Sort.Int || operand.Sort == Sort.Real => operand,
+                UnaryOperatorKind.UnaryPlus when operand.Sort == Sort.Int || operand.Sort == Sort.Real || operand.Sort == Floating => operand,
                 UnaryOperatorKind.UnaryMinus when operand.Sort == Sort.Int => ApplyArithmetic(Expr.Int(0) - operand, type, node.Syntax),
                 UnaryOperatorKind.UnaryMinus when operand.Sort == Sort.Real => Expr.Apply("decimal.negate<Real>", Sort.Real, operand),
+                UnaryOperatorKind.UnaryMinus when operand.Sort == Floating => Expr.Apply("float.negate<Floating>", Floating, operand),
                 _ => throw Unsupported(node, "this operator"),
             };
         }
@@ -498,6 +513,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 };
             }
 
+            if (left.Sort == Floating && right.Sort == Floating)
+            {
+                return GetFloatingResult(kind, left, right, resultType) ?? kind.Operator() switch
+                {
+                    BinaryOperatorKind.LessThan => IsLess(left, right),
+                    BinaryOperatorKind.LessThanOrEqual => Expr.Or(IsLess(left, right), AreEqualNumbers(left, right)),
+                    BinaryOperatorKind.GreaterThan => IsLess(right, left),
+                    BinaryOperatorKind.GreaterThanOrEqual => Expr.Or(IsLess(right, left), AreEqualNumbers(left, right)),
+                    _ => throw Unsupported(node, "this operator"),
+                };
+            }
+
             if (left.Sort != Sort.Int || right.Sort != Sort.Int)
                 throw Unsupported(node, "this operator");
 
@@ -536,6 +563,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var arguments = string.Join(",", left.Sort.Arguments);
             return left.Sort.Name switch
             {
+                "Floating" => AreEqualNumbers(left, right),
+                "Nullable[Floating]" => Expr.Or(
+                    Expr.And(Expr.Equal(left, Expr.Apply("Nullable[Floating].null", left.Sort)), Expr.Equal(right, Expr.Apply("Nullable[Floating].null", left.Sort))),
+                    Expr.And(
+                        Expr.Not(Expr.Equal(left, Expr.Apply("Nullable[Floating].null", left.Sort))), Expr.Not(Expr.Equal(right, Expr.Apply("Nullable[Floating].null", left.Sort))),
+                        AreEqualNumbers(Expr.Apply("Nullable[Floating].Value", Floating, left), Expr.Apply("Nullable[Floating].Value", Floating, right)))),
                 "Seq" => Expr.Apply($"seq.equal<{arguments}>", Sort.Bool, left, right),
                 "Set" => Expr.Apply($"set.equal<{arguments}>", Sort.Bool, left, right),
                 "Multiset" => Expr.Apply($"multiset.equal<{arguments}>", Sort.Bool, left, right),
@@ -656,9 +689,28 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (source.IsNullableType() && IsScalar(target))
                 return Convert(node, GetNullableValue(operand, source), source.GetNullableUnderlyingType(), target);
 
+            // The components have the sort of the source, so that the tuples can have the same sort too.
+            if (source.IsTupleType && target.IsTupleType && !source.Equals(target, TypeCompareKind.AllIgnoreOptions))
+            {
+                if (hasUserDefined(node.Conversion))
+                    throw Unsupported(node, "a user-defined conversion");
+
+                var components = GetTupleComponents(operand, source).Zip(GetTupleTypes(target), (c, t) => Convert(node, c.Value, c.Type, t));
+                return Expr.Apply(GetTuple(target).Constructor, GetSort(target, node.Syntax), [.. components]);
+            }
+
             var sort = GetSort(target, node.Syntax);
             if (node.Conversion.IsUserDefined && !(source.Equals(_contracts.IntegerType) || target.Equals(_contracts.IntegerType)))
                 throw Unsupported(node, "a user-defined conversion");
+
+            if (sort == Floating && operand.Sort == Floating)
+                return source.SpecialType == SpecialType.System_Double && target.SpecialType == SpecialType.System_Single ? Expr.Apply("float.to_single<Floating>", Floating, operand) : operand;
+
+            if (sort == Floating && operand.Sort == Sort.Int && GetRange(source) is not null)
+                return Expr.Apply("float.of_int<Floating>", Floating, GetFormat(target), operand);
+
+            if (operand.Sort == Floating && GetRange(target) is not null)
+                return TruncateFloating(operand);
 
             if (operand.Sort == sort)
             {
@@ -675,10 +727,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return Expr.Apply(GetNullable(source).Value.Name, sort, operand);
 
             throw Unsupported(node, $"the conversion from '{GetTypeName(source)}' to '{GetTypeName(target)}'");
+
+            bool hasUserDefined(Conversion conversion)
+                => conversion.IsUserDefined
+                    ? conversion.Method is not { } method || !_contracts.IsIntrinsic(method)
+                    : !conversion.UnderlyingConversions.IsDefaultOrEmpty && conversion.UnderlyingConversions.Any(hasUserDefined);
         }
 
+        private static ImmutableArray<TypeSymbol> GetTupleTypes(TypeSymbol tuple) => ((NamedTypeSymbol)tuple).TupleElementTypesWithAnnotations.SelectAsArray(t => t.Type);
+
+        internal ImmutableArray<(Expr Value, TypeSymbol Type)> GetTupleComponents(Expr value, TypeSymbol type)
+            => GetTuple(type).Items.ZipAsArray(GetTupleTypes(type), (i, t) => ((Expr)Expr.Apply(i.Name, i.Sort, value), t));
+
         /// <summary>A number, a boolean, a character or an enumeration.</summary>
-        private static bool IsScalar(TypeSymbol type) => GetRange(type) is not null || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal;
+        private static bool IsScalar(TypeSymbol type) => GetRange(type) is not null || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal || IsFloating(type);
 
         /// <summary>The integer part of a <c>decimal</c>, toward zero.</summary>
         internal static Expr Truncate(Expr value) => Expr.Apply("decimal.truncate<Real>", Sort.Int, value);
@@ -731,7 +793,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundConstantPattern constant:
                     return constant.ConstantValue.IsNull
                         ? Expr.Equal(value, GetNull(type) ?? throw Unsupported(pattern, "this pattern"))
-                        : Expr.Equal(Unwrap(constant.Value), Translate(constant.Value, scope));
+                        // The pattern NaN is the only one that is not the operator '=='.
+                        : IsFloating(constant.Value.Type!) && double.IsNaN(constant.ConstantValue.DoubleValue) ? Expr.Equal(GetKind(Unwrap(constant.Value)), Expr.Int(2))
+                        : AreEqual(Unwrap(constant.Value), Translate(constant.Value, scope), pattern);
 
                 case BoundRelationalPattern relational:
                     return ApplyBinary(pattern, relational.Relation, Unwrap(relational.Value), Translate(relational.Value, scope), scope.Substitute(relational.Value.Type!), scope.Substitute(relational.Value.Type!), scope.IsCompiled);

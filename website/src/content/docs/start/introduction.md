@@ -51,7 +51,7 @@ A proof is only as good as what it starts from. Probatum does not prove:
 - the code of libraries described by `contracts for` blocks (those contracts are trusted);
 - that your specification says what you meant. A contract that is too weak is proved just as easily as a good one.
 
-[Trust and soundness](/Probatum/reference/trust-and-soundness/) lists everything a proof relies on. Some C# constructs are not supported in verified code yet (`yield`, floating point, `Span<T>` and others): see [Known limits](/Probatum/reference/limits/).
+[Trust and soundness](/Probatum/reference/trust-and-soundness/) lists everything a proof relies on. Some C# constructs are not supported in verified code yet (`yield`, `Span<T>` and others): see [Known limits](/Probatum/reference/limits/).
 
 ## Contracts and tests
 

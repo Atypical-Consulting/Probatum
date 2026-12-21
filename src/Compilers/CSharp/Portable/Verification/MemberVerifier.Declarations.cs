@@ -84,6 +84,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var number in numbers.SelectMany(n => new[] { n, n + 1, n - 1, -n }).Distinct())
                     yield return _logic.GetDecimal(number);
             }
+
+            if (Logic.IsFloating(type.BaseType.Type))
+            {
+                var numbers = condition.DescendantsAndSelf().OfType<Application>().Where(a => a.Function == "float.of_real<Floating>").Select(a => a.Arguments[1]).OfType<Literal>()
+                    .Select(l => double.Parse(l.Text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture)).ToImmutableArray();
+                foreach (var number in numbers.SelectMany(n => new[] { n, n + 1, n - 1, -n, n / 2 }).Distinct())
+                    yield return _logic.GetFloating(type.BaseType.Type.SpecialType == SpecialType.System_Single ? (float)number : number, type.BaseType.Type);
+            }
         }
 
         /// <summary>The conditions must have a meaning for every object of the class, and only depend on what it owns.</summary>

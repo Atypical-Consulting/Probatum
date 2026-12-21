@@ -37,6 +37,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (type.SpecialType == SpecialType.System_Nullable_T)
                 return symbol is MethodSymbol { Name: "get_HasValue" or "get_Value" or "GetValueOrDefault" or ".ctor" or "op_Implicit" or "op_Explicit" } or PropertySymbol;
 
+            if (Logic.IsFloating(type))
+                return symbol is MethodSymbol { Name: "IsNaN" or "IsFinite" or "IsInfinity" or "IsPositiveInfinity" or "IsNegativeInfinity", IsStatic: true, ParameterCount: 1 };
+
             return symbol is PropertySymbol { Name: "Length" } or MethodSymbol { Name: "get_Length" } && type.SpecialType == SpecialType.System_Array;
         }
 
@@ -127,7 +130,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (type.IsNullableType())
                     return isStructural(type.GetNullableUnderlyingType());
 
-                if (type.IsArray() || type.IsEnumType() || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_Decimal or SpecialType.System_String || type.SpecialType.IsIntegralType() || type.Equals(IntegerType))
+                if (type.IsArray() || type.IsEnumType() || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single or SpecialType.System_String || type.SpecialType.IsIntegralType() || type.Equals(IntegerType))
                     return true;
 
                 if (type is not NamedTypeSymbol named)

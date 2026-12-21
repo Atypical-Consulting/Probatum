@@ -163,7 +163,7 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
             return atom is "true" or "false" ? Expr.Bool(atom == "true")
                 : _variables.TryGetValue(atom, out var variable) ? variable
                 : BigInteger.TryParse(atom, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? Expr.Int(value)
-                : TryParseReal(atom, out var real) ? Expr.Real(real)
+                : IsReal(atom) ? Expr.Real(atom)
                 : Expr.Apply(atom, GetResult(atom));
         }
 
@@ -173,8 +173,8 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
             case "-" when items is [_, { Atom: { } literal }] && BigInteger.TryParse(literal, NumberStyles.None, CultureInfo.InvariantCulture, out var value):
                 return Expr.Int(-value);
 
-            case "-" when items is [_, { Atom: { } literal }] && TryParseReal(literal, out var real):
-                return Expr.Real(-real);
+            case "-" when items is [_, { Atom: { } literal }] && IsReal(literal):
+                return Expr.Real("-" + literal);
 
             case "forall" or "exists":
                 var variables = items[1].Items.Select(ParseVariable).ToImmutableArray();
@@ -196,9 +196,8 @@ public sealed class IvlParser(Func<string, Sort?> externalFunctions)
         }
     }
 
-    /// <summary>The printer only writes the values of <c>decimal</c>.</summary>
-    private static bool TryParseReal(string text, out decimal value)
-        => decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) && text.IndexOf('.') > 0 && char.IsDigit(text[0]);
+    private static bool IsReal(string text)
+        => char.IsDigit(text[0]) && text.Count(c => c == '.') == 1 && text.All(c => c is '.' or (>= '0' and <= '9'));
 
     private Sort GetResult(string function) => function switch
     {
