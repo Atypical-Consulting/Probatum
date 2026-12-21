@@ -62,6 +62,7 @@ Où chaque diagnostic est attendu :
 | 30-math.cs | contrats de `Math` et de `MathF` |
 | 31-iterateurs.cs | itérateurs (`yield`) : suite des éléments, interférences, parcours par `foreach` |
 | 32-spans.cs | `Span<T>` et `ReadOnlySpan<T>` : parties de tableaux, cadres par élément, `stackalloc` |
+| 33-unions.cs | `union` de C# 15 : conversions, motifs, exhaustivité, valeur vide refusée, cas disjoints |
 
 ## Choix sémantiques figés par ces tests
 

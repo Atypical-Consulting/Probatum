@@ -189,12 +189,25 @@
 21-visibilite.cs(44) Wallet.IsEmpty: 0 -> (0 + 1)
 21-visibilite.cs(44) Wallet.IsEmpty: balance == 0 -> !=
 22-perimetre.cs(46) Perimeter.ApplyPure: 1 -> (1 + 1)
+33-unions.cs(122) Empty.Given: 1 -> (1 + 1)
 
 # The body is not verified.
 22-perimetre.cs(35) Perimeter.Native: 0 -> (0 + 1)
 22-perimetre.cs(36) Perimeter.Native: 0 -> (0 + 1)
 22-perimetre.cs(36) Perimeter.Native: 0 -> (0 + 1)
 22-perimetre.cs(36) Perimeter.Native: x < 0 -> >=
+33-unions.cs(16) Indicator.At: 0 -> (0 + 1)
+33-unions.cs(16) Indicator.At: 0 <= days -> >
+33-unions.cs(16) Indicator.At: requires 0 <= days -> nothing
+33-unions.cs(17) Indicator.At: 15 -> (15 + 1)
+33-unions.cs(17) Indicator.At: days >= 15 -> <
+33-unions.cs(18) Indicator.At: 15 -> (15 + 1)
+33-unions.cs(18) Indicator.At: 15 -> (15 + 1)
+33-unions.cs(18) Indicator.At: days < 15 -> >=
+33-unions.cs(23) Indicator.Twenty: 20 -> (20 + 1)
+33-unions.cs(72) Indicator.Days: 0 -> (0 + 1)
+33-unions.cs(75) Indicator.Days: 1 -> (1 + 1)
+33-unions.cs(88) Indicator.Content: x.Value == 3m -> !=
 
 # Another value for which the contract holds.
 12-invariants-classe.cs(103) Gauge.Gauge: 0 -> (0 + 1)

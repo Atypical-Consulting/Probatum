@@ -50,6 +50,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (type is { Name: "MemoryExtensions", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } })
                 return symbol is MethodSymbol { Name: "AsSpan", Parameters: [{ Type: ArrayTypeSymbol }, .. var bounds] } && bounds.All(b => b.Type.SpecialType == SpecialType.System_Int32);
 
+            // The constructors of a union build a case, or the empty value that the logic refuses.
+            if (IsUnionDeclaration(type))
+                return symbol is MethodSymbol { MethodKind: MethodKind.Constructor };
+
             return symbol is PropertySymbol { Name: "Length" } or MethodSymbol { Name: "get_Length" } && type.SpecialType == SpecialType.System_Array;
         }
 
@@ -185,6 +189,49 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal bool IsPositionalDeconstruct(MethodSymbol method)
             => method.OriginalDefinition is SynthesizedRecordDeconstruct || _outOfBand.Value.Datatypes.ContainsKey(method.ContainingType.OriginalDefinition);
+
+        #endregion
+
+        #region Unions
+
+        // A union of C# 15, like "union Rsi(NotReady, Reading)": the verifier sees it as a datatype with a constructor for each case.
+
+        /// <summary>A <c>union</c> declaration of this compilation.</summary>
+        /// <remarks>The metadata of another assembly do not tell a <c>union</c> declaration from a custom union.</remarks>
+        internal bool IsUnionDeclaration(TypeSymbol? type)
+            => type?.OriginalDefinition is SourceMemberContainerTypeSymbol { IsUnionDeclaration: true } source && source.DeclaringCompilation == _compilation;
+
+        /// <summary>
+        /// The cases of a union that the logic can represent, or default. A pattern tests the type of the content, and not the case
+        /// that has built the union: the cases must be disjoint, so that a value built from one case is not recognized by another one.
+        /// </summary>
+        internal ImmutableArray<TypeSymbol> GetUnionCases(NamedTypeSymbol union)
+        {
+            // ponytail: a generic union, or a member declared in the body of a union, is refused until a program needs one.
+            if (!IsUnionDeclaration(union) || union.IsGenericType || !union.GetMembers().All(isSynthesized))
+                return default;
+
+            var cases = union.UnionCaseTypesNoUseSiteDiagnostics;
+            if (cases.IsEmpty || !cases.All(c => c is NamedTypeSymbol { IsValueType: true } && !c.IsNullableType() || c is NamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } || IsDatatype(c)))
+                return default;
+
+            var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            for (int i = 0; i < cases.Length; i++)
+            {
+                for (int j = 0; j < cases.Length; j++)
+                {
+                    if (i != j && _compilation.Conversions.ClassifyImplicitConversionFromType(cases[i], cases[j], ref discarded).Exists)
+                        return default;
+                }
+            }
+
+            return cases;
+
+            static bool isSynthesized(Symbol member)
+                => member.IsImplicitlyDeclared
+                    || member is SynthesizedUnionCtor or SynthesizedUnionValuePropertySymbol
+                    || member is MethodSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol } or FieldSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol };
+        }
 
         #endregion
     }
