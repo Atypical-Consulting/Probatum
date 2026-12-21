@@ -462,7 +462,11 @@ internal sealed class ProgramGenerator(int seed)
         switch (_random.Next(12))
         {
             case 0:
-                return $"({Expression("bool", next)} ? {Expression(type, next)} : {Expression(type, next)})";
+                var (condition, consequence, alternative) = (Expression("bool", next), Expression(type, next), Expression(type, next));
+                // A debug build of Roslyn fails on "true ? (int?)null : (int?)null", a constant of a nullable type.
+                if (s_nullables.Contains(type) && consequence == alternative)
+                    alternative = $"(({type}){Literal(type[..^1])})";
+                return $"({condition} ? {consequence} : {alternative})";
 
             case 1:
                 var source = Pick("int", "Figure?", "int?", "string?", "Color", "byte", "double");
