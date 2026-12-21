@@ -102,7 +102,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 case BoundTupleExpression tuple when tuple.Type is not null:
                     var (sort, constructor, _) = GetTuple(scope.Substitute(tuple.Type));
-                    return Expr.Apply(constructor, sort, tuple.Arguments.SelectAsArray(a => Translate(a, scope)));
+                    return Expr.Apply(constructor, sort, tuple.Arguments.SelectAsArray(a => TranslateComponent(a, scope)));
 
                 case BoundTupleBinaryOperator comparison:
                     return CompareTuples(comparison, comparison.Operators, GetTupleComponents(comparison.Left, scope), GetTupleComponents(comparison.Right, scope), scope);
@@ -379,18 +379,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return Expr.Apply(name, Declare(name, [Heap, Ref, .. arguments.Select(a => a.Sort)], result), [heap, function, .. arguments]);
         }
 
+        private Expr TranslateComponent(BoundExpression node, Scope scope)
+        {
+            var value = Translate(node, scope);
+            return scope.Track is null ? value : scope.Track(node, value);
+        }
+
         private Expr TranslateCreation(BoundObjectCreationExpression node, Scope scope)
         {
             if (GetPart(node, scope) is { } part)
                 return part.Value;
 
             var type = scope.Substitute(node.Type);
-            var arguments = GetArguments(node.Arguments, node.ArgsToParamsOpt, node.Expanded, node.Constructor.Parameters, node).SelectAsArray(a => Translate(a, scope));
+            var nodes = GetArguments(node.Arguments, node.ArgsToParamsOpt, node.Expanded, node.Constructor.Parameters, node);
+            var arguments = nodes.SelectAsArray(a => Translate(a, scope));
             if (type.IsNullableType() && arguments.Length <= 1)
                 return arguments.IsEmpty ? GetNullable(type).None : Expr.Apply(GetNullable(type).Some, GetSort(type), arguments);
 
             if (_contracts.IsDatatype(type) && node.InitializerExpressionOpt is null && _contracts.IsPositionalConstructor(node.Constructor))
-                return Construct((NamedTypeSymbol)type, arguments);
+                return Construct((NamedTypeSymbol)type, scope.Track is null ? arguments : nodes.SelectAsArray((a, i, values) => scope.Track(a, values[i]), arguments));
 
             throw Unsupported(node, "this object creation");
         }

@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using Verifier.Ivl;
+using Verifier.VcGen;
 
 namespace Verifier.Smt;
 
@@ -22,7 +23,14 @@ public enum Outcome
 }
 
 /// <param name="Values">The name of the source variables, with their value in the counterexample.</param>
-public sealed record ProofResult(int Id, Outcome Outcome, ImmutableArray<(string Name, SExpr Value)> Values);
+public sealed record ProofResult(int Id, Outcome Outcome, ImmutableArray<(string Name, SExpr Value)> Values)
+{
+    /// <summary>
+    /// The named facts that the proof needs, when the script asks for them: the condition is proved without the other ones. Another proof
+    /// may need other facts.
+    /// </summary>
+    public ImmutableArray<Fact> Used { get; init; } = [];
+}
 
 /// <summary>The solver cannot be used, or it has answered with an error.</summary>
 public sealed class SmtException(string message, Exception? innerException = null) : Exception(message, innerException);
@@ -38,6 +46,9 @@ public static class SmtSolver
     /// the same on every machine.
     /// </summary>
     public const long DefaultResourceLimit = 20_000_000;
+
+    /// <summary>The resources to prove a condition again without one of its facts. A fact that needs more work than that is kept.</summary>
+    private const long CoreResourceLimit = 200_000;
 
     private static readonly object s_gate = new();
     private static ImmutableDictionary<string, string?> s_versions = ImmutableDictionary<string, string?>.Empty;
@@ -77,10 +88,13 @@ public static class SmtSolver
             foreach (var query in script.Queries)
             {
                 process.StandardInput.Write(query.Commands);
-                var answer = Ask(process, "(check-sat)");
+                var answer = Ask(process, query.Check);
                 if (answer.Atom == "unsat")
                 {
-                    results.Add(new ProofResult(query.Id, Outcome.Proved, []));
+                    results.Add(new ProofResult(query.Id, Outcome.Proved, [])
+                    {
+                        Used = query.Facts.IsEmpty ? [] : [.. GetCore(process, script.ResourceLimit).Select(name => script.NamedFacts[name])],
+                    });
                     continue;
                 }
 
@@ -117,6 +131,27 @@ public static class SmtSolver
         {
             Kill(process);
         }
+    }
+
+    /// <summary>The facts of the last proof, without the ones that it does not need: the first answer of the solver often contains some.</summary>
+    private static ImmutableArray<string> GetCore(Process process, long resourceLimit)
+    {
+        var core = Read();
+        process.StandardInput.WriteLine($"(set-option :rlimit {CoreResourceLimit})");
+        for (int i = 0; i < core.Length;)
+        {
+            // Without any name left, the question is the one of the unnamed facts. What the solver cannot prove again is needed.
+            if (Ask(process, SmtQuery.GetCheck(core.RemoveAt(i))).Atom != "unsat")
+                i++;
+            else
+                core = core.Length == 1 ? [] : Read();
+        }
+
+        process.StandardInput.WriteLine($"(set-option :rlimit {resourceLimit})");
+        return core;
+
+        // The order of the names makes the result reproducible.
+        ImmutableArray<string> Read() => [.. Ask(process, "(get-unsat-core)").Items.Select(i => i.Atom!).OrderBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal)];
     }
 
     private static bool IsIncomplete(SExpr reason) => reason.Items is [_, { Atom: { } text }] && text.Contains("incomplete");

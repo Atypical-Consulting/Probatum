@@ -41,6 +41,11 @@ public static class Sum
         assert start == n;
         return total;
     }
+
+    // No contract describes the second component, which only the report of the coverage says.
+    public static (int, int) Pair(int a)
+        ensures result.Item1 == a
+        => (a, 7);
 }
 CS
 cat > "$work/app/app.csproj" << XML
@@ -88,9 +93,16 @@ fi
 
 cd "$work"
 dotnet run --project app
+
+# The option of the coverage, in a folder with a space.
+cp -r app "my app"
+output=$(dotnet build "my app" --no-incremental -p:VerifyContractsCoverage=true)
+grep "warning FV0051.*Pair" <<< "$output"
+ls "my app"/obj/Debug/net10.0/probatum-coverage/*Pair*.json
+
 if output=$(dotnet build app -p:Bug=true 2>&1); then
   echo "The wrong implementation compiles with the package"
   exit 1
 fi
 grep "error FV0011" <<< "$output"
-echo "The package proves the sample and refuses the wrong implementation."
+echo "The package proves the sample, reports its coverage and refuses the wrong implementation."

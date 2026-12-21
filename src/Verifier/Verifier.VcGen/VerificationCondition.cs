@@ -17,10 +17,20 @@ public sealed record VerificationCondition(ImmutableArray<Variable> Variables, I
 /// <param name="Entry">What the execution has done before it enters the block.</param>
 /// <param name="Facts">What the successors know when the execution has completed the block.</param>
 /// <param name="Ancestors">The blocks that can come before this one, as indexes in <see cref="VerificationCondition.Blocks"/>.</param>
-public sealed record VcBlock(Variable Reached, Expr Entry, ImmutableArray<Expr> Facts, ImmutableSortedSet<int> Ancestors, ImmutableArray<Obligation> Obligations);
+public sealed record VcBlock(Variable Reached, Expr Entry, ImmutableArray<Fact> Facts, ImmutableSortedSet<int> Ancestors, ImmutableArray<Obligation> Obligations);
 
 /// <param name="Assumptions">
 /// What the block knows before the assertion, including the previous assertions. It starts with the assumptions of the
 /// previous obligation of the block.
 /// </param>
-public sealed record Obligation(int Id, ImmutableArray<Expr> Assumptions, Expr Goal, ImmutableArray<(string Name, Expr Value)> Values);
+public sealed record Obligation(int Id, ImmutableArray<Fact> Assumptions, Expr Goal, ImmutableArray<(string Name, Expr Value)> Values);
+
+/// <summary>Something that the solver knows, and where it comes from.</summary>
+public sealed record Fact(Expr Condition)
+{
+    /// <summary>The variable that stands for a value of the source (<see cref="Assign.SourcePrefix"/>), when the fact is its assignment.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>The assertions that have proved the condition.</summary>
+    public ImmutableArray<int> Obligations { get; init; } = [];
+}

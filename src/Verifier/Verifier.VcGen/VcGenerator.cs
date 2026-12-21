@@ -77,9 +77,9 @@ public sealed class VcGenerator
                 entry = Expr.Implies(reached[i], Expr.Or(incoming.Select((p, n) => Expr.And([ends[p].Completed, .. edges[n]]))));
             }
 
-            var known = ImmutableArray.CreateBuilder<Expr>();
+            var known = ImmutableArray.CreateBuilder<Fact>();
             var obligations = ImmutableArray.CreateBuilder<Obligation>();
-            known.Add(reached[i]);
+            known.Add(new Fact(reached[i]));
             foreach (var statement in _order[i].Statements)
             {
                 switch (statement)
@@ -88,7 +88,7 @@ public sealed class VcGenerator
                         var value = Passify(assign.Value, versions);
                         var target = CreateVersion(assign.Target, assign.Target.Name);
                         versions[assign.Target.Name] = target;
-                        known.Add(Expr.Equal(target, value));
+                        known.Add(new Fact(Expr.Equal(target, value)) { Source = assign.Target.Name.StartsWith(Assign.SourcePrefix, StringComparison.Ordinal) ? assign.Target.Name : null });
                         break;
 
                     case Havoc havoc:
@@ -96,14 +96,14 @@ public sealed class VcGenerator
                         break;
 
                     case Assume assume:
-                        known.Add(Passify(assume.Condition, versions));
+                        known.Add(new Fact(Passify(assume.Condition, versions)) { Obligations = assume.Obligations });
                         break;
 
                     case Assert assert:
                         var goal = Passify(assert.Condition, versions);
                         obligations.Add(new Obligation(assert.Id, known.ToImmutable(), goal, [.. assert.Values.Select(v => (v.Name, Passify(v.Value, versions)))]));
                         if (assert.IsAssumed)
-                            known.Add(goal);
+                            known.Add(new Fact(goal) { Obligations = [assert.Id] });
 
                         break;
                 }
@@ -112,7 +112,7 @@ public sealed class VcGenerator
             // The facts after the last assertion are only useful to the successors.
             var completed = new Variable($"completed!{i}", Verifier.Ivl.Sort.Bool);
             _variables.Add(completed);
-            var facts = known.Where(k => k != Expr.True).Select(k => Expr.Implies(completed, k)).ToImmutableArray();
+            var facts = known.Where(k => k.Condition != Expr.True).Select(k => k with { Condition = Expr.Implies(completed, k.Condition) }).ToImmutableArray();
             ends.Add((completed, versions));
 
             var ancestors = predecessors[i].Aggregate(ImmutableSortedSet<int>.Empty, (set, p) => set.Union(blocks[p].Ancestors).Add(p));

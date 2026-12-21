@@ -48,11 +48,21 @@ public sealed class Block(string label)
 
 public abstract record Statement;
 
-public sealed record Assign(Variable Target, Expr Value) : Statement;
+public sealed record Assign(Variable Target, Expr Value) : Statement
+{
+    /// <summary>
+    /// The start of the name of the variables that stand for a value of the source. The proofs that use such a value depend on its assignment.
+    /// </summary>
+    public const string SourcePrefix = ".source.";
+}
 
 public sealed record Havoc(Variable Target) : Statement;
 
-public sealed record Assume(Expr Condition) : Statement;
+public sealed record Assume(Expr Condition) : Statement
+{
+    /// <summary>The assertions that have proved the condition, for the invariant of a loop.</summary>
+    public ImmutableArray<int> Obligations { get; init; } = [];
+}
 
 /// <summary>An obligation. Once it is checked, the code that follows can rely on it.</summary>
 /// <param name="Id">What the translator uses to find the diagnostic and its position.</param>

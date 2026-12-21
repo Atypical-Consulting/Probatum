@@ -37,6 +37,7 @@ internal static class Feature
     internal const string ContractsSolverPath = "contractsSolverPath";
     internal const string ContractsDumpIvl = "contractsDumpIvl";
     internal const string ContractsDumpSmt = "contractsDumpSmt";
+    internal const string ContractsCoverage = "contractsCoverage";
 
     // For testing
     internal const string Experiment = "Experiment";

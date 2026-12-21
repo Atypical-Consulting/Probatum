@@ -395,7 +395,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var returned = Evaluate(value);
                 CheckValue(value, returned, _contracts.GetResultType(_method), _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
                 CheckOwned(value, returned, container: null);
-                Assign(result, returned);
+                Assign(result, Track(value, returned));
             }
 
             RunFinally([]);

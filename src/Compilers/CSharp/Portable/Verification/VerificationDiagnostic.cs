@@ -67,6 +67,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         ContractKeywordShadowed = 48,
         NotSupportedInVerifiedCode = 49,
         SolverNotAvailable = 50,
+        NotCoveredByContract = 51,
     }
 
     internal static class VerificationDiagnosticFacts
@@ -131,6 +132,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             add(VerificationDiagnostic.ContractKeywordShadowed, "'{0}' refers to an existing member, not to the contract statement", DiagnosticSeverity.Warning);
             add(VerificationDiagnostic.NotSupportedInVerifiedCode, "{0} is not supported in verified code");
             add(VerificationDiagnostic.SolverNotAvailable, "The solver cannot be started: {0}");
+            add(VerificationDiagnostic.NotCoveredByContract, "No contract of '{0}' depends on '{1}'", DiagnosticSeverity.Warning);
             return builder.ToImmutable();
 
             void add(VerificationDiagnostic diagnostic, string messageFormat, DiagnosticSeverity severity = DiagnosticSeverity.Error)

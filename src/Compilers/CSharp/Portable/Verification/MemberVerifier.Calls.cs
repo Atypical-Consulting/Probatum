@@ -418,7 +418,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             CheckValue(node.Expression, value, ContractManager.GetElementType(_method), subset: null, CurrentScope, CurrentContext);
             CheckOwned(node.Expression, value, container: null);
             var result = GetResult()!;
-            Assign(result, Logic.SequenceAppend(result, value));
+            Assign(result, Logic.SequenceAppend(result, Track(node.Expression, value)));
             Suspend();
         }
 
