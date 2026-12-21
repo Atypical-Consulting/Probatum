@@ -204,7 +204,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>The objects that were allocated and that are not in the frame have kept their state.</summary>
-        private Expr Unchanged(Expr before, ImmutableArray<Expr> items, Expr? constructed = null)
+        /// <param name="start">The state where the frame begins, when it is older than <paramref name="before"/>: the objects that are newer can have changed.</param>
+        private Expr Unchanged(Expr before, ImmutableArray<Expr> items, Expr? constructed = null, Expr? start = null)
         {
             var reference = _logic.CreateBoundVariable("r", Logic.Ref);
             var field = _logic.CreateBoundVariable("f", Logic.Field);
@@ -216,7 +217,31 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var isWritable = items.IsEmpty ? Expr.False : Expr.And(Logic.IsIn(reference, items), Expr.Not(isReadOnly));
             return Expr.ForAll(
                 [reference, field],
-                Expr.Implies(Expr.And(Logic.IsAllocated(before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
+                Expr.Implies(Expr.And(Logic.IsAllocated(start ?? before, reference), Expr.Not(isWritable)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
+                [current]);
+        }
+
+        /// <summary>
+        /// The code that runs during an "await" is unknown, and it can write every object that it reaches. Only the read-only fields
+        /// keep their value.
+        /// </summary>
+        private void Suspend()
+        {
+            var before = Snapshot(s_heap, "heap");
+            Emit(new Havoc(s_heap));
+            Assume(Logic.IsGood(s_heap));
+            Assume(ReadOnlyUnchanged(before));
+            Assume(StillAllocated(before));
+        }
+
+        private Expr ReadOnlyUnchanged(Expr before)
+        {
+            var reference = _logic.CreateBoundVariable("r", Logic.Ref);
+            var field = _logic.CreateBoundVariable("f", Logic.Field);
+            var current = Logic.ReadBox(s_heap, reference, field);
+            return Expr.ForAll(
+                [reference, field],
+                Expr.Implies(Expr.And(Logic.IsAllocated(before, reference), Expr.Apply("field.id", Sort.Int, field) < Expr.Int(0)), Expr.Equal(current, Logic.ReadBox(before, reference, field))),
                 [current]);
         }
 
@@ -239,7 +264,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             BoundExpression node, MethodSymbol method, Expr? instance, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes, ImmutableArray<Target?> targets, Expr? beforeAllocation = null)
         {
             bool isConstructor = method.MethodKind == MethodKind.Constructor;
-            var resultSort = isConstructor || method.ReturnsVoid ? null : _logic.GetSort(method.ReturnType, node.Syntax);
+            bool isAwaited = _awaited.Contains(node);
+            if (_contracts.IsTaskMethod(method) && !isAwaited)
+                throw Logic.Unsupported(node, "a task that is not awaited where it is created");
+
+            var resultType = _contracts.GetResultType(method);
+            var resultSort = resultType.HasType ? _logic.GetSort(resultType.Type, node.Syntax) : null;
             if (!RequireContract(node, method))
                 return resultSort is null ? null : CreateTemporary("unknown", resultSort);
 
@@ -257,7 +287,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             // A call that writes nothing and returns no object leaves nothing that the caller could observe.
             Expr before = s_heap;
-            if (!items.IsEmpty || isConstructor || resultSort is not null && ContainsReference(method.ReturnType) || !contract.Throws.IsEmpty || targets.Any(t => t is not null))
+            if (isAwaited)
+            {
+                before = Snapshot(s_heap, "heap");
+                Suspend();
+            }
+            else if (!items.IsEmpty || isConstructor || resultType.HasType && ContainsReference(resultType.Type) || !contract.Throws.IsEmpty || targets.Any(t => t is not null))
             {
                 before = Snapshot(s_heap, "heap");
                 ChangeHeap(before, items, isConstructor ? instance : null);
@@ -295,6 +330,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (clause.Content.Condition is { } condition)
                     Assume(_logic.Translate(condition, _logic.CreateScope(clause.Origin, s_heap, old, instance, arguments, result: null, oldArguments)));
 
+                if (isAwaited)
+                    Suspend();
+
                 Throw(exception, clause.Content.Exception, node);
                 _block = origin;
             }
@@ -307,7 +345,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 result = CreateTemporary("result", resultSort);
                 Emit(new Havoc(result));
-                Assume(_logic.GetFacts(result, method.ReturnTypeWithAnnotations, s_heap));
+                Assume(_logic.GetFacts(result, resultType, s_heap));
                 if (_contracts.GetSubsetType(method) is { } subset)
                     Assume(_logic.GetSubsetCondition(subset, result));
             }
@@ -321,7 +359,52 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (isConstructor)
                 AssumeConstructed(method, instance!);
 
+            // Other code can run between the end of the task and the rest of the member.
+            if (isAwaited)
+                Suspend();
+
             return result;
+        }
+
+        /// <summary>The calls that are the operand of an "await".</summary>
+        private readonly HashSet<BoundExpression> _awaited = new(ReferenceEqualityComparer.Instance);
+
+        private Expr EvaluateAwait(BoundAwaitExpression node)
+        {
+            var operand = node.Expression;
+            if (operand is BoundCall { Method: { Name: "ConfigureAwait", MethodKind: MethodKind.Ordinary, ContainingType: var type }, ReceiverOpt: { } receiver, Arguments: [{ ConstantValueOpt: not null }] } && _contracts.IsTask(type))
+                operand = receiver;
+
+            if (operand is not BoundCall call || !_contracts.IsTaskMethod(call.Method))
+                throw Logic.Unsupported(node, "an 'await' whose operand is not a call that returns a task");
+
+            if (!_iterated.IsEmpty)
+                throw Logic.Unsupported(node, "an 'await' in a 'foreach' statement over a collection that other code can change");
+
+            // The other code sees the objects of the member.
+            foreach (var invariant in _logic.GetRequiredInvariants(_method, s_heap, CurrentScope.This, ExitArguments))
+                Check(invariant, VerificationDiagnostic.InvariantMightNotHoldAtCall, node, CurrentContext, _method.ContainingType);
+
+            _awaited.Add(call);
+            return Evaluate(call);
+        }
+
+        private sealed class AwaitFinder : ContractTreeWalker
+        {
+            private bool _isFound;
+
+            internal static bool Find(BoundNode node)
+            {
+                var finder = new AwaitFinder();
+                finder.Visit(node);
+                return finder._isFound;
+            }
+
+            public override BoundNode? VisitAwaitExpression(BoundAwaitExpression node)
+            {
+                _isFound = true;
+                return null;
+            }
         }
 
         /// <summary>A call of a local function whose body is being translated.</summary>

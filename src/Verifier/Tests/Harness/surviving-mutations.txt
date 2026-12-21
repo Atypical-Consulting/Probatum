@@ -82,6 +82,9 @@
 27-fonctions-locales.cs(9) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
 27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
 27-fonctions-locales.cs(10) LocalFunctions.SumOfSquares: 100 -> (100 + 1)
+28-async.cs(32) Orders.Total: 0 -> (0 + 1)
+28-async.cs(33) Orders.Total: 0 -> (0 + 1)
+28-async.cs(58) Orders.PriceOrZero: 0 -> (0 + 1)
 
 # The precondition is only there for the reader: the order is kept without it, the body tests the sum itself, or the body is empty.
 24-decimal.cs(8) Decimals.Deposit: 0 <= balance -> >
@@ -116,6 +119,7 @@
 24-decimal.cs(10) Decimals.Deposit: 2000000 -> (2000000 + 1)
 24-decimal.cs(68) Decimals.WholeUnits: 1 -> (1 + 1)
 24-decimal.cs(74) Decimals.Fraction: 1 -> (1 + 1)
+28-async.cs(34) Orders.Total: 100000 -> (100000 + 1)
 
 # No contract gives the value: the callers of a transparent function see its new definition, and the other members promise nothing.
 00-compatibilite.cs(17) Compat.Locals: 2 -> (2 + 1)

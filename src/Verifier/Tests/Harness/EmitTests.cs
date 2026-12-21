@@ -167,6 +167,68 @@ public sealed class EmitTests
         Assert.Equal(14, Invoke(assembly.GetType("Local")!, "Sum", 7));
     }
 
+    [Fact]
+    public async Task AsynchronousMembersKeepTheirBehavior()
+    {
+        var assembly = Load("""
+            using System.Threading.Tasks;
+            public static class Later
+            {
+                public static async Task<int> Half(int n)
+                    requires n >= 0 otherwise ArgumentException
+                    ensures 2 * result <= n
+                {
+                    int half = 0;
+                    ghost int start = n;
+                    while (n >= 2)
+                        invariant 0 <= n && 2 * half + n == start
+                    {
+                        n -= 2;
+                        half += await One();
+                    }
+                    assert n >= 0;
+                    return half;
+                }
+
+                public static async ValueTask<int> One() ensures result == 1 => 1;
+            }
+            """);
+
+        Assert.Equal(3, await (Task<int>)Invoke(assembly.GetType("Later")!, "Half", 7)!);
+
+        // The guard is a part of the body: the task contains its exception.
+        await Assert.ThrowsAsync<ArgumentException>(() => (Task<int>)Invoke(assembly.GetType("Later")!, "Half", -1)!);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheContractOfATaskIsKnownInAnotherAssembly(bool isCompiled)
+    {
+        var library = Compile("AsyncLibrary", """
+            using System.Threading.Tasks;
+            public class Clock
+            {
+                public int Ticks;
+                public async Task<int> Next() ensures result == 1 => 1;
+            }
+            """);
+        Assert.Empty(GetErrors(library));
+        Assert.Equal(["9: AssertionMightNotHold"], GetErrors(Compile("AsyncClient", """
+            using System.Threading.Tasks;
+            public static class Client
+            {
+                public static async Task Run(Clock clock)
+                {
+                    int ticks = clock.Ticks;
+                    int next = await clock.Next();
+                    assert next == 1;
+                    assert clock.Ticks == ticks;
+                }
+            }
+            """, Reference(library, isCompiled))));
+    }
+
     /// <summary>The compiler uses the handler of the project when there is one: its code is not known.</summary>
     [Fact]
     public void AnInterpolatedStringHandlerOfTheProjectIsNotTrusted()

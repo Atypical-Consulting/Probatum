@@ -100,7 +100,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     yield return Expr.Or(Expr.Equal(arguments[parameter.Ordinal], Null), HasInvariant(heap, arguments[parameter.Ordinal], parameterType));
             }
 
-            if (result is not null && _contracts.GetInvariantType(method.ReturnType) is { } resultType)
+            if (result is not null && _contracts.GetInvariantType(_contracts.GetResultType(method).Type) is { } resultType)
                 yield return Expr.Or(Expr.Equal(result, Null), HasInvariant(heap, result, resultType));
         }
 

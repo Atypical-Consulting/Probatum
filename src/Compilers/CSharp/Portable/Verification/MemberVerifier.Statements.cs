@@ -383,7 +383,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (value is not null && result is not null)
             {
                 var returned = Evaluate(value);
-                CheckValue(value, returned, _method.ReturnTypeWithAnnotations, _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
+                CheckValue(value, returned, _contracts.GetResultType(_method), _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
                 CheckOwned(value, returned, container: null);
                 Assign(result, returned);
             }
@@ -697,7 +697,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope)))
                 .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
-                .Concat(_frames.Select(f => Unchanged(f.Heap, f.Items)))
+                // An asynchronous member only knows its own writes, until the next "await".
+                .Concat(AwaitFinder.Find(node) ? [ReadOnlyUnchanged(before)] : _frames.Select(f => _method.IsAsync ? Unchanged(before, f.Items, start: f.Heap) : Unchanged(f.Heap, f.Items)))
                 .Concat(facts)
                 .ToImmutableArray();
 
@@ -789,7 +790,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void VisitForEach(BoundForEachStatement node)
         {
             var expression = node.Expression is BoundConversion { Conversion.IsImplicit: true, Operand: var inner } ? inner : node.Expression;
-            if (node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
+            if (node.EnumeratorInfoOpt is { IsAsync: true } || node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
                 throw Logic.Unsupported(node, "this 'foreach' statement");
 
             var collection = Snapshot(Evaluate(expression), "collection");
