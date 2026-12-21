@@ -656,6 +656,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (source.IsNullableType() && IsScalar(target))
                 return Convert(node, GetNullableValue(operand, source), source.GetNullableUnderlyingType(), target);
 
+            // The components have the sort of the source, so that the tuples can have the same sort too.
+            if (source.IsTupleType && target.IsTupleType && !source.Equals(target, TypeCompareKind.AllIgnoreOptions))
+            {
+                if (hasUserDefined(node.Conversion))
+                    throw Unsupported(node, "a user-defined conversion");
+
+                var components = GetTupleComponents(operand, source).Zip(GetTupleTypes(target), (c, t) => Convert(node, c.Value, c.Type, t));
+                return Expr.Apply(GetTuple(target).Constructor, GetSort(target, node.Syntax), [.. components]);
+            }
+
             var sort = GetSort(target, node.Syntax);
             if (node.Conversion.IsUserDefined && !(source.Equals(_contracts.IntegerType) || target.Equals(_contracts.IntegerType)))
                 throw Unsupported(node, "a user-defined conversion");
@@ -675,7 +685,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return Expr.Apply(GetNullable(source).Value.Name, sort, operand);
 
             throw Unsupported(node, $"the conversion from '{GetTypeName(source)}' to '{GetTypeName(target)}'");
+
+            bool hasUserDefined(Conversion conversion)
+                => conversion.IsUserDefined
+                    ? conversion.Method is not { } method || !_contracts.IsIntrinsic(method)
+                    : !conversion.UnderlyingConversions.IsDefaultOrEmpty && conversion.UnderlyingConversions.Any(hasUserDefined);
         }
+
+        private static ImmutableArray<TypeSymbol> GetTupleTypes(TypeSymbol tuple) => ((NamedTypeSymbol)tuple).TupleElementTypesWithAnnotations.SelectAsArray(t => t.Type);
+
+        internal ImmutableArray<(Expr Value, TypeSymbol Type)> GetTupleComponents(Expr value, TypeSymbol type)
+            => GetTuple(type).Items.ZipAsArray(GetTupleTypes(type), (i, t) => ((Expr)Expr.Apply(i.Name, i.Sort, value), t));
 
         /// <summary>A number, a boolean, a character or an enumeration.</summary>
         private static bool IsScalar(TypeSymbol type) => GetRange(type) is not null || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal;

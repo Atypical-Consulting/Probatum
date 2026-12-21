@@ -412,6 +412,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return;
             }
 
+            if (source.IsTupleType && target.IsTupleType)
+            {
+                foreach (var ((value, from), to) in _logic.GetTupleComponents(operand, source).Zip(((NamedTypeSymbol)target).TupleElementTypesWithAnnotations, (c, t) => (c, t.Type)))
+                    CheckConversion(node, isExplicit, value, from, to, context);
+
+                return;
+            }
+
             // This conversion fails out of the range of the type, whatever the context is.
             if (source.SpecialType == SpecialType.System_Decimal && Logic.GetRange(target) is { } range)
             {
