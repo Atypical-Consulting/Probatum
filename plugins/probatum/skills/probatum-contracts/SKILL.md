@@ -329,6 +329,10 @@ public static class UsesMath
 
 A `contracts for` block is trusted like an `assume`: state only what the library documentation guarantees.
 
+## Before you say that the specification is complete
+
+A green build does not say what the contracts leave out. When the task was to specify a member, a class or a project, finish with the `probatum-coverage` skill: it finds the values that no contract describes.
+
 ## Not supported in verified code (v1)
 
 These are refused with `FV0049` (`NotSupportedInVerifiedCode`); put them in `[NotVerified]` members and give those members a contract if verified code calls them:
