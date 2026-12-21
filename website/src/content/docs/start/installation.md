@@ -111,7 +111,15 @@ An example for GitHub Actions, on Linux or macOS runners:
 
 The package lays out the compiler like `Microsoft.Net.Compilers.Toolset`: it replaces the compiler of the .NET SDK and the one of Visual Studio, for the builds of the projects that reference it. The **dotnet CLI** (`dotnet build`, `dotnet run`, `dotnet test`) is the tested path.
 
-Builds from Visual Studio or MSBuild for .NET Framework use the same layout but have not been tested. The editors (Visual Studio, Visual Studio Code with C# Dev Kit, Rider) use their own copy of Roslyn for IntelliSense: it is not part of the package and may not understand the syntax of contracts. The build is the reference.
+Builds from Visual Studio or MSBuild for .NET Framework use the same layout but have not been tested. The build is the reference.
+
+## Editors
+
+The editors use their own copy of Roslyn for IntelliSense, which does not know the syntax of contracts: it reports errors on code that builds. The releases after 1.2.0 contain the language server of Roslyn with the compiler of Probatum, as `probatum-language-server-<rid>.zip`. It understands the contracts, and shows the failed proofs with their counterexamples. It needs the .NET 10 runtime.
+
+- **Zed**: the extension [CSharp Probatum](https://github.com/Atypical-Consulting/zed-probatum) runs this server in the projects that ask for it.
+- **Other editors that let you choose the language server**: run `Microsoft.CodeAnalysis.LanguageServer --stdio --autoLoadProjects`. Only Zed has been tested.
+- **Visual Studio and Rider**: they cannot use another language server for C#.
 
 ## Check the installation
 
