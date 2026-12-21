@@ -222,6 +222,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Expression en erreur** : une expression que le binder a refusée n'est jamais traduite (`Logic.ThrowIfErroneous`). Elle peut venir du contrat d'un autre membre, ou d'une erreur que celle du parser masque. Trouvé par `FuzzingTests`.
 - **Contrat illisible** : un contrat importé qui ne se lie pas rend le membre inutilisable, au lieu d'être ignoré.
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
+- **Question ouverte (complétude, pas soundness)** : dans un `throws E ensures …`, un appel à un membre `pure` public de `this` échoue (`InvariantMightNotHoldAtCall`), alors que l'invariant est vérifié à la sortie exceptionnelle (`InvariantMightNotHoldOnExit`). La spec ne dit pas si l'invariant peut y être supposé. Contournement : citer un champ ou un membre ghost. À trancher avec l'utilisateur.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne
@@ -233,10 +234,12 @@ Fait le 21 décembre 2026 : workflows de Roslyn désactivés puis supprimés, *P
 ### Paquet, releases et synchronisation
 
 - **Paquet** `src/NuGet/Probatum` : même disposition que `Microsoft.Net.Compilers.Toolset` (compilateur du SDK et de Visual Studio remplacé), plus le vérificateur, `Probatum.Contracts`, les cibles `VerifyContracts` et le script du solveur, qui installe Z3 dans le cache de l'utilisateur au premier build. `.github/scripts/smoke-package.sh` l'essaie dans un projet neuf, à chaque push et avant chaque publication.
-- **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; la première release est 1.0.0 par le pied de commit `Release-As: 1.0.0`, qui ne vaut que pour elle.
+- **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; la première release est 1.0.0 par le pied de commit `Release-As: 1.0.0`, qui ne vaut que pour elle. 1.0.0 est publiée sur nuget.org le 21 décembre 2026 (Trusted Publishing) ; chaque publication demande l'accord de l'utilisateur, qui fusionne la PR de release.
 - **Roslyn** : `sync-roslyn.yml`, chaque lundi, fusionne `dotnet/roslyn@main` (`deps(roslyn): …`), lance tout `contracts.yml` sur la fusion et n'avance la branche (fast-forward) que si tout passe ; sinon une issue `sync`. La fusion garde notre `.github` : le jeton des Actions ne peut pas pousser un changement de workflow (vérifié), et aucun workflow de Roslyn ne revient.
+- **Agents** : le dépôt est aussi une marketplace de plugins Claude Code (`.claude-plugin/marketplace.json`) ; le plugin `plugins/probatum` porte trois skills (installation, écriture des contrats, correction d'une preuve sans l'affaiblir). Sa version suit celle du paquet (`extra-files` de release-please). Le site publie `llms.txt` et `llms-full.txt`, générés depuis la documentation.
 
 ### Site
 
 - `website/` : Astro et Starlight, publié par `pages.yml` sur https://atypical-consulting.github.io/Probatum/ à chaque push qui touche le site. La documentation (`src/content/docs`) est en anglais, comme le site ; la spec en français reste la source de vérité, et un écart entre les deux est un bug de la documentation.
+- La documentation a un tutoriel en huit leçons (`tutorial/`), dont chaque extrait et chaque sortie viennent d'un vrai build.
 - La landing page (`src/pages/index.astro`) est construite avec le skill scroll-craft, dont le moteur est copié sans modification dans `public/scrollcraft` (MIT). Les photos du hero sont générées avec Higgsfield, à la demande de l'utilisateur. Le message d'erreur et le contre-exemple affichés sont ceux que le compilateur produit vraiment sur `samples/Bank` avec `-p:Bug=true` : à mettre à jour s'ils changent.
