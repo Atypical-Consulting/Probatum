@@ -53,6 +53,7 @@ Où chaque diagnostic est attendu :
 | 21-visibilite.cs | visibilité des membres dans les contrats |
 | 22-perimetre.cs | `MissingContract`, prélude, `[NotVerified]`, délégués, hors v1 |
 | 23-foreach.cs | `foreach` avec `ghost index` |
+| 24-decimal.cs | `decimal` : arrondi, exactitude, débordement, conversions |
 
 ## Choix sémantiques figés par ces tests
 

@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (24 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (25 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -102,6 +102,7 @@ Les diagnostics de **preuve** ne passent pas par `ErrorCode` : ils ont leurs pro
 
 - **Tas** : une map `(Ref, Field) → valeur` par type de champ, un prédicat d'allocation, les tableaux comme `Ref` + index. Un seul encodage : dynamic frames. `invariant`/`owned` sont désucrés avant la traduction.
 - **Entiers** : `integer` et les contrats → `Int` SMT. Entiers machine → `Int` + hypothèses de plage + obligations de non-débordement. `unchecked` → arithmétique modulaire exprimée sur `Int` (ou bitvectors si le profilage le justifie ; décision à consigner).
+- **`decimal`** : `Real` SMT. Le code compilé applique la fonction `decimal.round` à chaque résultat, les contrats sont exacts (`Scope.IsCompiled`). La fonction n'est pas définie dans le prélude : les axiomes donnent sa monotonie, son erreur maximale et les nombres qu'elle ne change pas.
 - **Fonctions pures** : fonctions SMT + axiomes de définition gardés par un **fuel par couches** (2 par défaut). `opaque` = fuel 0 hors `reveal`.
 - **seq, set, multiset, map** : axiomatisation propre au projet. Le prélude de Dafny (licence MIT) peut servir de référence de lecture, sans copie aveugle : chaque axiome est compris, documenté et testé.
 - **Triggers** : sélection automatique ; aucun axiome du prélude sans trigger explicite.
@@ -124,6 +125,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M7 Frontières | `contracts for`, prélude, `[NotVerified]`, `pure Func`, `foreach` | `20`, `21`, `22`, `23` |
 | M8 Emit | effacement ghost, guards `otherwise`, contrats en métadonnées entre assemblies | tests d'exécution : un guard lève l'exception déclarée ; un contrat d'une assembly A est utilisé dans B |
 | M9 Durcissement | suites § 8 | toutes les suites § 8 passent |
+| M10 `decimal` | arrondi du code, exactitude des contrats | `24` et `Soundness/decimal.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -191,13 +193,14 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M7 | terminé | `20` à `23` |
 | M8 | terminé | `EmitTests.cs` : guards exécutés, effacement, contrats entre assemblies (références compilées et de projet à projet) |
 | M9 | terminé | voir ci-dessous |
+| M10 | terminé | `24` : type `decimal` (`+ - * /`, comparaisons, conversions depuis les entiers) |
 
 Exigences du § 8 :
 
 | # | Où | Résultat |
 |---|---|---|
 | 1 | `ProofQualityTests.NoProofComesFromAContradiction` | seules les contradictions voulues par les sources, listées une à une |
-| 2 | `MutationTests` | 495 mutations refusées sur 620 ; les 125 autres sont expliquées dans `surviving-mutations.txt`, comparé exactement |
+| 2 | `MutationTests` | 543 mutations refusées sur 686 ; les 143 autres sont expliquées dans `surviving-mutations.txt`, comparé exactement |
 | 3 | `ProofQualityTests.ProofsDoNotDependOnTheSeed` | mêmes résultats avec 5 graines |
 | 4 | `SnapshotTests` | IVL et SMT de 10 membres ; `PROBATUM_UPDATE_SNAPSHOTS=1` accepte un changement |
 | 5 | `Unit/PreludeTests.cs` | un test par axiome, qui échoue sans lui |
@@ -224,6 +227,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
 - **Postcondition exceptionnelle et invariant** : le corps rétablit l'invariant avant de lever, donc la clause `throws … ensures` le suppose, comme un `ensures`. Le contrat d'un constructeur qui lève ne le suppose pas (l'objet n'est pas rendu). Trouvé par le tutoriel, cas `Shelf` de `14-exceptions.cs`.
 - **Portée d'un invariant** : il se lie dans le contexte d'un constructeur sans ses paramètres ; un nom y désigne toujours un membre du type.
+- **`decimal`** : accord de l'utilisateur du 21 décembre 2026 sur `decimal` avant `double`, sur l'arithmétique exacte des contrats et sur le retrait de l'attente `NotSupportedInVerifiedCode` de `limits.cs`. Un seul symbole d'arrondi suffit pour les quatre opérateurs : `Unit/DecimalTests.cs` compare le runtime à sa définition exacte, et une campagne de 48 millions d'opérations n'a trouvé aucun écart. L'exactitude passe par un entier témoin (`decimal.of_int`) : la formulation avec `is_int` dépasse le `rlimit`.
 - **Valeurs ghost et types** : une valeur ghost donnée à un paramètre, ou retournée, est vérifiée contre l'intervalle de son type, quelle que soit la forme de l'expression. Avant, seule une opération directe l'était : une variable `ghost int` hors de l'intervalle rendait `false` prouvable à travers un lemme. Trouvé pendant M10, cas `GhostArguments` de `Soundness/arithmetic.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
