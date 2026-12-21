@@ -1,0 +1,17 @@
+/* The documentation wears the drawing sheet of the landing page: blue field, ink on paper, ISO lettering for labels. */
+@font-face { font-family: "Osifont"; src: url("/Probatum/fonts/osifont.ttf") format("truetype"); font-display: swap; }
+
+:root {
+  --sl-font: "Archivo Variable", system-ui, sans-serif;
+  --sl-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --sl-color-accent-low: #0f1a3d;
+  --sl-color-accent: #5b82ff;
+  --sl-color-accent-high: #c9d6ff;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e4e9f7;
+  --sl-color-accent: #2b5cf6;
+  --sl-color-accent-high: #0f1a3d;
+}
+.sl-markdown-content h1, .sl-markdown-content h2, h1#_top { font-stretch: 112%; letter-spacing: -0.02em; }
+.sidebar-content .large { font-family: "Osifont", sans-serif; text-transform: uppercase; letter-spacing: .06em; }
