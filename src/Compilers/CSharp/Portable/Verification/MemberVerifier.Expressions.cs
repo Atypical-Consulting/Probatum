@@ -140,6 +140,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         () => Evaluate(coalescing.RightOperand),
                         () => _logic.ConvertCoalesced(coalescing, operand, scope));
 
+                case BoundConditionalAccess access:
+                    return EvaluateConditionalAccess(access);
+
                 case BoundSwitchExpression switchExpression:
                     return EvaluateSwitch(switchExpression);
             }
@@ -253,6 +256,24 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return result;
         }
 
+        private Expr EvaluateConditionalAccess(BoundConditionalAccess node)
+        {
+            var scope = WithValue(node.Receiver, Snapshot(Evaluate(node.Receiver)));
+            var type = scope.Substitute(node.Type);
+            bool hasValue = !type.IsVoidType();
+            return Choose(
+                IsNull(node.Receiver, scope), hasValue ? _logic.GetSort(type, node.Syntax) : Sort.Bool,
+                () => hasValue ? _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this '?.' operator") : Expr.True,
+                () =>
+                {
+                    var outer = CurrentScope;
+                    CurrentScope = _logic.BindConditionalReceiver(node, scope);
+                    var value = Evaluate(node.AccessExpression, isUsed: hasValue);
+                    CurrentScope = CurrentScope with { ConditionalReceiver = outer.ConditionalReceiver, Values = outer.Values };
+                    return !hasValue ? Expr.True : _logic.WrapNullable(value, type);
+                });
+        }
+
         /// <summary>The variables that the patterns declare can be used after the expression, when its parts have changed.</summary>
         private void AssignPatternVariables(BoundExpression node)
         {
@@ -260,7 +281,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 if (_logic.TakePatternVariable(local) is { } value)
                 {
-                    Assign(_logic.GetLocal(local, CurrentScope), value);
+                    // Without a match, the value may not have the type of the variable, whose facts a loop supposes: it stays unknown.
+                    var variable = _logic.GetLocal(local, CurrentScope);
+                    value = Snapshot(value);
+                    Emit(new Havoc(variable));
+                    Assume(Expr.Implies(GetLocalFacts(local, value), Expr.Equal(variable, value)));
                     AddLocal(local);
                 }
             }

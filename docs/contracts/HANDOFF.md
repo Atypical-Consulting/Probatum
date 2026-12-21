@@ -154,7 +154,7 @@ Chaque diagnostic de preuve porte : la position de l'obligation, une position li
 
 ## 8. Exigences de qualité
 
-1. **Smoke test de cohérence** : insérer `assert false;` à la fin de chaque méthode qui passe ; chaque insertion doit échouer. Sinon, le prélude ou l'encodage est incohérent.
+1. **Smoke test de cohérence** : insérer `assert false;` à la fin de chaque méthode qui passe, et en tête de chaque boucle ; chaque insertion doit échouer. Sinon, le prélude ou l'encodage est incohérent.
 2. **Mutation** : pour chaque méthode qui passe, des mutations automatiques (inverser une comparaison, `+1`, retirer une clause `requires`) doivent faire échouer au moins une mutation sur deux ; chaque mutation qui passe est examinée.
 3. **Stabilité** : toute la suite passe avec 5 graines différentes.
 4. **Snapshots** : IVL et SMT générés pour 10 exemples clés, comparés en snapshot ; tout changement est relu.
@@ -162,6 +162,7 @@ Chaque diagnostic de preuve porte : la position de l'obligation, une position li
 6. **Performance** : budget de 10 s par fichier de la suite en CI ; un dépassement est un échec, pas un avertissement.
 7. **Non-régression Roslyn** : avec le flag désactivé, les tests Roslyn du compilateur C# (syntaxe, sémantique, emit) passent sans modification.
 8. **Parser** : fuzzing du parser étendu (entrées aléatoires, aucune exception, arbre toujours restituable).
+9. **Machine** : des programmes tirés au hasard sont exécutés, puis vérifiés. Une assertion que l'exécution contredit, ou une exception, ne doit jamais être prouvée absente.
 
 ## 9. Quand la suite d'acceptation semble fausse
 
@@ -219,6 +220,7 @@ Exigences du § 8 :
 | 6 | `AcceptanceTests.MatchesMarkers` | échec au-delà de 10 s ; mesuré : environ 1 s au plus |
 | 7 | suites du compilateur C# | voir « Non-régression » ci-dessous |
 | 8 | `ContractParsingTests.Fuzzing`, `FuzzingTests` | jetons aléatoires, puis cas d'acceptation abîmés et compilés de bout en bout ; `PROBATUM_FUZZING=n` allonge la campagne |
+| 9 | `DifferentialTests`, `ProgramGenerator` | 300 programmes dans la suite ; `PROBATUM_DIFFERENTIAL=n` donne le nombre de lots de 100, `PROBATUM_DIFFERENTIAL_FIRST=n` le premier. Deux cinquièmes des programmes sont comparés ; les autres lèvent une exception, que le vérificateur doit voir, ou C# les refuse |
 
 **Non-régression Roslyn.** Les dix suites du compilateur C# (Syntax, Semantic, Symbol, IOperation, CSharp15, CSharp16, Emit, Emit2, Emit3, CommandLine) passent, sauf 33 tests qui obtiennent en plus l'avertissement `FV0048`. Ces tests appellent une méthode nommée `assert` et compilent avec `LangVersion=preview`, qui active les contrats (spec, « Ambiguïtés résolues »). Quand `preview` n'active pas les contrats, les 33 tests passent sans modification. La CI les exclut un à un, d'après `src/Verifier/Tests/roslyn-differences.txt`.
 
@@ -248,6 +250,8 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **`double` et `float`** : une sorte à part (`Floating`), et non `Real`, qui est celle de `decimal`, ni la théorie des flottants de Z3, trop lente pour des preuves de bornes. Une valeur a un genre (nombre, infini, NaN) et un nombre ; `float.round` donne le nombre de 53 ou 24 bits le plus proche. L'arithmétique est la même dans les contrats, sinon `ensures result == a + b` serait faux pour `=> a + b`, même entre deux petits nombres. Deux zéros de signes opposés sont une seule valeur : c'est pourquoi la division par zéro est refusée. Les noms des sortes du prélude sont réservés : avant, un record nommé `Ref` arrêtait le solveur.
 - **Conversions des tuples** : jusqu'à la 1.2.0, `((byte, byte))t`, pour un `(int, int) t`, n'avait pas d'obligation et gardait la valeur. Trouvé pendant M16, `Soundness/tuple-conversions.cs`. La conversion porte maintenant sur chaque composante.
 - **Motifs `not`** : jusqu'à la 1.2.0, `x is not P` avait le sens de `x is P`. `BoundIsPatternExpression.Pattern` contient déjà le `not`, et `IsNegated` ne concerne que l'arbre de décision. Trouvé pendant M16, `Soundness/negated-patterns.cs`.
+- **Boucles imbriquées** : jusqu'à la 1.3.0, le corps d'une boucle placée dans une autre, et la suite de l'itération, n'étaient pas vérifiés. `LoopCutter` cherchait les blocs d'où l'on peut revenir à la tête, et passait par la boucle extérieure : l'arc qui entre dans la boucle intérieure était pris pour un retour, et coupé. Un arc de retour est maintenant celui dont l'origine n'est atteinte que par la tête. Trouvé par `DifferentialTests`, `Soundness/nested-loops.cs` et `VcGeneratorTests.BodyOfTheInnerLoopIsVerified`. Aucun cas d'acceptation n'attendait une erreur dans une boucle imbriquée, et le test de cohérence (exigence 1) n'insérait `assert false` qu'à la fin des méthodes ; il le fait maintenant aussi en tête des boucles.
+- **Variables de motif** : quand le test échoue, la variable reste inconnue. Jusqu'à la 1.3.0, elle recevait la valeur testée, et une boucle supposait ensuite qu'elle avait le type du motif : `false` était prouvable. Trouvé par `DifferentialTests`, `Soundness/patterns.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

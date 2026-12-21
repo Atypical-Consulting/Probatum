@@ -329,6 +329,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             var instance = node.ReceiverOpt is null or BoundTypeExpression || method.IsStatic ? null : Translate(node.ReceiverOpt, scope);
+            if (instance is not null && method.Name == "GetValueOrDefault" && method.ContainingType.IsNullableType())
+            {
+                var type = scope.Substitute(method.ContainingType);
+                return Expr.If(
+                    Expr.Equal(instance, GetNullable(type).None),
+                    arguments.IsEmpty ? GetDefaultValue(type.GetNullableUnderlyingType(), node.Syntax) : arguments[0],
+                    GetNullableValue(instance, type));
+            }
+
             return Call(node.Syntax, scope.Substitute(method), instance, arguments, scope);
 
             Expr ForEachObject(Expr argument, Func<Expr, Expr> condition)
@@ -611,13 +620,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return scope with { ConditionalReceiver = type.IsNullableType() ? GetNullableValue(value, type) : value };
         }
 
+        /// <summary>The operator <c>?.</c> gives a nullable value, even when the member does not.</summary>
+        internal Expr WrapNullable(Expr value, TypeSymbol type)
+            => type.IsNullableType() && value.Sort != GetSort(type) ? Expr.Apply(GetNullable(type).Some, GetSort(type), value) : value;
+
         private Expr TranslateConditionalAccess(BoundConditionalAccess node, Scope scope)
         {
             var type = scope.Substitute(node.Type);
-            var sort = GetSort(type, node.Syntax);
-            var value = Translate(node.AccessExpression, BindConditionalReceiver(node, scope));
-            if (value.Sort != sort && type.IsNullableType())
-                value = Expr.Apply(GetNullable(type).Some, sort, value);
+            var value = WrapNullable(Translate(node.AccessExpression, BindConditionalReceiver(node, scope)), type);
 
             var isNull = Expr.Equal(Translate(node.Receiver, scope), GetNull(scope.Substitute(node.Receiver.Type!)) ?? throw Unsupported(node, "this '?.' operator"));
             return Expr.If(isNull, GetNull(type) ?? throw Unsupported(node, "this '?.' operator"), value);
@@ -785,6 +795,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The condition under which a pattern matches. The variables of the pattern get the parts of the value.</summary>
         internal Expr Match(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope)
         {
+            // These patterns look at the content of a nullable value, and null does not match them.
+            if (type.IsNullableType() && pattern is BoundConstantPattern { ConstantValue.IsNull: false } or BoundRelationalPattern)
+                return Expr.And(Expr.Not(Expr.Equal(value, GetNullable(type).None)), Match(GetNullableValue(value, type), type.GetNullableUnderlyingType(), pattern, scope));
+
             switch (pattern)
             {
                 case BoundDiscardPattern:
@@ -854,7 +868,6 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     throw Unsupported(pattern, "this pattern");
             }
 
-            // A nullable value is compared by its content, and null does not match.
             Expr Unwrap(BoundExpression constant)
                 => value.Sort == GetSort(scope.Substitute(constant.Type!), constant.Syntax) ? value : throw Unsupported(pattern, "this pattern");
 
@@ -863,7 +876,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (variable is null)
                     return;
 
-                if (part.Sort != GetSort(target, pattern.Syntax))
+                // The pattern matches a nullable value that is not null: the variable has its content.
+                var sort = GetSort(target, pattern.Syntax);
+                if (type.IsNullableType() && ReferenceEquals(part, value) && part.Sort != sort)
+                    part = GetNullableValue(part, type);
+
+                if (part.Sort != sort)
                     throw Unsupported(pattern, "this pattern");
 
                 _patternVariables[variable] = part;

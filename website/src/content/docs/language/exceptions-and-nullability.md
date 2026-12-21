@@ -157,7 +157,7 @@ public static decimal? Discount(decimal price, decimal? rate)
     => price * rate;
 ```
 
-`x ??= e` only evaluates `e` when `x` is `null`. A conversion applies to the content: `(byte?)x` must fit in a `byte`, like `(byte)x`.
+`x ??= e` only evaluates `e` when `x` is `null`. A conversion applies to the content: `(byte?)x` must fit in a `byte`, like `(byte)x`. A pattern like `n is > 0` is false when `n` is `null`, and `n.GetValueOrDefault(d)` is `n ?? d`.
 
 ### Arrays of non-nullable elements
 
