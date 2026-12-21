@@ -86,6 +86,15 @@ New tokens: `==>` and `<==>`. No valid C# sequence produces these tokens today, 
 
 - **`=>` in a clause.** It never introduces a lambda without parentheses. At the level of a clause, it ends the clause and opens the expression body. After `in <range>`, it is the arrow of a quantifier. A lambda in a contract is written with parentheses: `(x) => ...`.
 - **`result`.** In an `ensures`, it always denotes the returned value. A parameter or local variable with the same name is an error (`FV0045`, `ResultIsAmbiguous`).
+- **`is T` before a block body.** The C# rule applies: a `{` after the type of a pattern opens a property pattern. So `ensures result is T` followed by a body `{ ... }` is a syntax error. Write the clause in parentheses, or use an expression body:
+
+  ```csharp
+  public static Shape Make()
+      ensures (result is Shape.Dot)
+  {
+      return new Shape.Dot();
+  }
+  ```
 
 ## Enabling the syntax
 
