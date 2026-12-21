@@ -43,6 +43,7 @@ public sealed class ProofQualityTests
         // They do not return.
         "ControlFlow.FinallyThrows()",
         "Iterations.Forever()",
+        "Iterators.Forever()",
         "Termination.Server()",
 
         // The source assumes or declares a contradiction.

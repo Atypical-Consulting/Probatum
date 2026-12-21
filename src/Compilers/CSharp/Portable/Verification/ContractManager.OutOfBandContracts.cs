@@ -42,6 +42,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             /// <summary>The member can call a virtual member, that another assembly can override.</summary>
             public required bool CallsOverridable { get; init; }
 
+            /// <summary>The body of the member yields its elements. The metadata of a reference assembly do not say it.</summary>
+            public required bool IsIterator { get; init; }
+
             /// <summary>The contract comes from the prelude: the one of a project or of a package replaces it.</summary>
             public required bool IsDefault { get; init; }
             public required ImmutableArray<(SyntaxList<ContractClauseSyntax> Clauses, Func<SyntaxNode, Binder> Scope)> Clauses { get; init; }
@@ -390,6 +393,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         PureParameters = parameters.Select((p, i) => (p, i)).Where(p => (GetModifiers(p.p.Modifiers) & ContractModifiers.Pure) != 0).Select(p => p.i).ToImmutableHashSet(),
                         Clauses = clauses.Select(c => (c, memberScope)).ToImmutableArray(),
                         CallsOverridable = isWritten && ContractWriter.HasMark(syntax, ContractWriter.CallsOverridable),
+                        IsIterator = isWritten && ContractWriter.HasMark(syntax, ContractWriter.Iterator),
                         IsDefault = isDefault,
                     }))
                     {

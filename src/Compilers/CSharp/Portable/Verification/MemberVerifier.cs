@@ -131,7 +131,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private void CheckSignature(bool hasBody)
         {
             bool isTask = _contracts.IsTaskMethod(_method);
-            var reason = _method.IsIterator ? "an iterator"
+            bool isIterator = _contracts.IsIteratorMethod(_method);
+            var reason = _method.IsIterator && (!isIterator || _isPure || _contracts.IsGhost(_method) || _method.MethodKind is not (MethodKind.Ordinary or MethodKind.ExplicitInterfaceImplementation))
+                    ? "an iterator that is pure or ghost, or that is not a method that returns an 'IEnumerable<T>',"
+                : isIterator && GetIteratorLimit(_contract) is { } limit ? limit
+                : _contract.BaseMethods.Any(m => _contracts.IsIteratorMethod(m) != isIterator) ? "an iterator that replaces another kind of method, or the contrary"
                 : _method.IsAsync && !isTask ? "an asynchronous method that is pure, or that does not return a task,"
                 : !_method.IsAsync && isTask && hasBody ? "a method that returns a task and is not 'async'"
                 : _contract.BaseMethods.Any(m => _contracts.IsTaskMethod(m) != isTask) ? "a task that replaces the result of another type"
@@ -398,7 +402,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (!own.Ensures.IsEmpty || own.Throws.Any(t => t.Condition is not null))
             {
-                if (_contracts.IsTaskMethod(_method))
+                if (_contracts.IsTaskMethod(_method) || _contracts.IsIteratorMethod(_method))
                     Suspend();
                 else if (!_isPure)
                     ChangeHeap(s_oldHeap, GetFrame(), _isConstructor ? CurrentScope.This : null);

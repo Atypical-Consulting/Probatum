@@ -121,6 +121,47 @@ public static void ZeroAll(int[] a)
 }
 ```
 
+## Iterators
+
+The contract of a method that returns `IEnumerable<T>` and whose body contains `yield` describes **the sequence of its elements**: `result` is a `seq<T>`, and the `ensures` clauses hold at the end of the iteration. In the ghost code of the body, `result` is what has been yielded so far.
+
+```csharp
+public static IEnumerable<int> Range(int start, int count)
+    requires 0 <= count && start + count <= int.MaxValue
+    ensures result.Length == count
+    ensures forall int i in 0..count => result[i] == start + i
+{
+    for (int k = 0; k < count; k++)
+        invariant 0 <= k && k <= count && result.Length == k
+        invariant forall int i in 0..k => result[i] == start + i
+    {
+        yield return start + k;
+    }
+}
+
+public static void Use()
+{
+    foreach (int value in Range(5, 3))
+        ghost index i
+    {
+        assert value == 5 + i;
+    }
+}
+```
+
+The iterator and the loop run in turn, and each of them is proved whatever the other one does:
+
+- After a `yield return`, the iterator only knows its local variables, the `readonly` fields and the lengths of the arrays: the loop can have changed the rest.
+- Between two elements, the iterator can change the objects that are newer than its call, including the ones it has given. The loop keeps what it knows of the older objects.
+
+Limits (`FV0049`):
+
+- An iterator is called as the collection of a `foreach`. It cannot be stored, passed as an argument or returned.
+- It terminates, throws nothing and only writes its own objects: no `decreases *`, `throws` or `modifies` clause.
+- `yield return` is refused in a `try`, and in a `foreach` over an array or a collection, which the caller could change. Use a `for` loop.
+
+The `otherwise` guard of an iterator is a part of its body: the exception is thrown when the iteration begins.
+
 ## Termination
 
 Every loop and every recursion must terminate, by default. The proof relies on a **measure** `decreases e`: a value bounded from below (an integer that is at least 0, or the size of a datatype) that decreases strictly at each iteration or recursive call.

@@ -208,7 +208,8 @@ public static integer SumAll(int[] a)
 ```
 
 - After a loop the verifier knows only the invariants and the negated condition. Write the invariant as "what the postcondition says, restricted to the part already processed" (`0..i` instead of `0..a.Length`).
-- `foreach` works on arrays and on types with a ghost `seq` `Model` (via `contracts for`). Do not modify the collection inside it (`FV0010`).
+- In a method with `yield` that returns `IEnumerable<T>`, `result` is the `seq<T>` of its elements; in the loop invariants of its body, it is what has been yielded so far. Call it only as the collection of a `foreach`. No `throws`, `modifies` or `decreases *`, and no `yield return` in a `try` or in a `foreach` over an array or a collection (use a `for`).
+- `foreach` works on arrays, on calls of iterators and on types with a ghost `seq` `Model` (via `contracts for`). Do not modify the collection inside it (`FV0010`).
 - A loop inherits the method's `modifies`; give the loop its own `modifies S` when it writes only part of the frame, or it forgets everything else.
 - `decreases` is inferred for `i < n; i++` style loops and for a decreasing parameter. Otherwise write one; `while (true)` servers need `decreases *` on the loop and on the method.
 

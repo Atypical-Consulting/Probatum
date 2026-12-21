@@ -39,6 +39,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundLocal local:
                     return scope.Variables.TryGetValue(local.LocalSymbol, out value) || _patternVariables.TryGetValue(local.LocalSymbol, out value)
                         ? value
+                        : local.LocalSymbol is ContractLocalSymbol { Kind: ContractLocalKind.Result } ? GetResult(scope.Substitute(local.Type))
                         : GetLocal(local.LocalSymbol, scope);
 
                 case BoundParameter parameter:
@@ -153,6 +154,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The variable of the intermediate language that contains the value of a local variable.</summary>
         internal Variable GetLocal(LocalSymbol local, Scope scope)
             => new(GetName(local.Name is null or "" ? "temp" : local.Name, local), GetSort(scope.Substitute(local.Type)));
+
+        /// <summary>The result of the verified member. In an iterator, it is the sequence of the elements that it has yielded.</summary>
+        internal Variable GetResult(TypeSymbol type) => new(".result", GetSort(type));
 
         internal Variable GetParameter(ParameterSymbol parameter) => new(GetName(parameter.Name, parameter), GetSort(parameter.Type));
 

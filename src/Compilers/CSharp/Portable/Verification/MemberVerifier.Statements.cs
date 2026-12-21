@@ -40,6 +40,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _body = body;
             _frames = [new Frame(s_oldHeap, GetFrame())];
             _isGhost = _contracts.IsGhost(_method);
+            if (_contracts.IsIteratorMethod(_method))
+                Assign(GetResult()!, _logic.GetDefaultValue(_contracts.GetResultType(_method).Type, body.Syntax));
+
             foreach (var initializer in initializers)
             {
                 if (initializer is not BoundFieldEqualsValue { Field: var field, Value: var value })
@@ -135,6 +138,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     Return(statement.ExpressionOpt, statement);
                     break;
 
+                case BoundYieldReturnStatement statement:
+                    VisitYield(statement);
+                    break;
+
+                case BoundYieldBreakStatement:
+                    Return(null, node);
+                    break;
+
                 case BoundLabeledStatement labeled:
                     PlaceLabel(labeled.Label);
                     Visit(labeled.Body);
@@ -190,7 +201,6 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 DoStatementSyntax => "a 'do' statement",
                 UsingStatementSyntax => "a 'using' statement",
                 LocalDeclarationStatementSyntax => "a 'using' declaration",
-                YieldStatementSyntax => "an iterator",
                 UnsafeStatementSyntax or FixedStatementSyntax => "unsafe code",
                 _ => $"the construct '{node.Kind}'",
             };
@@ -697,11 +707,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 _frames = _frames.Add(new Frame(before, items.SelectAsArray(i => Snapshot(_logic.GetFrameItem(s_heap, _logic.Translate(i, ClauseScope), i.Type), "frame"))));
             }
 
-            var known = _locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope)))
+            var known = (_contracts.IsIteratorMethod(_method) ? [_logic.GetFacts(GetResult()!, _contracts.GetResultType(_method), s_heap)] : Array.Empty<Expr>())
+                .Concat(_locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope))))
                 .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
-                // An asynchronous member only knows its own writes, until the next "await".
-                .Concat(AwaitFinder.Find(node) ? [ReadOnlyUnchanged(before)] : _frames.Select(f => _method.IsAsync ? Unchanged(before, f.Items, start: f.Heap) : Unchanged(f.Heap, f.Items)))
+                // An asynchronous member only knows its own writes, until the next "await". An iterator also, until the next "yield return".
+                .Concat(AwaitFinder.Find(node) ? [ReadOnlyUnchanged(before)] : _frames.Select(f => _method.IsAsync || _method.IsIterator ? Unchanged(before, f.Items, start: f.Heap) : Unchanged(f.Heap, f.Items)))
                 .Concat(facts)
                 .ToImmutableArray();
 
@@ -796,8 +807,19 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (node.EnumeratorInfoOpt is { IsAsync: true } || node.IterationVariables is not [var variable] || node.DeconstructionOpt is not null || expression.Type is not { } type)
                 throw Logic.Unsupported(node, "this 'foreach' statement");
 
+            // The model of an iterator is the sequence of its elements.
+            bool isIterator = expression is BoundCall call && _contracts.IsIteratorMethod(call.Method);
+            if (isIterator)
+            {
+                _enumerated.Add(expression);
+                type = _contracts.GetResultType(((BoundCall)expression).Method).Type;
+            }
+
             var collection = Snapshot(Evaluate(expression), "collection");
-            CheckNotNull(expression, WithValue(expression, collection), CurrentContext);
+            var start = isIterator ? Snapshot(s_heap, "heap") : s_heap;
+            if (!isIterator)
+                CheckNotNull(expression, WithValue(expression, collection), CurrentContext);
+
             var model = GetModel(type, expression);
             var sequence = Snapshot(model(s_heap, collection), "model");
             var contract = GetLoopContract(node.Body);
@@ -824,7 +846,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 node, contract,
                 [Expr.Int(0) <= index, index <= length, Expr.Equal(model(s_heap, collection), sequence)],
                 isInfinite: false,
-                () => index < length,
+                () =>
+                {
+                    if (isIterator)
+                        Advance(start);
+
+                    return index < length;
+                },
                 () =>
                 {
                     // The elements have the type of the collection, which the compiler has checked.

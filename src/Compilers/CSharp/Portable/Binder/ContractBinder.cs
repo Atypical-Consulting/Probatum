@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Threading;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
 using Roslyn.Utilities;
 
@@ -49,7 +50,32 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         internal override ContractContext ContractContext => _context;
 
+        /// <summary>The iterator whose body contains this ghost code: <c>result</c> is the sequence of the elements that it has yielded.</summary>
+        internal MethodSymbol? Iterator { get; init; }
+        private LocalSymbol? _result;
+
         protected override ImmutableArray<LocalSymbol> BuildLocals() => _locals;
+
+        internal override void LookupSymbolsInSingleBinder(
+            LookupResult result, string name, int arity, ConsList<TypeSymbol> basesBeingResolved, LookupOptions options, Binder originalBinder, bool diagnose, ref CompoundUseSiteInfo<AssemblySymbol> useSiteInfo)
+        {
+            base.LookupSymbolsInSingleBinder(result, name, arity, basesBeingResolved, options, originalBinder, diagnose, ref useSiteInfo);
+            if (Iterator is null || name != "result" || !result.IsClear || (options & (LookupOptions.NamespaceAliasesOnly | LookupOptions.NamespacesOrTypesOnly | LookupOptions.LabelsOnly)) != 0)
+                return;
+
+            // The variables and the parameters of the body come first.
+            var outer = LookupResult.GetInstance();
+            Next!.LookupSymbolsSimpleName(outer, qualifierOpt: null, name, arity: 0, basesBeingResolved: null, LookupOptions.Default, diagnose: false, ref useSiteInfo);
+            bool isVariable = outer.Symbols is [LocalSymbol or ParameterSymbol];
+            outer.Free();
+            if (!isVariable)
+            {
+                if (_result is null)
+                    Interlocked.CompareExchange(ref _result, new ContractLocalSymbol(ContractLocalKind.Result, Iterator, name, Compilation.Contracts.GetResultType(Iterator), Iterator.GetNonNullSyntaxNode()), null);
+
+                result.MergeEqual(originalBinder.CheckViability(_result, arity, options, null, diagnose, ref useSiteInfo));
+            }
+        }
     }
 
     /// <summary>

@@ -25,7 +25,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             if (!node.Modifiers.Any(SyntaxKind.GhostKeyword) || (_enclosing.ContractContext & ContractContext.Ghost) != 0)
                 return false;
 
-            var binder = new ContractBinder(_enclosing, ContractContext.Ghost | ContractContext.Old);
+            var binder = _enclosing.CreateGhostBinder();
             AddToMap(node, binder);
             Visit(node.Declaration, binder);
             return true;

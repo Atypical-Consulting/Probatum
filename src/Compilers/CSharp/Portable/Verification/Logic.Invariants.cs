@@ -72,6 +72,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// </summary>
         internal IEnumerable<Expr> GetEnsuredInvariants(MethodSymbol method, Expr heap, Expr oldHeap, Expr? instance, ImmutableArray<Expr> arguments, Expr? result)
         {
+            // An iterator only writes its own objects: it does not break an invariant, and other code runs before the iteration ends.
+            if (_contracts.IsIteratorMethod(method))
+                yield break;
+
             if (instance is not null && _contracts.GetInvariantType(method.ContainingType) is { } type)
             {
                 var reference = CreateBoundVariable("r", Ref);

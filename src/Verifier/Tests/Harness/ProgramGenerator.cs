@@ -38,6 +38,38 @@ internal sealed class ProgramGenerator(int seed)
         {
             public int Extra;
         }
+
+        public static class Elements
+        {
+            public static System.Collections.Generic.IEnumerable<int> Even(Node? node, int count)
+                requires 0 <= count && count <= 5
+                ensures result.Length <= count
+                ensures forall i in 0..result.Length => result[i] == 2 * i
+            {
+                for (int k = 0; k < count; k++)
+                    invariant 0 <= k && k <= count && result.Length == k
+                    invariant forall i in 0..k => result[i] == 2 * i
+                {
+                    if (node != null && node.Value == 3)
+                        yield break;
+
+                    yield return 2 * k;
+                }
+            }
+
+            /// <summary>Gives the same object twice, and changes it in between and at the end.</summary>
+            public static System.Collections.Generic.IEnumerable<Node> Changing()
+                ensures result.Length == 2
+                ensures result[0] == result[1] && fresh(result[0])
+            {
+                var node = new Node();
+                node.Value = 1;
+                yield return node;
+                node.Value = 7;
+                yield return node;
+                node.Value = 9;
+            }
+        }
         """;
 
     private static readonly string[] s_integers = ["int", "int", "int", "long", "byte", "sbyte", "short", "ushort", "uint", "ulong", "char"];
@@ -102,7 +134,7 @@ internal sealed class ProgramGenerator(int seed)
     private void Statement(int depth)
     {
         int scope = _variables.Count;
-        switch (_random.Next(depth > 0 ? 24 : 11))
+        switch (_random.Next(depth > 0 ? 26 : 11))
         {
             case 5 or 6 when TryVariable(_ => true, out var assigned):
                 Line($"{assigned.Name} = {Expression(assigned.Type, 3)};");
@@ -203,6 +235,31 @@ internal sealed class ProgramGenerator(int seed)
                 Statement(0);
                 Line("}");
                 _variables.RemoveRange(scope, _variables.Count - scope);
+                break;
+
+            case 24:
+                var element = NewName("x");
+                Line($"foreach ({Pick("int", "long", "decimal")} {element} in Elements.Even({(TryVariable(t => t == "Node?", out var read) ? read.Name : "null")}, {_random.Next(5)}))");
+                Line("{");
+                if (TryVariable(t => t is "long" or "bool", out var total))
+                    Line(total.Type == "long" ? $"{total.Name} += (long){element};" : $"{total.Name} = {element} > 1;");
+
+                Statement(0);
+                Line("}");
+                _variables.RemoveRange(scope, _variables.Count - scope);
+                break;
+
+            case 25:
+                var (kept, count, given) = (NewName("v"), NewName("v"), NewName("x"));
+                Line($"Node? {kept} = null;");
+                Line($"int {count} = 0;");
+                Line($"foreach (Node {given} in Elements.Changing())");
+                Line("{");
+                Line($"if ({kept} != null) {count} = {kept}.Value;");
+                Line($"{kept} = {given};");
+                Line(Pick("", $"{given}.Value += 2;", "break;"));
+                Line("}");
+                _variables.AddRange([(kept, "Node?"), (count, "int")]);
                 break;
 
             default:

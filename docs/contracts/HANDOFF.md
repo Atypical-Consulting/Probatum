@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (31 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (32 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -134,6 +134,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M15 `async` | contrat de la valeur attendue, interférences aux `await` | `28` et `Soundness/async.cs` |
 | M16 Virgule flottante | `double` et `float` : arrondi, infinis, NaN | `29`, `Soundness/floating.cs` et `Unit/FloatTests.cs` |
 | M17 `Math` | contrats de `Math` et de `MathF` dans le prélude | `30` et `MathContractsTests` |
+| M18 Itérateurs | `yield` : suite des éléments, interférences, `foreach` | `31` et `Soundness/iterators.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -184,7 +185,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 
 ## 10. Hors périmètre v1
 
-`yield`, `Span<T>` et `ref struct`, `unsafe`, concurrence, `dynamic`, réflexion, modules avec raffinement, prédicats à deux états, affectation « such that ». Ces constructions produisent `NotSupportedInVerifiedCode` dans du code vérifié.
+`Span<T>` et `ref struct`, `unsafe`, concurrence, `dynamic`, réflexion, modules avec raffinement, prédicats à deux états, affectation « such that ». Ces constructions produisent `NotSupportedInVerifiedCode` dans du code vérifié.
 
 ## 11. État d'avancement
 
@@ -210,6 +211,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M15 | terminé | `28` : `async` et `await`. L'attente de `Later`, dans `22-perimetre.cs`, passe de la signature à `Task.Yield()`, qui n'est pas une tâche |
 | M16 | terminé | `29` : `double` et `float`. L'attente `NotSupportedInVerifiedCode` de `Float`, dans `limits.cs`, est retirée. `Unit/FloatTests.cs` compare les axiomes au runtime |
 | M17 | terminé | `30` : contrats de `Math` et de `MathF`. `MathContractsTests` évalue chaque clause sur le runtime, valeurs limites comprises, et `ProgramGenerator` écrit des appels à ces membres |
+| M18 | terminé | `31` : itérateurs. L'attente de `Gen`, dans `22-perimetre.cs`, reste la même, mais la méthode retourne `IEnumerator<int>`, qui n'est pas supporté. `ProgramGenerator` écrit des boucles sur deux itérateurs, dont un qui modifie l'objet qu'il a donné |
 
 Exigences du § 8 :
 
@@ -257,6 +259,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Variables de motif** : quand le test échoue, la variable reste inconnue. Jusqu'à la 1.3.0, elle recevait la valeur testée, et une boucle supposait ensuite qu'elle avait le type du motif : `false` était prouvable. Trouvé par `DifferentialTests`, `Soundness/patterns.cs`.
 - **Contrats de `Math`** : dans le prélude, et non dans un package séparé, parce que leur sens ne dépend pas de la version de la BCL. Un contrat du projet ou d'un package remplace celui du prélude (`OutOfBandMember.IsDefault`) : les projets qui décrivaient `Math` eux-mêmes, comme `20`, se vérifient comme avant.
 - **Comparaison des tuples** : `(a, 1) == (b, 1)` utilise l'opérateur de chaque composant. Jusqu'à la 1.4.0, celui d'une classe était ignoré et les références comparées. `CompareTuples` suit maintenant `TupleBinaryOperatorInfo`, ce que fait aussi le code compilé, et accepte les variables comme les littéraux. Cas `OperatorOfAComponent` de `Soundness/implicit-conversions.cs`.
+- **Itérateurs** : `result` est la suite entière, connue de l'appelant dès le début de la boucle (`EmitCall`, `_enumerated`). C'est juste parce que l'itérateur est prouvé pour tout appelant (`Suspend` à chaque `yield return`), se termine et ne lève rien : la suite que l'appelant verrait en continuant existe toujours. D'où le refus de `throws` et de `decreases *` (`GetIteratorLimit`). Les `ensures` sont supposés dans un tas de fin d'itération, puis l'appelant reprend le sien. `Advance` oublie, avant chaque élément et avant la sortie, l'état des objets plus récents que l'appel. La marque `[Iterator]` des contrats en métadonnées dit qu'une méthode est un itérateur, ce que les assemblies de référence ne disent pas.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne
