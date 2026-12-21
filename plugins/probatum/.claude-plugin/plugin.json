@@ -1,7 +1,7 @@
 {
   "name": "probatum",
   "description": "Skills to set up Probatum, write C# contracts it can prove, and fix failed proofs (FVxxxx errors) without weakening them.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": {
     "name": "Atypical Consulting"
   },
