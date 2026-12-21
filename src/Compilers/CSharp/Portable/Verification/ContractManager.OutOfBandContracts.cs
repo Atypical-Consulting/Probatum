@@ -81,6 +81,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             /// <summary>The datatypes and their constructors, with the names of their components.</summary>
             public Dictionary<NamedTypeSymbol, ImmutableArray<string>> Datatypes { get; } = new(ReferenceEqualityComparer.Instance);
 
+            /// <summary>The <c>union</c> declarations, that the metadata do not tell from the custom unions.</summary>
+            public HashSet<NamedTypeSymbol> Unions { get; } = new(ReferenceEqualityComparer.Instance);
+
             /// <summary>The automatic properties.</summary>
             public Dictionary<PropertySymbol, FieldSymbol> StoredProperties { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -143,6 +146,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     if (ContractWriter.GetMark(declaration, ContractWriter.Datatype) is { } datatype)
                         Datatypes[target] = (datatype.ArgumentList?.Arguments ?? default).Select(a => ((LiteralExpressionSyntax)a.Expression).Token.ValueText).ToImmutableArray();
+
+                    if (ContractWriter.HasMark(declaration, ContractWriter.Union))
+                        Unions.Add(target);
                 }
 
                 // The ghost members first: they are visible from every clause.

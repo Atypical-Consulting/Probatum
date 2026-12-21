@@ -196,10 +196,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         // A union of C# 15, like "union Rsi(NotReady, Reading)": the verifier sees it as a datatype with a constructor for each case.
 
-        /// <summary>A <c>union</c> declaration of this compilation.</summary>
-        /// <remarks>The metadata of another assembly do not tell a <c>union</c> declaration from a custom union.</remarks>
+        /// <summary>A <c>union</c> declaration of this compilation, or of another one whose compiler has marked it in the contracts.</summary>
+        /// <remarks>
+        /// The metadata of another assembly do not tell a <c>union</c> declaration from a custom union: only the mark does, and the
+        /// marks are only read in a reference.
+        /// </remarks>
         internal bool IsUnionDeclaration(TypeSymbol? type)
-            => type?.OriginalDefinition is SourceMemberContainerTypeSymbol { IsUnionDeclaration: true } source && source.DeclaringCompilation == _compilation;
+            => type?.OriginalDefinition is NamedTypeSymbol definition
+                && (definition.DeclaringCompilation == _compilation
+                    ? definition is SourceMemberContainerTypeSymbol { IsUnionDeclaration: true }
+                    : Logic.IsUnion(definition) && _outOfBand.Value.Unions.Contains(definition));
 
         /// <summary>
         /// The cases of a union that the logic can represent, or default. A pattern tests the type of the content, and not the case
@@ -207,8 +213,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// </summary>
         internal ImmutableArray<TypeSymbol> GetUnionCases(NamedTypeSymbol union)
         {
-            // ponytail: a generic union, or a member declared in the body of a union, is refused until a program needs one.
-            if (!IsUnionDeclaration(union) || union.IsGenericType || !union.GetMembers().All(isSynthesized))
+            // ponytail: a generic union, or a member declared in the body of a union, is refused until a program needs one. The
+            // compiler of another assembly marks a union only without such members. The cases are checked again: their types can
+            // have changed since.
+            if (!IsUnionDeclaration(union) || union.IsGenericType || union.OriginalDefinition.DeclaringCompilation == _compilation && !union.GetMembers().All(isSynthesized))
                 return default;
 
             var cases = union.UnionCaseTypesNoUseSiteDiagnostics;

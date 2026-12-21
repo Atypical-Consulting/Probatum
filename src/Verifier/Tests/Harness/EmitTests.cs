@@ -693,6 +693,80 @@ public sealed class EmitTests
     }
 
     [Theory, InlineData(true), InlineData(false)]
+    public void UnionsCrossTheAssemblies(bool isCompiled)
+    {
+        var library = Compile("Library", """
+            #nullable enable
+            public sealed record NotReady(int MissingDays);
+            public sealed record Reading(decimal Value);
+            public union Rsi(NotReady, Reading);
+
+            public static class Indicator
+            {
+                public static Rsi At(int days)
+                    requires 0 <= days
+                    ensures days >= 15 ==> result is Reading
+                    => days < 15 ? new NotReady(15 - days) : new Reading(50m);
+            }
+            """);
+
+        Assert.Equal(
+            ["6: MatchNotExhaustive", "14: AssertionMightNotHold", "19: NotSupportedInVerifiedCode", "21: NotSupportedInVerifiedCode"],
+            GetErrors(Compile("Client", """
+                #nullable enable
+                public static class Client
+                {
+                    public static bool IsReady(Rsi r) => r switch { NotReady => false, Reading => true };
+
+                    public static bool Forgot(Rsi r) => r switch { NotReady => false };
+
+                    public static void Use()
+                    {
+                        Rsi r = new Reading(2m);
+                        assert r is Reading;
+                        Rsi s = new Rsi(new NotReady(3));
+                        assert s is NotReady;
+                        assert r is NotReady;
+                        Rsi a = Indicator.At(20);
+                        assert a is Reading;
+                    }
+
+                    public static Rsi Empty() => default(Rsi);
+
+                    public static object? Content(Rsi r) => r.Value;
+                }
+                """, Reference(library, isCompiled))));
+    }
+
+    /// <summary>The metadata do not tell a <c>union</c> declaration from a custom union: only the mark that the compiler writes does.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public void ACustomUnionOfAnotherAssemblyIsNotAUnionDeclaration(bool isCompiled)
+    {
+        var library = Compile("Library", """
+            #nullable enable
+            [NotVerified, System.Runtime.CompilerServices.Union]
+            public struct Boxed : System.Runtime.CompilerServices.IUnion
+            {
+                public Boxed(string s) => Value = s;
+
+                public object? Value { get; }
+            }
+            """);
+
+        Assert.Equal(
+            ["4: NotSupportedInVerifiedCode", "6: NotSupportedInVerifiedCode"],
+            GetErrors(Compile("Client", """
+                #nullable enable
+                public static class Client
+                {
+                    public static Boxed Make() => "a";
+
+                    public static bool Is(Boxed b) => b is string;
+                }
+                """, Reference(library, isCompiled))));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
     public void HiddenInvariantsStayTrue(bool isCompiled)
     {
         var library = Compile("Library", """

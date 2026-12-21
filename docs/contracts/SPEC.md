@@ -1006,6 +1006,8 @@ Sont refusés (`NotSupportedInVerifiedCode`) :
 - un motif d’union sur une valeur `Rsi?` ;
 - un type marqué `[Union]` sans déclaration `union`, ainsi que ses conversions et ses motifs d’union.
 
+Une union déclarée dans une autre assembly vérifiée est supportée : ses contrats en métadonnées disent que c’est une déclaration `union`, ce que les métadonnées seules ne disent pas. Sur `net10.0`, qui n’a ni `UnionAttribute` ni `IUnion`, le paquet fournit les deux, comme `IsClosedTypeAttribute`.
+
 ## Héritage et interfaces
 
 Tests : `19-heritage.cs`.
@@ -1100,7 +1102,7 @@ La vérification est activée par projet avec la propriété MSBuild `<VerifyCon
 
 Les contrats d’un projet voyagent avec son assembly, dans un attribut : le projet qui la référence les lit sans les sources. Il voit ce qu’un appelant a le droit de voir :
 
-- les contrats des membres, les sous-types, les membres ghost, les datatypes et les blocs `contracts for` ;
+- les contrats des membres, les sous-types, les membres ghost, les datatypes, les unions et les blocs `contracts for` ;
 - le corps d’une fonction `pure` et la condition d’un `invariant` restent cachés : l’appelant sait que l’invariant existe et qu’il est respecté, sans savoir ce qu’il dit. Une fonction `pure` publique utile aux clients déclare donc un `ensures` ;
 - un contrat qui mentionne un élément que le client ne voit pas rend le membre inutilisable (`NotSupportedInVerifiedCode`), jamais silencieusement plus faible ;
 - la terminaison est prouvée à travers les assemblies : un membre importé qui peut appeler un membre redéfinissable est supposé pouvoir rappeler les overrides du client.

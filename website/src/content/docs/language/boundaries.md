@@ -162,7 +162,7 @@ contracts for System.Math
 
 The contracts of a project travel with its assembly, in an attribute: a project that references it reads them without the sources. It sees what a caller is allowed to see:
 
-- the contracts of the members, the subset types, the ghost members, the datatypes and the `contracts for` blocks;
+- the contracts of the members, the subset types, the ghost members, the datatypes, the unions and the `contracts for` blocks;
 - the body of a `pure` function and the condition of an `invariant` stay hidden: the caller knows that the invariant exists and holds, without knowing what it says. A public `pure` function that is useful to clients therefore declares an `ensures`;
 - a contract that mentions an element the client cannot see makes the member unusable (`FV0049`, `NotSupportedInVerifiedCode`), never silently weaker;
 - termination is proved across assemblies: an imported member that can call an overridable member is assumed to be able to call back the overrides of the client.
