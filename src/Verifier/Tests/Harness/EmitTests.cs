@@ -620,4 +620,39 @@ public sealed class EmitTests
             });
         }
     }
+
+    [Fact]
+    public void AnUndeclaredExceptionIsNamedByItsOwnType()
+    {
+        var compilation = Compile("Undeclared", """
+            public static class Shapes
+            {
+                public static int Sides(int kind)
+                {
+                    if (kind == 0)
+                        throw new System.NotSupportedException();
+                    return kind;
+                }
+            }
+            """);
+
+        var error = Assert.Single(compilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.StartsWith("'System.NotSupportedException' might be thrown and is not declared", error.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public void AnExtendedClosedTypeIsNamedInTheError()
+    {
+        var compilation = Compile("Extended", """
+            public closed record Shape
+            {
+                public sealed record Circle(int Radius) : Shape;
+            }
+
+            public sealed record Square(int Side) : Shape;
+            """);
+
+        var error = Assert.Single(compilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal("'Shape' is closed and can only be extended by its nested types", error.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+    }
 }

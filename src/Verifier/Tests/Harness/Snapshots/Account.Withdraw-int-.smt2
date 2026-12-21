@@ -145,19 +145,19 @@
 (assert reached!2)
 (push)
 (assert (not (<= (- 2147483648) (- (unbox<Int> (heap.read .heap .this Account.Balance)) amount))))
-(check-sat) ; obligation 3
+(check-sat) ; obligation 2
 (pop)
 (assert (<= (- 2147483648) (- (unbox<Int> (heap.read .heap .this Account.Balance)) amount)))
 (push)
 (assert (not (<= (- (unbox<Int> (heap.read .heap .this Account.Balance)) amount) 2147483647)))
-(check-sat) ; obligation 4
+(check-sat) ; obligation 3
 (pop)
 (assert (<= (- (unbox<Int> (heap.read .heap .this Account.Balance)) amount) 2147483647))
 (assert (= .heap@1 (heap.write .heap .this Account.Balance (box<Int> (- (unbox<Int> (heap.read .heap .this Account.Balance)) amount)))))
 (assert (heap.good .heap@1))
 (push)
 (assert (not (= (unbox<Int> (heap.read .heap@1 .this Account.Balance)) (- (unbox<Int> (heap.read .old.heap@1 .this Account.Balance)) .old.amount@1))))
-(check-sat) ; obligation 5
+(check-sat) ; obligation 4
 (pop)
 (pop)
 (assert (=> completed!2 reached!2))
@@ -186,10 +186,5 @@
 (pop)
 (assert (not (= .new.3@1 null)))
 (push)
-(assert (not (=> (and (not (= .new.3@1 null)) (|subtype[2:System.InvalidOperationException]| (type.of .new.3@1))) (= (unbox<Int> (heap.read .heap@3 .this Account.Balance)) (unbox<Int> (heap.read .old.heap@1 .this Account.Balance))))))
+(assert (not (= (unbox<Int> (heap.read .heap@3 .this Account.Balance)) (unbox<Int> (heap.read .old.heap@1 .this Account.Balance)))))
 (check-sat) ; obligation 1
-(pop)
-(assert (=> (and (not (= .new.3@1 null)) (|subtype[2:System.InvalidOperationException]| (type.of .new.3@1))) (= (unbox<Int> (heap.read .heap@3 .this Account.Balance)) (unbox<Int> (heap.read .old.heap@1 .this Account.Balance)))))
-(assert (not (and (not (= .new.3@1 null)) (|subtype[2:System.InvalidOperationException]| (type.of .new.3@1)))))
-(push)
-(check-sat) ; obligation 2
