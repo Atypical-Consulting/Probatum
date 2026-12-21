@@ -1062,6 +1062,7 @@ Une preuve dit que le code respecte ses contrats, pas que les contrats décriven
 - **Valeurs suivies** : ce qui est affecté (variable, champ, élément de tableau), ce qui est retourné (`yield return` compris), et les composantes d’un datatype ou d’un tuple.
 - **Valeur couverte** : la preuve d’un contrat du membre (`ensures`, `throws … ensures`, invariant de classe) a besoin d’elle, directement ou à travers un `assert`, un `calc` ou un invariant de boucle. Servir à un contrôle du code (débordement, index, terminaison) ne suffit pas : le contrat resterait prouvé avec toute autre valeur qui passe ce contrôle.
 - **Non signalés** : le code ghost, les membres sans postcondition (une fonction `pure` sans `ensures` est une définition), et les membres dont une preuve échoue.
+- **Page** : le build écrit aussi `probatum-coverage/index.html`, dans le dossier intermédiaire. Elle montre les valeurs dans leur source, et ce que les preuves admettent : membres `[NotVerified]`, `assume` et blocs `contracts for`. Elle compte les valeurs, mais ne donne pas de pourcentage : un nombre élevé ressemblerait à une garantie.
 - **Sans effet sur les preuves** : le rapport vient d’une seconde exécution du solveur, après la vérification. Si elle ne conclut pas, l’avertissement porte sur le membre et le dit.
 
 **L’absence d’avertissement ne prouve pas que le contrat est complet.** Un contrat faible peut dépendre d’une valeur sans la décrire entièrement (`ensures result > 0`), et aucun outil ne signale la propriété à laquelle personne n’a pensé.

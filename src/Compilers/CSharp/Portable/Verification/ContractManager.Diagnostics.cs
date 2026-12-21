@@ -8,6 +8,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 {
@@ -42,6 +43,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (IsVerified(method) && !IsTrusted(method) && body is not { HasAnyErrors: true } && !diagnostics.HasAnyErrors())
                 Prove(method, body, initializers, diagnostics, cancellationToken);
+            else if (IsVerificationEnabled && IsExcluded(method))
+                ReportTrusted(method, body);
         }
 
         /// <summary>
@@ -91,6 +94,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             foreach (var diagnostic in _outOfBand.Value.GetDiagnostics())
                 diagnostics.Add(diagnostic);
+
+            foreach (var declaration in _compilation.SyntaxTrees.SelectMany(t => GetDeclarations<ContractsForDeclarationSyntax>(t.GetRoot(cancellationToken))))
+                ReportTrusted(declaration);
 
             foreach (var type in SubsetTypes.OrderBy(t => t.Name, System.StringComparer.Ordinal))
             {

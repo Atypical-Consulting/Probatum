@@ -98,7 +98,7 @@ dotnet run --project app
 cp -r app "my app"
 output=$(dotnet build "my app" --no-incremental -p:VerifyContractsCoverage=true)
 grep "warning FV0051.*Pair" <<< "$output"
-ls "my app"/obj/Debug/net10.0/probatum-coverage/*Pair*.json
+grep "Sum.Pair(int)" "my app"/obj/Debug/net10.0/probatum-coverage/index.html
 
 if output=$(dotnet build app -p:Bug=true 2>&1); then
   echo "The wrong implementation compiles with the package"

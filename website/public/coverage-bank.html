@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Bank: coverage of the contracts</title>
+<style>
+:root { color-scheme: light dark; --text: light-dark(#1c2230, #dfe4ee); --quiet: light-dark(#5a6478, #98a3b8); --back: light-dark(#fff, #12161f);
+  --line: light-dark(#dde2ec, #2b3344); --link: light-dark(#1f4bd8, #8fabff); --missing: light-dark(#ffe1cc, #5b2c10); --missing-line: light-dark(#b34700, #ff9d5c);
+  --used: light-dark(#2f7d4f, #6cc592); --target: light-dark(#fff6c9, #3d3a1c) }
+body { margin: 0 auto; max-width: 80rem; padding: 2rem 1rem 6rem; font: 1rem/1.5 system-ui, sans-serif; color: var(--text); background: var(--back) }
+a { color: var(--link) }
+a:focus-visible, summary:focus-visible, pre:focus-visible, .scroll:focus-visible { outline: 3px solid var(--link); outline-offset: 2px }
+h1 { font-size: 1.6rem; margin: 0 } h2 { font-size: 1.2rem; margin: 2.5rem 0 .5rem }
+p { max-width: 46rem; margin: .5rem 0 }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100% }
+th, td { text-align: left; padding: .35rem .75rem .35rem 0; border-bottom: 1px solid var(--line); vertical-align: top }
+th { color: var(--quiet); font-weight: 600 }
+td:last-child { white-space: nowrap }
+code, pre { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: .85rem }
+pre { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; padding: .5rem 0; line-height: 1.55; tab-size: 4 }
+pre > span { display: block; scroll-margin-top: 30vh; min-width: max-content; padding-right: 1rem }
+pre > span:target { background: var(--target) }
+.number { display: inline-block; width: 4.5rem; padding-right: .75rem; text-align: right; color: var(--quiet); text-decoration: none; user-select: none }
+.missing { background: var(--missing); color: inherit; text-decoration: underline wavy var(--missing-line); text-underline-offset: 3px }
+.used { text-decoration: underline dotted var(--used); text-underline-offset: 3px }
+.out { border: 1px dashed var(--quiet) }
+summary { cursor: pointer; font-weight: 600; margin-top: 1rem }
+</style>
+</head>
+<body>
+<h1>Bank: coverage of the contracts</h1>
+<p>0 of the 4 values of 3 analyzed members are not described by any contract.</p>
+<p>In the sources: <span class="missing">! not described</span> no contract depends on this value, <span class="used">used</span> at least one contract depends on it,
+<span class="out">not analyzed</span> nothing is known of this member.</p>
+<p><strong>"Used" does not mean "completely specified".</strong> A weak contract can depend on a value without describing all of it, and no tool can report a property that nobody has thought of.</p>
+<h2>Values that no contract describes</h2>
+<p>Every value of the analyzed members is used by a contract.</p>
+<h2>What the proofs rely on</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th scope="col">Member</th><th scope="col">State</th><th scope="col">Source</th></tr>
+<tr><td><code>Bank.Program.Main()</code></td><td>[NotVerified]: its contract is not proved</td><td><a href="#Program.cs%3A7">Program.cs:7</a></td></tr>
+</table></div>
+<h2>Definitions to read</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th scope="col">Member</th><th scope="col">State</th><th scope="col">Source</th></tr>
+<tr><td><code>Bank.Account.Balance</code></td><td>pure, without ensures: only a reader or a test can check it</td><td><a href="#Account.cs%3A12">Account.cs:12</a></td></tr>
+</table></div>
+<h2>Other members that are not analyzed</h2>
+<p>None.</p>
+<details><summary>The other analyzed members</summary>
+<h2>Members without any gap</h2>
+<div class="scroll" tabindex="0"><table>
+<tr><th scope="col">Member</th><th scope="col">State</th><th scope="col">Source</th></tr>
+<tr><td><code>Bank.Account.Account()</code></td><td>0 values used</td><td><a href="#Account.cs%3A14">Account.cs:14</a></td></tr>
+<tr><td><code>Bank.Account.Deposit(int)</code></td><td>1 value used</td><td><a href="#Account.cs%3A19">Account.cs:19</a></td></tr>
+<tr><td><code>Bank.Account.TryWithdraw(int)</code></td><td>3 values used</td><td><a href="#Account.cs%3A28">Account.cs:28</a></td></tr>
+</table></div>
+</details>
+<h2>Sources</h2>
+<details open><summary>Account.cs</summary>
+<pre tabindex="0" aria-label="Account.cs"><span id="Account.cs:1"><a class="number" href="#Account.cs%3A1">1</a>namespace Bank;
+</span><span id="Account.cs:2"><a class="number" href="#Account.cs%3A2">2</a>
+</span><span id="Account.cs:3"><a class="number" href="#Account.cs%3A3">3</a>/// &lt;summary&gt;An account that can never be overdrawn: the compiler proves it.&lt;/summary&gt;
+</span><span id="Account.cs:4"><a class="number" href="#Account.cs%3A4">4</a>public sealed class Account
+</span><span id="Account.cs:5"><a class="number" href="#Account.cs%3A5">5</a>{
+</span><span id="Account.cs:6"><a class="number" href="#Account.cs%3A6">6</a>    public const int Limit = 1_000_000;
+</span><span id="Account.cs:7"><a class="number" href="#Account.cs%3A7">7</a>
+</span><span id="Account.cs:8"><a class="number" href="#Account.cs%3A8">8</a>    private int _balance;
+</span><span id="Account.cs:9"><a class="number" href="#Account.cs%3A9">9</a>
+</span><span id="Account.cs:10"><a class="number" href="#Account.cs%3A10">10</a>    invariant 0 &lt;= _balance &amp;&amp; _balance &lt;= Limit;
+</span><span id="Account.cs:11"><a class="number" href="#Account.cs%3A11">11</a>
+</span><span id="Account.cs:12"><a class="number" href="#Account.cs%3A12">12</a>    public pure int Balance =&gt; <span class="out" title="not analyzed: no postcondition">_balance</span>;
+</span><span id="Account.cs:13"><a class="number" href="#Account.cs%3A13">13</a>
+</span><span id="Account.cs:14"><a class="number" href="#Account.cs%3A14">14</a>    public Account()
+</span><span id="Account.cs:15"><a class="number" href="#Account.cs%3A15">15</a>        ensures Balance == 0
+</span><span id="Account.cs:16"><a class="number" href="#Account.cs%3A16">16</a>    {
+</span><span id="Account.cs:17"><a class="number" href="#Account.cs%3A17">17</a>    }
+</span><span id="Account.cs:18"><a class="number" href="#Account.cs%3A18">18</a>
+</span><span id="Account.cs:19"><a class="number" href="#Account.cs%3A19">19</a>    public void Deposit(int amount)
+</span><span id="Account.cs:20"><a class="number" href="#Account.cs%3A20">20</a>        requires 0 &lt; amount &amp;&amp; amount &lt;= Limit - Balance otherwise ArgumentOutOfRangeException
+</span><span id="Account.cs:21"><a class="number" href="#Account.cs%3A21">21</a>        modifies this
+</span><span id="Account.cs:22"><a class="number" href="#Account.cs%3A22">22</a>        ensures Balance == old(Balance) + amount
+</span><span id="Account.cs:23"><a class="number" href="#Account.cs%3A23">23</a>    {
+</span><span id="Account.cs:24"><a class="number" href="#Account.cs%3A24">24</a>        <span class="used" title="used by a contract">_balance += amount</span>;
+</span><span id="Account.cs:25"><a class="number" href="#Account.cs%3A25">25</a>    }
+</span><span id="Account.cs:26"><a class="number" href="#Account.cs%3A26">26</a>
+</span><span id="Account.cs:27"><a class="number" href="#Account.cs%3A27">27</a>    /// &lt;summary&gt;The balance does not change when the amount is too big.&lt;/summary&gt;
+</span><span id="Account.cs:28"><a class="number" href="#Account.cs%3A28">28</a>    public bool TryWithdraw(int amount)
+</span><span id="Account.cs:29"><a class="number" href="#Account.cs%3A29">29</a>        requires amount &gt; 0 otherwise ArgumentOutOfRangeException
+</span><span id="Account.cs:30"><a class="number" href="#Account.cs%3A30">30</a>        modifies this
+</span><span id="Account.cs:31"><a class="number" href="#Account.cs%3A31">31</a>        ensures result == (old(Balance) &gt;= amount)
+</span><span id="Account.cs:32"><a class="number" href="#Account.cs%3A32">32</a>        ensures Balance == (result ? old(Balance) - amount : old(Balance))
+</span><span id="Account.cs:33"><a class="number" href="#Account.cs%3A33">33</a>    {
+</span><span id="Account.cs:34"><a class="number" href="#Account.cs%3A34">34</a>#if !BUG
+</span><span id="Account.cs:35"><a class="number" href="#Account.cs%3A35">35</a>        if (amount &gt; _balance)
+</span><span id="Account.cs:36"><a class="number" href="#Account.cs%3A36">36</a>            return <span class="used" title="used by a contract">false</span>;
+</span><span id="Account.cs:37"><a class="number" href="#Account.cs%3A37">37</a>#endif
+</span><span id="Account.cs:38"><a class="number" href="#Account.cs%3A38">38</a>
+</span><span id="Account.cs:39"><a class="number" href="#Account.cs%3A39">39</a>        <span class="used" title="used by a contract">_balance -= amount</span>;
+</span><span id="Account.cs:40"><a class="number" href="#Account.cs%3A40">40</a>        return <span class="used" title="used by a contract">true</span>;
+</span><span id="Account.cs:41"><a class="number" href="#Account.cs%3A41">41</a>    }
+</span><span id="Account.cs:42"><a class="number" href="#Account.cs%3A42">42</a>}
+</span><span id="Account.cs:43"><a class="number" href="#Account.cs%3A43">43</a>
+</span></pre></details>
+<details open><summary>Program.cs</summary>
+<pre tabindex="0" aria-label="Program.cs"><span id="Program.cs:1"><a class="number" href="#Program.cs%3A1">1</a>namespace Bank;
+</span><span id="Program.cs:2"><a class="number" href="#Program.cs%3A2">2</a>
+</span><span id="Program.cs:3"><a class="number" href="#Program.cs%3A3">3</a>/// &lt;summary&gt;Outside of the proofs, like the code of a project that does not use the contracts: the guards protect the account from it.&lt;/summary&gt;
+</span><span id="Program.cs:4"><a class="number" href="#Program.cs%3A4">4</a>[NotVerified]
+</span><span id="Program.cs:5"><a class="number" href="#Program.cs%3A5">5</a>public static class Program
+</span><span id="Program.cs:6"><a class="number" href="#Program.cs%3A6">6</a>{
+</span><span id="Program.cs:7"><a class="number" href="#Program.cs%3A7">7</a>    public static void <span class="out" title="not analyzed: [NotVerified]">Main</span>()
+</span><span id="Program.cs:8"><a class="number" href="#Program.cs%3A8">8</a>    {
+</span><span id="Program.cs:9"><a class="number" href="#Program.cs%3A9">9</a>        var account = new Account();
+</span><span id="Program.cs:10"><a class="number" href="#Program.cs%3A10">10</a>        account.Deposit(100);
+</span><span id="Program.cs:11"><a class="number" href="#Program.cs%3A11">11</a>        Console.WriteLine($&quot;30 withdrawn: {account.TryWithdraw(30)}, balance {account.Balance}&quot;);
+</span><span id="Program.cs:12"><a class="number" href="#Program.cs%3A12">12</a>        Console.WriteLine($&quot;90 withdrawn: {account.TryWithdraw(90)}, balance {account.Balance}&quot;);
+</span><span id="Program.cs:13"><a class="number" href="#Program.cs%3A13">13</a>
+</span><span id="Program.cs:14"><a class="number" href="#Program.cs%3A14">14</a>        try
+</span><span id="Program.cs:15"><a class="number" href="#Program.cs%3A15">15</a>        {
+</span><span id="Program.cs:16"><a class="number" href="#Program.cs%3A16">16</a>            account.Deposit(-5);
+</span><span id="Program.cs:17"><a class="number" href="#Program.cs%3A17">17</a>        }
+</span><span id="Program.cs:18"><a class="number" href="#Program.cs%3A18">18</a>        catch (ArgumentOutOfRangeException)
+</span><span id="Program.cs:19"><a class="number" href="#Program.cs%3A19">19</a>        {
+</span><span id="Program.cs:20"><a class="number" href="#Program.cs%3A20">20</a>            Console.WriteLine(&quot;A negative deposit is refused&quot;);
+</span><span id="Program.cs:21"><a class="number" href="#Program.cs%3A21">21</a>        }
+</span><span id="Program.cs:22"><a class="number" href="#Program.cs%3A22">22</a>    }
+</span><span id="Program.cs:23"><a class="number" href="#Program.cs%3A23">23</a>}
+</span><span id="Program.cs:24"><a class="number" href="#Program.cs%3A24">24</a>
+</span></pre></details>
+</body>
+</html>

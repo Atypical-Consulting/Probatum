@@ -52,6 +52,8 @@
     <Content Include="buildMultiTargeting\**\*.*" PackagePath="buildMultiTargeting\" />
     <Content Include="..\Microsoft.Net.Compilers.Toolset\AnyCpu\build\Microsoft.Net.Compilers.Toolset.props" PackagePath="build\Probatum.Toolset.props" />
     <Content Include="..\..\Verifier\restore-solver.cs" PackagePath="tools\restore-solver.cs" />
+    <Content Include="..\..\Verifier\coverage-report.cs" PackagePath="tools\coverage-report.cs" />
+    <Content Include="..\..\Verifier\build\Probatum.Coverage.targets" PackagePath="build\Probatum.Coverage.targets" />
     <Content Include="README.md" PackagePath="\" />
   </ItemGroup>
 

@@ -1,0 +1,31 @@
+<!-- Licensed to the .NET Foundation under one or more agreements. The .NET Foundation licenses this file to you under the MIT license. See the LICENSE file in the project root for more information. -->
+<Project>
+  <!-- <VerifyContractsCoverage>true</VerifyContractsCoverage> reports the values that no contract describes, and writes a page that shows them. -->
+  <Target Name="ProbatumCoverage" BeforeTargets="CoreCompile" Condition="'$(VerifyContracts)' == 'true' and '$(VerifyContractsCoverage)' == 'true'">
+    <PropertyGroup>
+      <!-- The intermediate folder is only known when the targets run. -->
+      <_ProbatumCoverageFolder>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'probatum-coverage'))</_ProbatumCoverageFolder>
+      <_ProbatumCoveragePage>$([MSBuild]::NormalizePath('$(_ProbatumCoverageFolder)', 'index.html'))</_ProbatumCoveragePage>
+      <!-- A space would separate two features: the compiler reads "%20". -->
+      <Features>$(Features);contractsCoverage=$(_ProbatumCoverageFolder.Replace(' ', '%2520'))</Features>
+    </PropertyGroup>
+    <ItemGroup>
+      <!-- Without the page, a project that is up to date is compiled again. -->
+      <CustomAdditionalCompileOutputs Include="$(_ProbatumCoveragePage)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Two projects that build the script at the same time can disturb each other: the second attempt finds it ready. A page that cannot be written is only a warning. -->
+  <Target Name="ProbatumCoveragePage" AfterTargets="CoreCompile" DependsOnTargets="ProbatumCoverage" Inputs="@(IntermediateAssembly)" Outputs="$(_ProbatumCoveragePage)"
+          Condition="'$(VerifyContracts)' == 'true' and '$(VerifyContractsCoverage)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_ProbatumDotnet>$(DOTNET_HOST_PATH)</_ProbatumDotnet>
+      <_ProbatumDotnet Condition="'$(_ProbatumDotnet)' == ''">dotnet</_ProbatumDotnet>
+      <_ProbatumCoverageCommand>&quot;$(_ProbatumDotnet)&quot; run --file &quot;$(ProbatumCoverageScript)&quot; -- &quot;$(_ProbatumCoverageFolder)&quot; &quot;$(MSBuildProjectDirectory)&quot; &quot;$(MSBuildProjectName)&quot;</_ProbatumCoverageCommand>
+    </PropertyGroup>
+    <Exec Command="$(_ProbatumCoverageCommand) || $(_ProbatumCoverageCommand)" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_ProbatumCoverageExitCode" />
+    </Exec>
+    <Message Importance="high" Text="Probatum: coverage of the contracts: $(_ProbatumCoveragePage)" Condition="'$(_ProbatumCoverageExitCode)' == '0'" />
+  </Target>
+</Project>

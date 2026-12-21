@@ -32,12 +32,8 @@
     <Exec Command="&quot;$(_ProbatumDotnet)&quot; run --file &quot;$(MSBuildThisFileDirectory)../tools/restore-solver.cs&quot; -- &quot;$(ProbatumSolverDirectory.TrimEnd('/'))&quot;" />
   </Target>
 
-  <!-- <VerifyContractsCoverage>true</VerifyContractsCoverage> reports the values that no contract describes. The intermediate folder is only known when the targets run. -->
-  <Target Name="ProbatumCoverage" BeforeTargets="CoreCompile" Condition="'$(VerifyContracts)' == 'true' and '$(VerifyContractsCoverage)' == 'true'">
-    <PropertyGroup>
-      <_ProbatumCoverageFolder>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'probatum-coverage'))</_ProbatumCoverageFolder>
-      <!-- A space would separate two features: the compiler reads "%20". -->
-      <Features>$(Features);contractsCoverage=$(_ProbatumCoverageFolder.Replace(' ', '%2520'))</Features>
-    </PropertyGroup>
-  </Target>
+  <PropertyGroup>
+    <ProbatumCoverageScript>$(MSBuildThisFileDirectory)../tools/coverage-report.cs</ProbatumCoverageScript>
+  </PropertyGroup>
+  <Import Project="Probatum.Coverage.targets" />
 </Project>

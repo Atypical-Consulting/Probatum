@@ -14,12 +14,8 @@
     <Using Include="Probatum.Contracts.ContractFunctions" Static="true" />
   </ItemGroup>
 
-  <!-- <VerifyContractsCoverage>true</VerifyContractsCoverage> reports the values that no contract describes. The intermediate folder is only known when the targets run. -->
-  <Target Name="ProbatumCoverage" BeforeTargets="CoreCompile" Condition="'$(VerifyContracts)' == 'true' and '$(VerifyContractsCoverage)' == 'true'">
-    <PropertyGroup>
-      <_ProbatumCoverageFolder>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'probatum-coverage'))</_ProbatumCoverageFolder>
-      <!-- A space would separate two features: the compiler reads "%20". -->
-      <Features>$(Features);contractsCoverage=$(_ProbatumCoverageFolder.Replace(' ', '%2520'))</Features>
-    </PropertyGroup>
-  </Target>
+  <PropertyGroup>
+    <ProbatumCoverageScript>$(MSBuildThisFileDirectory)../coverage-report.cs</ProbatumCoverageScript>
+  </PropertyGroup>
+  <Import Project="Probatum.Coverage.targets" />
 </Project>
