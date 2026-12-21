@@ -368,7 +368,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             var exception = Snapshot(Evaluate(node), "exception");
             CheckNotNull(node, WithValue(node, exception), CurrentContext);
-            Throw(exception, node.Type!, statement);
+
+            // "throw new E()" converts E to System.Exception: the object thrown is still an E, which decides the "catch" and the "throws" clauses.
+            var type = node is BoundConversion { Conversion.IsReference: true, Operand.Type: { } operandType } ? operandType : node.Type!;
+            Throw(exception, type, statement);
         }
 
         /// <summary>Follows an exception to the block that catches it, or to the caller.</summary>
