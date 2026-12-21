@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.0.0...v1.1.0) (2026-12-21)
+
+
+### Added
+
+* **plugin:** add a Claude Code plugin with Probatum skills ([c59c66f](https://github.com/Atypical-Consulting/Probatum/commit/c59c66f5d2b25d1e043d00e1acf3007f11cbe0a2))
+* **website:** complete the social and search metadata ([f575d00](https://github.com/Atypical-Consulting/Probatum/commit/f575d002ef4dfdaa4f9a013ade289e27e37390ce))
+* **website:** give the landing a top bar and stronger visuals ([2c2efb4](https://github.com/Atypical-Consulting/Probatum/commit/2c2efb4a983198edb0b34ba0673b824e64ba156f))
+* **website:** publish llms.txt and a guide for AI agents ([b8d3fec](https://github.com/Atypical-Consulting/Probatum/commit/b8d3fec3c1048a1abd2f627944e039623419f950))
+
+
+### Fixed
+
+* **verifier:** stop crashing on a pure call in a class invariant ([1c7076c](https://github.com/Atypical-Consulting/Probatum/commit/1c7076c21dfa934209abdfb383fefda5fda321bc))
+
+
+### Documentation
+
+* **spec:** document the property pattern after 'is T' in a clause ([c83819a](https://github.com/Atypical-Consulting/Probatum/commit/c83819a7ef74fe0c8339ff391fe0a742b40a12b6))
+* **website:** add a tutorial in eight lessons ([aa68e29](https://github.com/Atypical-Consulting/Probatum/commit/aa68e29ae36eb8e1c330f0184867a2cf651c431f))
+* **website:** say that the package is on nuget.org ([82ac03c](https://github.com/Atypical-Consulting/Probatum/commit/82ac03ccc9bb71d00f3195997b5dd8497398f7f6))
+
 ## 1.0.0 (2026-12-21)
 
 
