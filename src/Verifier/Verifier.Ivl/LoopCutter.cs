@@ -51,7 +51,7 @@ public static class LoopCutter
                 .OfType<Variable>()
                 .Distinct();
 
-            head.Statements.InsertRange(0, [.. modified.Select(v => new Havoc(v)), .. head.Invariants!.Select(i => new Assume(i.Condition))]);
+            head.Statements.InsertRange(0, [.. modified.Select(v => new Havoc(v)), .. head.Invariants!.Select(i => new Assume(i.Condition) { Obligations = i is { Entry: { } entry, Maintained: { } maintained } ? [entry, maintained] : [] })]);
         }
 
         foreach (var (head, _) in loops)
