@@ -523,8 +523,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Check(Expr.Not(Expr.Equal(value, none)), nullDiagnostic, node, context, arguments);
 
             // The arithmetic of the ghost code is not bounded, so that the type of an expression says nothing of its value.
-            if (context.IsGhost && Logic.GetRange(type.Type) is { } range && RemoveConversions(node) is BoundBinaryOperator or BoundUnaryOperator && node.ConstantValueOpt is null)
-                Check(Logic.InRange(value, range), VerificationDiagnostic.OverflowPossible, node, context, type.Type);
+            if (context.IsGhost && node.ConstantValueOpt is null)
+                Check(_logic.GetNumberFacts(value, type.Type), VerificationDiagnostic.OverflowPossible, node, context, type.Type);
 
             if (subset is not null)
                 Check(_logic.GetSubsetCondition(subset, value), VerificationDiagnostic.SubsetConstraintViolation, node, context, subset.Name);

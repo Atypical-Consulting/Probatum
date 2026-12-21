@@ -56,6 +56,37 @@ public static class Arithmetic
         assert unbounded > x;
     }
 
+    // The type of a parameter bounds it, and the type of a ghost variable does not.
+    public static lemma void IsBounded(int x) { }
+
+    public static lemma void AreBounded((int, int) pair, int? option) { }
+
+    public static void GhostArguments()
+    {
+        ghost int max = int.MaxValue;
+        IsBounded(max);
+        ghost int next = max + 1;
+        IsBounded(next);                                  //! OverflowPossible
+    }
+
+    public static void GhostChoice(bool b)
+    {
+        ghost int max = int.MaxValue;
+        IsBounded(b ? max + 1 : max);                     //! OverflowPossible
+    }
+
+    public static void GhostPair()
+    {
+        ghost int max = int.MaxValue;
+        AreBounded((max + 1, 0), null);                   //! OverflowPossible
+    }
+
+    public static void GhostOption()
+    {
+        ghost int max = int.MaxValue;
+        AreBounded((0, 0), max + 1);                      //! OverflowPossible
+    }
+
     public static int FromInteger(integer n) => (int)n;   //! OverflowPossible
 
     public static char Letter(int i)
