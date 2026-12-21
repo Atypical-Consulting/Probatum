@@ -34,10 +34,11 @@ public sealed class CoverageTests
         Assert.Equal(("analyzed", "18:True,18:False,19:True,19:False,19:False"), Read("Components.Forgotten-int--int-"));
         Assert.Equal(("analyzed", "48:True,49:True"), Read("Assignments.Described-int-"));
         Assert.Equal(("noContract", ""), Read("Assignments.NoPostcondition-int-"));
+        Assert.Equal(2, Directory.GetFiles(folder, "Amount.operator*").Length);
 
         (string? State, string Values) Read(string member)
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, member + ".json")));
+            using var document = JsonDocument.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(folder, member + ".*.json"))));
             var root = document.RootElement;
             Assert.Equal(FileName, root.GetProperty("path").GetString());
             return (root.GetProperty("state").GetString(), string.Join(",", root.GetProperty("values").EnumerateArray().Select(v => $"{v.GetProperty("line")}:{v.GetProperty("isUsed")}")));
@@ -46,10 +47,11 @@ public sealed class CoverageTests
 
     /// <summary>The report must not have any influence on the proofs: the solver receives the same questions, and the errors are the same.</summary>
     [Fact]
-    public void ProofsAreTheSameWithTheReport()
+    public async Task ProofsAreTheSameWithTheReport()
     {
-        var expected = Run([]);
+        var withoutReport = Task.Run(() => Run([]));
         var actual = Run([new(Feature, CreateFolder())]);
+        var expected = await withoutReport;
         Assert.NotEmpty(expected.Scripts);
         Assert.Equal(expected.Scripts, actual.Scripts);
         Assert.Equal(expected.Diagnostics, actual.Diagnostics);
@@ -59,7 +61,8 @@ public sealed class CoverageTests
             var folder = CreateFolder();
             var suite = new AcceptanceSuite([.. features, new("contractsDumpSmt", folder)]);
             var trees = suite.Compilation.SyntaxTrees.Where(t => AcceptanceSuite.FileNames.Contains(t.FilePath));
-            var diagnostics = trees.AsParallel().SelectMany(t => AcceptanceSuite.GetDiagnostics(suite.Compilation, t)).Select(d => d.Diagnostic.ToString())
+            // Not in parallel: several files prove the same type, and write its script.
+            var diagnostics = trees.SelectMany(t => AcceptanceSuite.GetDiagnostics(suite.Compilation, t)).Select(d => d.Diagnostic.ToString())
                 .Where(d => !d.Contains("FV0051", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
             return ([.. Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal).Select(f => Path.GetFileName(f) + "\n" + File.ReadAllText(f))], diagnostics);
         }

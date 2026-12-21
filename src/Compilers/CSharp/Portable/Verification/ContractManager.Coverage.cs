@@ -70,7 +70,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 }
             }
 
-            Dump(CoverageFeature, method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), ".json", () => PrintCoverage(subject, location, state, values));
+            // The members are compiled in parallel: each one needs its own file, and the operators + and - have the same letters.
+            var name = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+            int hash = Hash.GetFNVHashCode(method.GetDocumentationCommentId() ?? name);
+            Dump(CoverageFeature, $"{name.Substring(0, Math.Min(name.Length, 100))}.{hash:x8}", ".json", () => PrintCoverage(subject, location, state, values));
         }
 
         /// <summary>The variables that the proofs of the contracts use, or null when the solver does not find a proof again.</summary>

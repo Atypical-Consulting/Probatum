@@ -100,6 +100,13 @@ public static class Assignments
         => a + 1;
 }
 
+// The names of their files must be different.
+public sealed record Amount(int Value)
+{
+    public static int operator +(Amount a, int b) => b;
+    public static int operator -(Amount a, int b) => b;
+}
+
 public static class Memory
 {
     // The invariant of the loop is a step of the proof of the contract.
