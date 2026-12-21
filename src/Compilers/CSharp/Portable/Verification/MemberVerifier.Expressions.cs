@@ -77,8 +77,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         {
             if (!HasEffects(node))
             {
-                CheckWellFormed(node, _scope, CurrentContext);
-                var value = _logic.Translate(node, _scope);
+                CheckWellFormed(node, CurrentScope, CurrentContext);
+                var value = _logic.Translate(node, CurrentScope);
                 AssignPatternVariables(node);
                 return value;
             }
@@ -143,7 +143,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var callee = GetEffectiveCallee(node);
             if (callee is null)
             {
-                var inner = _scope with { Values = AddValues(_scope.Values, operands, values) };
+                var inner = CurrentScope with { Values = AddValues(CurrentScope.Values, operands, values) };
                 CheckWellFormed(node, inner, CurrentContext);
                 var value = _logic.Translate(node, inner);
                 AssignPatternVariables(node);
@@ -163,7 +163,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var receiver = instance is null ? null : values[0];
             if (instance is not null)
             {
-                CheckNotNull(instance, _scope with { Values = AddValues(_scope.Values, operands, values) }, CurrentContext);
+                CheckNotNull(instance, CurrentScope with { Values = AddValues(CurrentScope.Values, operands, values) }, CurrentContext);
                 operands = operands.RemoveAt(0);
                 values = values.RemoveAt(0);
             }
@@ -192,7 +192,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return result;
         }
 
-        private Scope WithValue(BoundExpression node, Expr value) => _scope with { Values = AddValues(_scope.Values, [node], [value]) };
+        private Scope WithValue(BoundExpression node, Expr value) => CurrentScope with { Values = AddValues(CurrentScope.Values, [node], [value]) };
 
         /// <summary>Evaluates one of two expressions.</summary>
         private Expr Choose(Expr condition, Sort sort, Func<Expr> consequence, Func<Expr> alternative)
@@ -222,7 +222,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 if (_logic.TakePatternVariable(local) is { } value)
                 {
-                    Assign(_logic.GetLocal(local, _scope), value);
+                    Assign(_logic.GetLocal(local, CurrentScope), value);
                     AddLocal(local);
                 }
             }
@@ -310,10 +310,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             switch (node)
             {
                 case BoundLocal { LocalSymbol: { RefKind: RefKind.None } local }:
-                    return new Target(node) { Variable = _logic.GetLocal(local, _scope), Type = local.TypeWithAnnotations, Subset = _contracts.GetSubsetType(local) };
+                    return new Target(node) { Variable = _logic.GetLocal(local, CurrentScope), Type = local.TypeWithAnnotations, Subset = _contracts.GetSubsetType(local) };
 
                 case BoundParameter { ParameterSymbol: var parameter }:
-                    return new Target(node) { Variable = (Variable)_scope.Variables[parameter], Type = parameter.TypeWithAnnotations, Subset = _contracts.GetSubsetType(parameter) };
+                    return new Target(node) { Variable = (Variable)CurrentScope.Variables[parameter], Type = parameter.TypeWithAnnotations, Subset = _contracts.GetSubsetType(parameter) };
 
                 case BoundDiscardExpression:
                     return new Target(node) { Type = TypeWithAnnotations.Create(node.Type, NullableAnnotation.Annotated) };
@@ -409,9 +409,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (_contracts.IsPure(getter))
             {
                 if (RequireContract(node, getter))
-                    CheckCall(node, _contracts.GetEffectiveContract(getter), target.Reference, target.Arguments, target.ArgumentNodes, _scope, CurrentContext);
+                    CheckCall(node, _contracts.GetEffectiveContract(getter), target.Reference, target.Arguments, target.ArgumentNodes, CurrentScope, CurrentContext);
 
-                return _logic.Call(node.Syntax, getter, target.Reference, target.Arguments, _scope);
+                return _logic.Call(node.Syntax, getter, target.Reference, target.Arguments, CurrentScope);
             }
 
             return EmitCall(node, getter, target.Reference, target.Arguments, target.ArgumentNodes, [])!;
@@ -435,7 +435,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             // A variable or a field of the ghost code is a mathematical value.
             bool isGhostVariable = target.Node is BoundLocal { LocalSymbol: var local } && (_isGhost || _contracts.IsDeclaredGhost(local))
                 || target.Field is { } ghost && _contracts.IsDeclaredGhost(ghost);
-            CheckValue(node, value, target.Type, target.Subset, _scope, new Context(_isGhost && !isGhostVariable));
+            CheckValue(node, value, target.Type, target.Subset, CurrentScope, new Context(_isGhost && !isGhostVariable));
             if (target.Variable is { } variable)
             {
                 Assign(variable, value);
@@ -491,8 +491,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
             else
             {
-                CheckOperator(node, node.Operator.Kind, left, right, node.Operator.ReturnType, CurrentContext);
-                result = _logic.ApplyBinary(node, node.Operator.Kind, left, right, node.Operator.LeftType, node.Operator.ReturnType);
+                CheckOperator(node, node.Operator.Kind, left, right, node.Operator.ReturnType, CurrentScope, CurrentContext);
+                result = _logic.ApplyBinary(node, node.Operator.Kind, left, right, node.Operator.LeftType, node.Operator.ReturnType, CurrentScope.IsCompiled);
             }
 
             if (node.FinalConversion is not null)
@@ -519,14 +519,24 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var target = EvaluateTarget(node.Operand, isStable: true);
             var value = Read(target, node.Operand);
-            if (value.Sort != Sort.Int)
+            if (value.Sort != Sort.Int && value.Sort != Sort.Real)
                 throw Logic.Unsupported(node, "this operator");
 
             var kind = node.OperatorKind.Operator();
-            var result = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + Expr.Int(1) : value - Expr.Int(1);
-            CheckOverflow(node, result, node.Type, CurrentContext);
-            if (Logic.IsUnchecked(node.Syntax))
-                result = Logic.Wrap(result, node.Type);
+            var one = value.Sort == Sort.Int ? Expr.Int(1) : _logic.GetDecimal(1);
+            var result = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + one : value - one;
+            if (value.Sort == Sort.Real)
+            {
+                CheckDecimal(node, result, node.Type, CurrentScope, CurrentContext);
+                if (CurrentScope.IsCompiled)
+                    result = Logic.Round(result);
+            }
+            else
+            {
+                CheckOverflow(node, result, node.Type, CurrentContext);
+                if (Logic.IsUnchecked(node.Syntax))
+                    result = Logic.Wrap(result, node.Type);
+            }
 
             var used = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PostfixDecrement ? value : result;
             if (isUsed)
@@ -677,7 +687,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Reject(VerificationDiagnostic.WriteInPureMethod, node.Syntax.Location);
 
             for (int i = 0; i < values.Length; i++)
-                CheckValue(nodes[i], values[i], type.ElementTypeWithAnnotations, subset: null, _scope, CurrentContext);
+                CheckValue(nodes[i], values[i], type.ElementTypeWithAnnotations, subset: null, CurrentScope, CurrentContext);
 
             values = values.SelectAsArray(v => Snapshot(v));
             var result = Allocate(type);
@@ -714,7 +724,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>Continues in the case when its pattern matches. The execution goes to <paramref name="next"/> otherwise.</summary>
         private void EnterCase(Expr value, TypeSymbol type, BoundPattern pattern, BoundExpression? when, Block next)
         {
-            var match = _logic.Match(value, type, pattern, _scope);
+            var match = _logic.Match(value, type, pattern, CurrentScope);
             var origin = _block;
             MoveTo(CreateBlock("case"));
             Assume(match);
@@ -723,7 +733,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 if (_logic.TakePatternVariable(local) is { } part)
                 {
-                    Assign(_logic.GetLocal(local, _scope), part);
+                    Assign(_logic.GetLocal(local, CurrentScope), part);
                     AddLocal(local);
                 }
             }

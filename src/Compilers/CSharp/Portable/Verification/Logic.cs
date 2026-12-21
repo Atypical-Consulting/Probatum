@@ -92,6 +92,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case var integral when GetRange(integral) is not null:
                     return Sort.Int;
 
+                case SpecialType.System_Decimal:
+                    return Sort.Real;
+
                 case SpecialType.System_Nullable_T:
                     return GetNullable(type).Sort;
             }
@@ -146,6 +149,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal static Expr InRange(Expr value, (BigInteger Low, BigInteger High) range)
             => Expr.And(Expr.Int(range.Low) <= value, value <= Expr.Int(range.High));
 
+        /// <summary>The real number is a value of the type <c>decimal</c>.</summary>
+        internal static Expr IsDecimal(Expr value) => Expr.And(IsInDecimalRange(value), Expr.Equal(Round(value), value));
+
+        internal static Expr IsInDecimalRange(Expr value) => Expr.And(Expr.Real(decimal.MinValue) <= value, value <= Expr.Real(decimal.MaxValue));
+
+        /// <summary>The value that an operator of <c>decimal</c> gives when <paramref name="exact"/> is its mathematical result.</summary>
+        internal static Expr Round(Expr exact) => Expr.Apply("decimal.round<Real>", Sort.Real, exact);
+
+        private readonly HashSet<string> _decimals = [];
+
+        internal Expr GetDecimal(decimal value)
+        {
+            var literal = Expr.Real(value);
+            if (_decimals.Add(literal.ToString()))
+                Program.Axioms.Add(Expr.Equal(Round(literal), literal));
+
+            return literal;
+        }
+
         /// <summary>The name of a sort inside of the name of a datatype, whose brackets would be read as templates.</summary>
         private static string Mangle(Sort sort) => sort.ToString().Replace('<', '{').Replace('>', '}').Replace(',', ';');
 
@@ -184,6 +206,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var sort = GetSort(type, syntax);
             return sort == Sort.Int ? Expr.Int(0)
                 : sort == Sort.Bool ? Expr.False
+                : sort == Sort.Real ? Expr.Real(0)
                 : sort == Ref ? Null
                 : sort == Str ? NullString
                 : sort.Name switch
@@ -402,6 +425,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (GetRange(symbol) is { } range)
                 return isGhost ? Expr.True : InRange(value, range);
 
+            if (symbol.SpecialType == SpecialType.System_Decimal)
+                return isGhost ? Expr.True : IsDecimal(value);
+
             if (symbol.SpecialType == SpecialType.System_String)
                 return isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, NullString)) : Expr.True;
 
@@ -462,6 +488,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The part of <see cref="GetFacts"/> that a value of the ghost code may not satisfy, because its numbers are not bounded.</summary>
         internal Expr GetNumberFacts(Expr value, TypeSymbol type)
             => GetRange(type) is { } range ? InRange(value, range)
+                : type.SpecialType == SpecialType.System_Decimal ? IsDecimal(value)
                 : type.IsTupleType ? Expr.And(GetTuple(type).Items.Zip(
                     ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations, (i, t) => GetNumberFacts(Expr.Apply(i.Name, i.Sort, value), t.Type)))
                 : type.IsNullableType() && GetNullable(type) is var (_, none, _, content)
