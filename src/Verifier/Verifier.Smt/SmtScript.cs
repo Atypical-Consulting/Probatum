@@ -11,21 +11,35 @@ namespace Verifier.Smt;
 
 /// <summary>A question for the solver, with the commands that come before it.</summary>
 /// <param name="Values">The terms to evaluate when the proof fails.</param>
-public sealed record SmtQuery(string Commands, int Id, ImmutableArray<(string Name, string Term)> Values);
+public sealed record SmtQuery(string Commands, int Id, ImmutableArray<(string Name, string Term)> Values)
+{
+    /// <summary>The named facts that the question can use.</summary>
+    public ImmutableArray<string> Facts { get; init; } = [];
+
+    public string Check => GetCheck(Facts);
+
+    /// <summary>The same question, with a part of the named facts.</summary>
+    public static string GetCheck(ImmutableArray<string> facts) => facts.IsEmpty ? "(check-sat)" : $"(check-sat-assuming ({string.Join(" ", facts)}))";
+}
 
 /// <summary>What the solver receives for a program: a common part, then one query for each obligation.</summary>
 public sealed class SmtScript
 {
     public string Header { get; }
+    public long ResourceLimit { get; }
     public ImmutableArray<SmtQuery> Queries { get; }
+
+    /// <summary>The facts that have a name in the script, which the solver gives when a proof has used them. Empty without the cores.</summary>
+    public ImmutableDictionary<string, Fact> NamedFacts { get; }
 
     /// <param name="seed">The random seed of the solver. It is constant, except in the tests that check the stability of the proofs.</param>
     /// <param name="excludedAxiom">For the tests: an axiom of the prelude to leave out.</param>
-    public SmtScript(IvlProgram program, long resourceLimit, int seed = 0, string? excludedAxiom = null)
+    /// <param name="explained">Only asks the questions that it accepts, and which facts their proofs need. The script of a verification asks all of them, without this parameter.</param>
+    public SmtScript(IvlProgram program, long resourceLimit, int seed = 0, string? excludedAxiom = null, Func<int, bool>? explained = null)
     {
         var conditions = program.Procedures.Select(p => (p.Name, Condition: VcGenerator.Generate(p))).ToList();
         var expressions = program.Axioms.Concat(conditions.SelectMany(c => c.Condition.Blocks).SelectMany(
-            b => b.Facts.Add(b.Entry).Concat(b.Obligations.SelectMany(o => o.Assumptions.Add(o.Goal).Concat(o.Values.Select(v => v.Value)))))).ToList();
+            b => b.Facts.Select(f => f.Condition).Append(b.Entry).Concat(b.Obligations.SelectMany(o => o.Assumptions.Select(a => a.Condition).Append(o.Goal).Concat(o.Values.Select(v => v.Value)))))).ToList();
 
         var sorts = new HashSet<Sort>();
         var functions = new HashSet<string>();
@@ -38,6 +52,8 @@ public sealed class SmtScript
 
         var (declarations, axioms) = Prelude.Instance.Instantiate(sorts, functions, [.. program.Datatypes.Select(d => d.Sort.ToString())], excludedAxiom);
         var header = new StringBuilder();
+        if (explained is not null)
+            header.AppendLine("(set-option :produce-unsat-cores true)");
 
         // The triggers of the prelude and of the translator decide of the instantiations: the model based ones would make
         // the proofs depend on the search.
@@ -69,11 +85,15 @@ public sealed class SmtScript
             header.AppendLine($"(assert {axiom})");
 
         Header = header.ToString();
+        ResourceLimit = resourceLimit;
 
         var queries = ImmutableArray.CreateBuilder<SmtQuery>();
+        var names = ImmutableDictionary.CreateBuilder<string, Fact>();
+        var scope = new List<string>();
         var commands = new StringBuilder();
         foreach (var (name, condition) in conditions)
         {
+            scope.Clear();
             commands.AppendLine($"; {name.Replace('\n', ' ')}").AppendLine("(push)");
             foreach (var variable in condition.Variables)
                 commands.AppendLine($"(declare-const {variable} {Print(variable.Sort)})");
@@ -94,29 +114,49 @@ public sealed class SmtScript
                     }
 
                     int known = 0;
+                    int outer = scope.Count;
                     foreach (var obligation in block.Obligations)
                     {
                         foreach (var assumption in obligation.Assumptions.Skip(known))
-                            add(assumption);
+                            addFact(assumption);
 
                         known = obligation.Assumptions.Length;
+                        if (explained is not null && !explained(obligation.Id))
+                            continue;
+
                         commands.AppendLine("(push)");
                         add(Expr.Not(obligation.Goal));
-                        queries.Add(new SmtQuery(commands.ToString(), obligation.Id, [.. obligation.Values.Select(v => (v.Name, v.Value.ToString()))]));
+                        queries.Add(new SmtQuery(commands.ToString(), obligation.Id, [.. obligation.Values.Select(v => (v.Name, v.Value.ToString()))]) { Facts = [.. scope] });
                         commands.Clear().AppendLine("(pop)");
                     }
 
                     commands.AppendLine("(pop)");
+                    scope.RemoveRange(outer, scope.Count - outer);
                 }
 
                 foreach (var fact in block.Facts)
-                    add(fact);
+                    addFact(fact);
             }
 
             commands.AppendLine("(pop)");
         }
 
         Queries = queries.ToImmutable();
+        NamedFacts = names.ToImmutable();
+
+        void addFact(Fact fact)
+        {
+            if (explained is null || fact is { Source: null, Obligations.IsEmpty: true } || fact.Condition == Expr.True)
+            {
+                add(fact.Condition);
+                return;
+            }
+
+            var name = $"fact!{names.Count}";
+            names.Add(name, fact);
+            scope.Add(name);
+            commands.AppendLine($"(declare-const {name} Bool)").AppendLine($"(assert (=> {name} {fact.Condition}))");
+        }
 
         void add(Expr formula)
         {
@@ -150,5 +190,5 @@ public sealed class SmtScript
 
     /// <summary>A file that the command line of the solver can run.</summary>
     public override string ToString()
-        => Header + string.Concat(Queries.Select(q => $"{q.Commands}(check-sat) ; obligation {q.Id}\n"));
+        => Header + string.Concat(Queries.Select(q => $"{q.Commands}{q.Check} ; obligation {q.Id}\n"));
 }

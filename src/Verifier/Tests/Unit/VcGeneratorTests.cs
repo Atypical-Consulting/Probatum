@@ -141,4 +141,30 @@ public class VcGeneratorTests
               (block leave (assume (not (< j n))) (assign (i Int) (+ i 1)) (goto outer))
               (block exit (assume (not (< i n))) (assert 5 (= j 0)) (assert 6 (= k 7)) (goto))))
             """));
+
+    /// <summary>The unused value has the same assignment as the used one: only the proof separates them.</summary>
+    [Theory]
+    [InlineData("(assert 1 (= y 1))", ".source.1")]
+    [InlineData("(assert 1 (= z 1))", ".source.2")]
+    [InlineData("(assert 1 (= (+ y z) 2))", ".source.1 .source.2")]
+    [InlineData("(assert 1 (= 1 1))", "")]
+    public void CoreGivesTheValuesThatTheProofUses(string assertion, string expected)
+        => Assert.Equal(expected, GetUsed($"""
+            (program test (procedure test
+              (block entry (assign (.source.1 Int) 1) (assign (y Int) .source.1) (assign (.source.2 Int) 1) (assign (z Int) .source.2) (goto end))
+              (block end {assertion} (goto))))
+            """, f => f.Source is { } source ? [source] : []));
+
+    /// <summary>An assertion that becomes a hypothesis, and the invariant of a loop, are known by the obligations that prove them.</summary>
+    [Fact]
+    public void CoreGivesTheStepsOfTheProof()
+        => Assert.Equal("1 2", GetUsed(Loop.Replace("STEP", "1"), f => f.Obligations.Select(o => o.ToString())));
+
+    private static string GetUsed(string program, Func<Fact, IEnumerable<string>> select)
+        => string.Join(" ", SmtSolver.Run(Solver.Path, new SmtScript(Solver.Parse(program), SmtSolver.DefaultResourceLimit, explained: _ => true), CancellationToken.None)
+            .SelectMany(r => r.Used).SelectMany(select).Distinct().Order(StringComparer.Ordinal));
+
+    [Fact]
+    public void ScriptOfAVerificationHasNoCore()
+        => Assert.DoesNotContain("named", new SmtScript(Solver.Parse(Loop.Replace("STEP", "1")), SmtSolver.DefaultResourceLimit).ToString());
 }

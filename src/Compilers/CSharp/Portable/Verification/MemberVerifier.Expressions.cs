@@ -78,7 +78,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (!HasEffects(node))
             {
                 CheckWellFormed(node, CurrentScope, CurrentContext);
-                var value = _logic.Translate(node, CurrentScope);
+                var value = _logic.Translate(node, WithTracking(CurrentScope));
                 AssignPatternVariables(node);
                 return value;
             }
@@ -154,7 +154,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 var inner = CurrentScope with { Values = AddValues(CurrentScope.Values, operands, values) };
                 CheckWellFormed(node, inner, CurrentContext);
-                var value = _logic.Translate(node, inner);
+                var value = _logic.Translate(node, WithTracking(inner));
                 AssignPatternVariables(node);
                 return value;
             }
@@ -486,6 +486,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (target.Node is BoundDiscardExpression)
                 return;
 
+            value = Track(node, value);
             if (target.Setter is not null || target.Getter is not null)
             {
                 if (target.Setter is not { } setter)
