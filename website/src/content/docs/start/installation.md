@@ -7,9 +7,7 @@ sidebar:
 
 Probatum ships as one NuGet package, `Probatum`. It replaces the C# compiler of the project, adds the assembly `Probatum.Contracts` (attributes, mathematical types, prelude of contracts) and installs the solver on the first build.
 
-:::note
-The package is not published on nuget.org yet. Until it is, use a local build of the package from a local NuGet source.
-:::
+The package is on [nuget.org](https://www.nuget.org/packages/Probatum).
 
 ## Requirements
 
