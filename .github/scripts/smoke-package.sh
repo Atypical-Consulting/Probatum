@@ -22,6 +22,27 @@ cat > "$work/nuget.config" << XML
 XML
 mkdir "$work/app"
 cp "$repository"/samples/Bank/*.cs "$work/app/"
+# Statements of the specification inside a body, which the .NET analyzers of the project also read.
+cat > "$work/app/Sum.cs" << 'CS'
+public static class Sum
+{
+    public static int UpTo(int n)
+        requires 0 <= n && n <= 1000
+        ensures result == n * (n + 1) / 2
+    {
+        ghost int start = n;
+        int total = 0;
+        for (int i = 1; i <= n; i++)
+            invariant 1 <= i && i <= n + 1
+            invariant total == (i - 1) * i / 2
+        {
+            total += i;
+        }
+        assert start == n;
+        return total;
+    }
+}
+CS
 cat > "$work/app/app.csproj" << XML
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -30,6 +51,7 @@ cat > "$work/app/app.csproj" << XML
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <VerifyContracts>true</VerifyContracts>
+    <AnalysisLevel>latest-all</AnalysisLevel>
     <ProbatumSolverDirectory>$work/z3/</ProbatumSolverDirectory>
     <DefineConstants Condition="'\$(Bug)' == 'true'">\$(DefineConstants);BUG</DefineConstants>
   </PropertyGroup>
