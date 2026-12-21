@@ -1109,7 +1109,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | --- | --- |
 | `%` de `double` et `float`, leurs conversions depuis et vers `decimal` et `integer`, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
-| opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
+| opérateur défini par l’utilisateur sur des valeurs nullables ou sur un composant d’un tuple comparé avec `==`, déconstruction imbriquée, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
 | conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |

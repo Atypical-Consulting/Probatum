@@ -166,7 +166,16 @@ internal sealed class ProgramGenerator(int seed)
             case 19 when TryVariable(s_tuples.Contains, out var tuple):
                 var parts = GetParts(tuple.Type);
                 var names = parts.Select(_ => NewName("d")).ToArray();
-                Line($"var ({string.Join(", ", names)}) = {tuple.Name};");
+                if (tuple.Type == "(int, int)" && Chance(60))
+                {
+                    parts = [Pick("int", "long", "double"), Pick("int", "decimal", "int?")];
+                    Line($"({parts[0]} {names[0]}, {parts[1]} {names[1]}) = {tuple.Name};");
+                }
+                else
+                {
+                    Line($"var ({string.Join(", ", names)}) = {tuple.Name};");
+                }
+
                 _variables.AddRange(names.Zip(parts));
                 break;
 
@@ -176,10 +185,10 @@ internal sealed class ProgramGenerator(int seed)
 
             case 21 when TryVariable(t => t == "int[]", out var items):
                 var item = NewName("x");
-                Line($"foreach (int {item} in {items.Name})");
+                Line($"foreach ({Pick("int", "int", "long", "double", "decimal")} {item} in {items.Name})");
                 Line("{");
                 if (TryVariable(t => t is "long" or "bool", out var sum))
-                    Line(sum.Type == "long" ? $"{sum.Name} += {item};" : $"{sum.Name} |= {item} > 1;");
+                    Line(sum.Type == "long" ? $"{sum.Name} += (long){item};" : $"{sum.Name} |= {item} > 1;");
 
                 Line("}");
                 break;
@@ -348,6 +357,9 @@ internal sealed class ProgramGenerator(int seed)
             case 2 when type.EndsWith('?'):
                 return $"({Expression(type, next)} ?? {Expression(type, next)})";
 
+            case 3 when type is "long" or "double" or "decimal" && Chance(40):
+                return $"({Expression("int?", next)} ?? {Expression(type, next)})";
+
             case 3 when s_nullables.Contains(type + "?"):
                 var nullable = Expression(type + "?", next);
                 return Pick($"({nullable} ?? {Expression(type, next)})", $"{nullable}.GetValueOrDefault()", Chance(30) ? $"{nullable}.Value" : $"{nullable}.GetValueOrDefault({Expression(type, next)})");
@@ -489,7 +501,8 @@ internal sealed class ProgramGenerator(int seed)
             case 7:
                 type = Pick("string?", "Figure?", "Node?", "Color", "(int, int)");
                 return type[0] == '('
-                    ? $"(({Expression("int", 0)}, {Expression("int?", 0)}) {Pick("==", "!=")} ({Expression("int", 0)}, {Expression("int?", 0)}))"
+                    ? Chance(60) ? $"({Expression(Pick("(int, int)", "(byte, long)"), depth)} {Pick("==", "!=")} {Expression(Pick("(int, int)", "(byte, long)"), depth)})"
+                    : $"(({Expression("int", 0)}, {Expression("int?", 0)}) {Pick("==", "!=")} ({Expression("int", 0)}, {Expression("int?", 0)}))"
                     : $"({Expression(type, depth)} {Pick("==", "!=")} {Expression(type, depth)})";
 
             default:

@@ -55,8 +55,8 @@
       (goto label.5))
     (block iteration.9
       (assume .condition.5)
+      (assume (and (<= (- 2147483648) (seq.at<Int> .model.2 i)) (<= (seq.at<Int> .model.2 i) 2147483647)))
       (assign (x Int) (seq.at<Int> .model.2 i))
-      (assume (and (<= (- 2147483648) x) (<= x 2147483647)))
       (assign (s Int) (+ s x))
       (goto label.6))
     (block label.6

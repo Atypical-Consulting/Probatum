@@ -28,7 +28,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 | `%` of `double` and `float`, their conversions from and to `decimal` and `integer`, local functions that are recursive, generic or converted to a delegate, interpolated strings with a format, an alignment or a hole of another type than `string`, `bool`, `char`, `decimal` and the integers, events | `FV0049` `NotSupportedInVerifiedCode` |
 | a `ref` or `out` argument that is not a local variable or a parameter distinct from the other arguments | `FV0049` |
 | a task that is not awaited where it is created, a method that returns a task without `async`, `async void`, `await` in a `foreach` | `FV0049` `NotSupportedInVerifiedCode` |
-| user-defined operators on nullable values, array covariance | `FV0049` |
+| user-defined operators on nullable values or on a component of a tuple compared with `==`, nested deconstructions, array covariance | `FV0049` |
 | conversion from `object` to `string` or to a value type | `FV0049` |
 | conversion to a derived class that can fail | `FV0037` `UndeclaredException`: prove that the `InvalidCastException` cannot happen with `is` |
 | `x.Value` on a `T?` without proof | `FV0029` `NullDereference` |

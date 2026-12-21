@@ -815,7 +815,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var length = Logic.SequenceLength(sequence);
             var element = _logic.GetLocal(variable, CurrentScope);
             var item = Logic.SequenceItem(sequence, index);
-            if (item.Sort != element.Sort)
+            var elementType = type is ArrayTypeSymbol array ? array.ElementTypeWithAnnotations : ContractManager.GetGhostElementType(GetModelType(type, expression));
+            var converted = _logic.ApplyConversion(node.ElementConversion, item, elementType.Type, CurrentScope);
+            if (converted.Sort != element.Sort)
                 throw Logic.Unsupported(node, "a conversion of the elements of a 'foreach' statement");
 
             VisitLoop(
@@ -825,12 +827,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 () => index < length,
                 () =>
                 {
-                    Assign(element, item);
-
                     // The elements have the type of the collection, which the compiler has checked.
-                    var elementType = type is ArrayTypeSymbol array ? array.ElementTypeWithAnnotations : ContractManager.GetGhostElementType(GetModelType(type, expression));
-                    Assume(_logic.GetFacts(element, elementType, s_heap));
-                    CheckConversion(node, isExplicit: true, element, elementType.Type, variable.Type, CurrentContext);
+                    Assume(_logic.GetFacts(item, elementType, s_heap));
+                    CheckConversion(node, isExplicit: true, item, elementType.Type, variable.Type, CurrentContext);
+                    Assign(element, converted);
                     if (Logic.IsNonNullable(variable.TypeWithAnnotations) && _logic.GetNull(variable.Type) is { } none)
                         Check(Expr.Not(Expr.Equal(element, none)), VerificationDiagnostic.NullForgivingUnproven, node.Expression, CurrentContext);
 
