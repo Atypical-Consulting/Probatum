@@ -78,8 +78,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     return TranslateConversion(conversion, scope);
 
                 case BoundIsPatternExpression pattern:
-                    var matches = Match(Translate(pattern.Expression, scope), scope.Substitute(pattern.Expression.Type!), pattern.Pattern, scope);
-                    return pattern.IsNegated ? Expr.Not(matches) : matches;
+                    // 'IsNegated' is for the decision dag: the pattern still has its 'not'.
+                    return Match(Translate(pattern.Expression, scope), scope.Substitute(pattern.Expression.Type!), pattern.Pattern, scope);
 
                 case BoundIsOperator isOperator:
                     return IsOfType(Translate(isOperator.Operand, scope), scope.Substitute(isOperator.Operand.Type!), scope.Substitute(isOperator.TargetType.Type), node.Syntax);
