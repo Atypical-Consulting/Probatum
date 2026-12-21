@@ -333,7 +333,7 @@ These are refused with `FV0049` (`NotSupportedInVerifiedCode`); put them in `[No
 
 - `float`, `double`; `%` on `decimal` and conversions from `decimal` to another type (`+ - * /` and comparisons work: exact in contracts, rounded in code); interpolated strings in contracts and `pure` members, or with a format, an alignment or a hole that is not a `string`, `bool`, `char`, `decimal` or integer (elsewhere they work: the text is non-null and otherwise unknown); local functions; events;
 - `async`/`await`, iterators (`yield`); `Span<T>`, `ref struct`, `unsafe`, pointers; `lock`, threads, `volatile`; `dynamic`, reflection;
-- operators on nullable values (`a + b` on `int?`, `??=`), array covariance, conversion from `object` to `string` or a value type;
+- user-defined operators on nullable values, array covariance, conversion from `object` to `string` or a value type;
 - `ref`/`out` arguments that are not distinct locals or parameters;
 - datatype equality in compiled code when a component's class can redefine `Equals`; generic datatypes containing ever larger instances of themselves.
 

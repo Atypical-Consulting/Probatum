@@ -27,7 +27,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 | --- | --- |
 | floating point, `%` on `decimal`, conversions from `decimal` to another type, interpolated strings with a format, an alignment or a hole of another type than `string`, `bool`, `char`, `decimal` and the integers, local functions, events | `FV0049` `NotSupportedInVerifiedCode` |
 | a `ref` or `out` argument that is not a local variable or a parameter distinct from the other arguments | `FV0049` |
-| operators on nullable values (`a + b` on `int?`, `??=`), array covariance | `FV0049` |
+| user-defined operators on nullable values, array covariance | `FV0049` |
 | conversion from `object` to `string` or to a value type | `FV0049` |
 | conversion to a derived class that can fail | `FV0037` `UndeclaredException`: prove that the `InvalidCastException` cannot happen with `is` |
 | `x.Value` on a `T?` without proof | `FV0029` `NullDereference` |

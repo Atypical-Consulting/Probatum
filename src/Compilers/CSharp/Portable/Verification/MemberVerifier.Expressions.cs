@@ -549,29 +549,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private Expr EvaluateIncrement(BoundIncrementOperator node, bool isUsed)
         {
-            if (node.OperatorKind.IsLifted() || node.OperatorKind.IsUserDefined() && !(node.MethodOpt is { } method && _contracts.IsIntrinsic(method)))
+            if (node.OperatorKind.IsUserDefined() && !(node.MethodOpt is { } method && _contracts.IsIntrinsic(method)))
                 throw Logic.Unsupported(node, "this operator");
 
             var target = EvaluateTarget(node.Operand, isStable: true);
             var value = Read(target, node.Operand);
-            if (value.Sort != Sort.Int && value.Sort != Sort.Real)
-                throw Logic.Unsupported(node, "this operator");
-
             var kind = node.OperatorKind.Operator();
-            var one = value.Sort == Sort.Int ? Expr.Int(1) : _logic.GetDecimal(1);
-            var result = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + one : value - one;
-            if (value.Sort == Sort.Real)
-            {
-                CheckDecimal(node, result, node.Type, CurrentScope, CurrentContext);
-                if (CurrentScope.IsCompiled)
-                    result = Logic.Round(result);
-            }
-            else
-            {
-                CheckOverflow(node, result, node.Type, CurrentContext);
-                if (Logic.IsUnchecked(node.Syntax))
-                    result = Logic.Wrap(result, node.Type);
-            }
+            var result = node.OperatorKind.IsLifted() && node.Type.IsNullableType()
+                ? _logic.Lift(value, node.Type, v => Increment(node, v, node.Type.GetNullableUnderlyingType(), CurrentContext.Assume(Expr.Not(Expr.Equal(value, _logic.GetNullable(node.Type).None)))))
+                : Increment(node, value, node.Type, CurrentContext);
 
             var used = kind is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PostfixDecrement ? value : result;
             if (isUsed)
@@ -581,23 +567,46 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return used;
         }
 
+        private Expr Increment(BoundIncrementOperator node, Expr value, TypeSymbol type, Context context)
+        {
+            if (value.Sort != Sort.Int && value.Sort != Sort.Real)
+                throw Logic.Unsupported(node, "this operator");
+
+            var one = value.Sort == Sort.Int ? Expr.Int(1) : _logic.GetDecimal(1);
+            var result = node.OperatorKind.Operator() is UnaryOperatorKind.PostfixIncrement or UnaryOperatorKind.PrefixIncrement ? value + one : value - one;
+            if (value.Sort == Sort.Real)
+            {
+                CheckDecimal(node, result, type, CurrentScope, context);
+                if (CurrentScope.IsCompiled)
+                    result = Logic.Round(result);
+            }
+            else
+            {
+                CheckOverflow(node, result, type, context);
+                if (Logic.IsUnchecked(node.Syntax))
+                    result = Logic.Wrap(result, type);
+            }
+
+            return result;
+        }
+
         private Expr EvaluateCoalescingAssignment(BoundNullCoalescingAssignmentOperator node)
         {
             var target = EvaluateTarget(node.LeftOperand, isStable: false);
             var value = Snapshot(Read(target, node.LeftOperand));
             var type = node.LeftOperand.Type!;
-            if (type.IsNullableType())
-                throw Logic.Unsupported(node, "the operator '??=' on a nullable value");
 
+            // "x ??= 1" has the type int when x is an int?.
+            bool hasContent = type.IsNullableType() && !node.Type!.IsNullableType();
             return Choose(
-                Expr.Equal(value, _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this assignment")), value.Sort,
+                Expr.Equal(value, _logic.GetNull(type) ?? throw Logic.Unsupported(node, "this assignment")), _logic.GetSort(node.Type!, node.Syntax),
                 () =>
                 {
                     var result = Snapshot(Evaluate(node.RightOperand));
-                    Write(target, result, node.RightOperand);
+                    Write(target, hasContent ? Expr.Apply(_logic.GetNullable(type).Some, value.Sort, result) : result, node.RightOperand);
                     return result;
                 },
-                () => value);
+                () => hasContent ? _logic.GetNullableValue(value, type) : value);
         }
 
         private Expr EvaluateDeconstruction(BoundDeconstructionAssignmentOperator node)

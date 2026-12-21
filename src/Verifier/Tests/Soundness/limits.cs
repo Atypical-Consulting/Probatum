@@ -32,8 +32,6 @@ public static class Limits
         Set(ref a, ref a);                                //! NotSupportedInVerifiedCode
     }
 
-    public static int? Lifted(int? a) => a + 1;           //! NotSupportedInVerifiedCode
-
     public static void Covariance(string[] a)
     {
         object[] b = a;                                   //! NotSupportedInVerifiedCode
