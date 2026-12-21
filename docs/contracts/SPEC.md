@@ -45,7 +45,7 @@ Tout ce qui sert uniquement à la preuve est **ghost** : contrats, variables et 
 
 ### Arithmétique
 
-- Dans les contrats et le code ghost, l’arithmétique est **mathématique** : `a + b` ne déborde jamais. Une variable ou un champ `ghost int` n’est donc pas borné.
+- Dans les contrats et le code ghost, l’arithmétique est **mathématique** : `a + b` ne déborde jamais. Une variable ou un champ `ghost int` n’est donc pas borné. En revanche, une valeur ghost donnée à un paramètre, ou retournée, doit tenir dans le type déclaré (`OverflowPossible`).
 - Dans le code compilé, tout débordement doit être **prouvé impossible**, sauf dans `unchecked(…)`, modélisé exactement en modulo 2³².
 - `/` et `%` suivent la troncature vers zéro de C#, partout.
 

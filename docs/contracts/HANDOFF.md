@@ -224,6 +224,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Égalité des datatypes** : voir la spec. Trouvée par la suite `Soundness/equality.cs`.
 - **Postcondition exceptionnelle et invariant** : le corps rétablit l'invariant avant de lever, donc la clause `throws … ensures` le suppose, comme un `ensures`. Le contrat d'un constructeur qui lève ne le suppose pas (l'objet n'est pas rendu). Trouvé par le tutoriel, cas `Shelf` de `14-exceptions.cs`.
 - **Portée d'un invariant** : il se lie dans le contexte d'un constructeur sans ses paramètres ; un nom y désigne toujours un membre du type.
+- **Valeurs ghost et types** : une valeur ghost donnée à un paramètre, ou retournée, est vérifiée contre l'intervalle de son type, quelle que soit la forme de l'expression. Avant, seule une opération directe l'était : une variable `ghost int` hors de l'intervalle rendait `false` prouvable à travers un lemme. Trouvé pendant M10, cas `GhostArguments` de `Soundness/arithmetic.cs`.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne
