@@ -84,6 +84,21 @@ Programming errors (`IndexOutOfRangeException`, `NullReferenceException`, `Divid
 
 An exception that is not declared would invalidate every postcondition of the caller, so there is no permissive mode: progressive adoption goes through the scope of verification (`VerifyContracts`, `[NotVerified]`). See [Adopting Probatum](/Probatum/guides/adopting/).
 
+## Interpolated strings
+
+An exception message can use an interpolated string:
+
+```csharp
+if (amount > balance)
+    throw new InvalidOperationException($"Insufficient balance: {balance}");
+```
+
+The text is never `null`, and nothing else is known of it, because the format of a number depends on the current culture. Even two evaluations of `$"{x}"` are not assumed to be equal.
+
+- The holes are ordinary expressions: their obligations are proved, and their effects happen from left to right.
+- A hole contains a `string`, a `bool`, a `char`, a `decimal` or an integer (`sbyte` to `ulong`). Other types, formats (`{x:F2}`) and alignments (`{x,10}`) are refused with `FV0049`.
+- Contracts and `pure` members cannot use them: there, an expression always has the same value.
+
 ## Nullability
 
 With `#nullable enable` (or `<Nullable>enable</Nullable>`), the nullable reference types of C# become **proved guarantees**. The warnings of the standard compiler become proof errors, and the known holes of nullable reference types are closed.

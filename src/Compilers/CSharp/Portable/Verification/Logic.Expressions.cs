@@ -125,6 +125,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundLambda lambda:
                     return TranslateLambda(lambda, scope);
 
+                case BoundInterpolatedString interpolation:
+                    throw UnsupportedInterpolation(interpolation);
+
                 case BoundContractExpression contract:
                     return TranslateContent(contract, contract.Content, scope);
 
@@ -134,6 +137,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         internal static UnsupportedConstructException Unsupported(BoundNode node, string description) => new(node.Syntax, description);
+
+        /// <summary>The value of a contract or of a pure member is a function of the state, and the text also depends on the current culture.</summary>
+        internal static UnsupportedConstructException UnsupportedInterpolation(BoundInterpolatedString node)
+            => Unsupported(node, "an interpolated string in a contract or a pure member");
 
         /// <summary>
         /// An expression that the binder has rejected has no meaning: its arguments may not even match the parameters. It may come

@@ -76,7 +76,7 @@ public static class Program
 }
 ```
 
-`[NotVerified]` keeps `Main` out of the proofs: `Console.WriteLine` has no contract, and interpolated strings are not supported in verified code. Lesson 8 comes back to this boundary.
+`[NotVerified]` keeps `Main` out of the proofs: `Console.WriteLine` has no contract. Lesson 8 comes back to this boundary.
 
 ## Build and run
 

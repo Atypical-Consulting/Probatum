@@ -672,6 +672,25 @@ Règles :
 - `1.0m` et `1.00m` sont égaux et ne se distinguent pas. Rien n’est connu des membres qui montrent l’échelle : `ToString` n’est pas pur, et `GetBits` n’a pas de contrat (`MissingContract`) ;
 - `%` et les conversions de `decimal` vers un autre type ne sont pas supportés en v1 (`NotSupportedInVerifiedCode`), et un `decimal` n’est pas une mesure de terminaison.
 
+## Chaînes interpolées
+
+Tests : `25-chaines-interpolees.cs`.
+
+Une chaîne interpolée du code compilé n’est jamais `null`, et rien d’autre n’est connu de son texte : ni son contenu, ni sa longueur. Le format d’un nombre dépend de la culture courante, que les contrats ne décrivent pas. Deux évaluations de `$"{x}"` ne sont donc pas supposées égales.
+
+```csharp
+if (amount > balance)
+    throw new InvalidOperationException($"Solde insuffisant : {balance}");
+```
+
+Règles :
+
+- un trou est une expression comme une autre : ses obligations sont prouvées et ses effets ont lieu, de gauche à droite ;
+- un trou contient une valeur de type `string`, `bool`, `char`, `decimal` ou d’un type entier de `sbyte` à `ulong`. Un `string` nul donne un texte vide. Tout autre type appellerait un `ToString` inconnu : il est refusé (`NotSupportedInVerifiedCode`), comme un alignement (`{x,10}`) ou un format (`{x:F2}`) ;
+- une chaîne interpolée est refusée dans une clause et dans un membre `pure`, où une expression a toujours la même valeur (`NotSupportedInVerifiedCode`) ;
+- la conversion vers `FormattableString` ou vers un autre *handler* est refusée ;
+- une chaîne que le compilateur calcule, comme `$"a {"b"}"`, est une constante, permise partout.
+
 ## Sous-types
 
 Tests : `17-sous-types.cs`.
@@ -942,7 +961,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 
 | Construction | Comportement en v1 |
 | --- | --- |
-| virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées, fonctions locales, événements | `NotSupportedInVerifiedCode` |
+| virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, fonctions locales, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
 | opérateurs sur des valeurs nullables (`a + b` sur `int?`, `??=`), covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |

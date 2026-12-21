@@ -54,6 +54,7 @@ Où chaque diagnostic est attendu :
 | 22-perimetre.cs | `MissingContract`, prélude, `[NotVerified]`, délégués, hors v1 |
 | 23-foreach.cs | `foreach` avec `ghost index` |
 | 24-decimal.cs | `decimal` : arrondi, exactitude, débordement, conversions |
+| 25-chaines-interpolees.cs | chaînes interpolées : texte opaque, trous |
 
 ## Choix sémantiques figés par ces tests
 

@@ -28,7 +28,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 _ when node.ConstantValueOpt is not null => false,
                 BoundAssignmentOperator or BoundCompoundAssignmentOperator or BoundIncrementOperator or BoundNullCoalescingAssignmentOperator
-                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression => true,
+                    or BoundDeconstructionAssignmentOperator or BoundArrayCreation or BoundThrowExpression or BoundInterpolatedString => true,
                 BoundConditionalOperator conditional => HasEffects(conditional.Condition) || HasEffects(conditional.Consequence) || HasEffects(conditional.Alternative),
                 BoundNullCoalescingOperator coalescing => HasEffects(coalescing.LeftOperand) || HasEffects(coalescing.RightOperand),
                 BoundConditionalAccess access => HasEffects(access.Receiver) || HasEffects(access.AccessExpression),
@@ -109,6 +109,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     return CreateArray(node, (ArrayTypeSymbol)collection.Type, EvaluateAll(collection.Elements.SelectAsArray(e => (BoundExpression)e)), collection.Elements.SelectAsArray(e => (BoundExpression)e));
 
+                case BoundInterpolatedString interpolation:
+                    return EvaluateInterpolation(interpolation);
+
                 case BoundThrowExpression throwExpression:
                     EvaluateThrow(throwExpression.Expression, node);
                     return CreateTemporary("unreachable", _logic.GetSort(node.Type ?? throw Logic.Unsupported(node, "this 'throw' expression")));
@@ -178,6 +181,38 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 _ => (values, operands, []),
             };
             return EmitCall(node, callee, receiver, arguments, nodes, targets) ?? Expr.True;
+        }
+
+        /// <summary>
+        /// The text is unknown, and each evaluation gives another one: the format of a number depends on the current culture,
+        /// which is not a part of the state that the contracts describe.
+        /// </summary>
+        private Expr EvaluateInterpolation(BoundInterpolatedString node)
+        {
+            Logic.ThrowIfErroneous(node);
+            if (_isPure)
+                throw Logic.UnsupportedInterpolation(node);
+
+            // A handler of the project would run its own code.
+            if (node.InterpolationData?.BuilderType is { DeclaringCompilation: not null })
+                throw Logic.Unsupported(node, "an interpolated string with a handler of the project");
+
+            var holes = ContractTreeWalker.GetHoles(node);
+            foreach (var (value, syntax) in holes)
+            {
+                if (syntax is not { AlignmentClause: null, FormatClause: null })
+                    throw Logic.Unsupported(value, "an alignment or a format in an interpolated string");
+
+                // The other types would call a method 'ToString' that is not known. An enumeration has no special type.
+                if (value.Type is not { SpecialType: SpecialType.System_String or SpecialType.System_Boolean or SpecialType.System_Decimal } && Logic.GetRange(value.Type?.SpecialType ?? SpecialType.None) is null)
+                    throw Logic.Unsupported(value, $"a value of type '{value.Type}' in an interpolated string");
+            }
+
+            EvaluateAll(holes.SelectAsArray(h => h.Value));
+            var result = CreateTemporary("text", _logic.GetSort(node.Type!, node.Syntax));
+            Emit(new Havoc(result));
+            Assume(Expr.Not(Expr.Equal(result, _logic.GetNull(node.Type!)!)));
+            return result;
         }
 
         private static IReadOnlyDictionary<BoundExpression, Expr> AddValues(IReadOnlyDictionary<BoundExpression, Expr>? existing, ImmutableArray<BoundExpression> nodes, ImmutableArray<Expr> values)
