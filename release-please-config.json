@@ -3,11 +3,10 @@
   "bootstrap-sha": "73470d978c7389401c92365a7161ebe6efef58ba",
   "packages": {
     ".": {
-      "$comment": "The version of the NuGet package Probatum, independent of the one of Roslyn. bootstrap-sha is the commit of dotnet/roslyn that the fork started from: without it, the first release would read the whole history of Roslyn. release-as makes the first release 1.0.0; remove it after that release. The weekly merge with Roslyn commits as deps(roslyn), a patch release listed under Dependencies.",
+      "$comment": "The version of the NuGet package Probatum, independent of the one of Roslyn. bootstrap-sha is the commit of dotnet/roslyn that the fork started from: without it, the first release would read the whole history of Roslyn. The footer Release-As: 1.0.0 of the commit that removed release-as from this file makes the first release 1.0.0. The weekly merge with Roslyn commits as deps(roslyn), a patch release listed under Dependencies.",
       "release-type": "simple",
       "package-name": "Probatum",
       "include-component-in-tag": false,
-      "release-as": "1.0.0",
       "changelog-path": "CHANGELOG.md",
       "version-file": "src/NuGet/Probatum/version.txt",
       "changelog-sections": [
