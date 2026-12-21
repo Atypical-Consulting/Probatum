@@ -51,6 +51,8 @@ source C# ──► Lexer/Parser Roslyn (étendus) ──► Syntax tree
 | `src/Verifier/Tests/Harness` | harnais d'acceptation (§ 6) et suites du § 8 | tout |
 | `samples/Bank` | projet réel, prouvé puis exécuté par la CI ; `-p:Bug=true` doit être refusé | `src/Verifier/build` |
 | `src/Verifier/Tests/Unit` | tests unitaires IVL, VC, SMT, snapshots | tout |
+| `src/NuGet/Probatum` | paquet NuGet `Probatum` (§ 13) | compilateur, vérificateur |
+| `website` | site Astro et Starlight : landing page et documentation anglaise, publié sur GitHub Pages (§ 13) | — |
 
 Les couches IVL, VcGen et Smt ne connaissent pas Roslyn. Elles doivent pouvoir être testées seules.
 
@@ -178,7 +180,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 
 | Jalon | État | Notes |
 |---|---|---|
-| M0 | terminé | CI : `.github/workflows/contracts.yml`, qui n'a pas encore tourné sur GitHub |
+| M0 | terminé | CI : `.github/workflows/contracts.yml`, verte sur GitHub (Linux, Windows, macOS) |
 | M1 | terminé | `00` passe ; les 24 fichiers parsent et se restituent à l'identique |
 | M2 | terminé | tous les diagnostics sans solveur |
 | M3 | terminé | `01`, `03`, `04`, `16` |
@@ -230,3 +232,8 @@ Fait le 21 décembre 2026 : workflows de Roslyn désactivés puis supprimés, *P
 - **Paquet** `src/NuGet/Probatum` : même disposition que `Microsoft.Net.Compilers.Toolset` (compilateur du SDK et de Visual Studio remplacé), plus le vérificateur, `Probatum.Contracts`, les cibles `VerifyContracts` et le script du solveur, qui installe Z3 dans le cache de l'utilisateur au premier build. `.github/scripts/smoke-package.sh` l'essaie dans un projet neuf, à chaque push et avant chaque publication.
 - **Releases** : release-please (`release-please-config.json`) sur `features/contracts`, version du paquet indépendante de celle de Roslyn. `bootstrap-sha` est le commit de départ du fork ; `release-as: 1.0.0` est à retirer après la première release.
 - **Roslyn** : `sync-roslyn.yml`, chaque lundi, fusionne `dotnet/roslyn@main` (`deps(roslyn): …`), lance tout `contracts.yml` sur la fusion et n'avance la branche (fast-forward) que si tout passe ; sinon une issue `sync`. La fusion garde notre `.github` : le jeton des Actions ne peut pas pousser un changement de workflow (vérifié), et aucun workflow de Roslyn ne revient.
+
+### Site
+
+- `website/` : Astro et Starlight, publié par `pages.yml` sur https://atypical-consulting.github.io/Probatum/ à chaque push qui touche le site. La documentation (`src/content/docs`) est en anglais, comme le site ; la spec en français reste la source de vérité, et un écart entre les deux est un bug de la documentation.
+- La landing page (`src/pages/index.astro`) est construite avec le skill scroll-craft, dont le moteur est copié sans modification dans `public/scrollcraft` (MIT). Les photos du hero sont générées avec Higgsfield, à la demande de l'utilisateur. Le message d'erreur et le contre-exemple affichés sont ceux que le compilateur produit vraiment sur `samples/Bank` avec `-p:Bug=true` : à mettre à jour s'ils changent.
