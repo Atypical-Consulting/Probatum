@@ -241,7 +241,7 @@ public static double Average(double a, double b)
 - A divisor must be different from zero (`FV0027`). The result would depend on the sign of zero, which the compiler does not follow.
 - The conversion to an integer type goes toward zero. The value must be a number whose integer part fits in the type (`FV0028`), even in `unchecked(...)`: C# does not specify the other results.
 - The conversion from an integer is exact up to 2^53 for `double` and 2^24 for `float`. It rounds the bigger ones.
-- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity` and `IsNegativeInfinity` work in contracts, and so do those of `float`. The other members, like `Math.Sqrt`, need a contract (`FV0038`).
+- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity` and `IsNegativeInfinity` work in contracts, and so do those of `float`. `Math` and `MathF` have [contracts in the prelude](/Probatum/language/boundaries/#math). The other members, like `Math.Sin`, need one (`FV0038`).
 - `%`, and the conversions from and to `decimal` and `integer`, are not supported (`FV0049`).
 
 ## Array sizes

@@ -300,7 +300,8 @@ public static int LenChecked(string? s)
 ## Calling code you did not write
 
 - Built-in contracts (the prelude) only cover: `object` members, `string.Length`, the `string` indexer, `string.IsNullOrEmpty`, arrays, `Arrays.Create`, and the constructors of common exceptions (`ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `InvalidOperationException`, `NotSupportedException`, `OverflowException`, `DivideByZeroException`, `KeyNotFoundException`, ...).
-- Any other call (BCL, `Math`, LINQ, `Console`, NuGet, an unverified member without contract, a plain `Func`) is `FV0038`. Options, in order of preference: move the call to a `[NotVerified]` member at the edge of the program; write a small `contracts for` block; give your own `[NotVerified]` member a contract.
+- The usual members of `Math` and `MathF` (`Abs`, `Min`, `Max`, `Clamp`, `Sign`, `Floor`, `Ceiling`, `Truncate`, `Round`, `Sqrt`) have a contract and work in contracts too. A `contracts for` block replaces it.
+- Any other call (BCL, LINQ, `Console`, NuGet, an unverified member without contract, a plain `Func`) is `FV0038`. Options, in order of preference: move the call to a `[NotVerified]` member at the edge of the program; write a small `contracts for` block; give your own `[NotVerified]` member a contract.
 - A `contracts for` member must match a real member's signature (`FV0040`); a member may have only one out-of-band contract in the compilation (`CS9900`). Search the project for an existing `contracts for` block of the type before adding one.
 
 ```csharp

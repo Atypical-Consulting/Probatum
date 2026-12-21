@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (30 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (31 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -133,6 +133,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M14 Fonctions locales | corps inséré à chaque appel | `27` et `Soundness/local-functions.cs` |
 | M15 `async` | contrat de la valeur attendue, interférences aux `await` | `28` et `Soundness/async.cs` |
 | M16 Virgule flottante | `double` et `float` : arrondi, infinis, NaN | `29`, `Soundness/floating.cs` et `Unit/FloatTests.cs` |
+| M17 `Math` | contrats de `Math` et de `MathF` dans le prélude | `30` et `MathContractsTests` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -208,6 +209,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M14 | terminé | `27` : fonctions locales |
 | M15 | terminé | `28` : `async` et `await`. L'attente de `Later`, dans `22-perimetre.cs`, passe de la signature à `Task.Yield()`, qui n'est pas une tâche |
 | M16 | terminé | `29` : `double` et `float`. L'attente `NotSupportedInVerifiedCode` de `Float`, dans `limits.cs`, est retirée. `Unit/FloatTests.cs` compare les axiomes au runtime |
+| M17 | terminé | `30` : contrats de `Math` et de `MathF`. `MathContractsTests` évalue chaque clause sur le runtime, valeurs limites comprises, et `ProgramGenerator` écrit des appels à ces membres |
 
 Exigences du § 8 :
 
@@ -253,6 +255,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Motifs `not`** : jusqu'à la 1.2.0, `x is not P` avait le sens de `x is P`. `BoundIsPatternExpression.Pattern` contient déjà le `not`, et `IsNegated` ne concerne que l'arbre de décision. Trouvé pendant M16, `Soundness/negated-patterns.cs`.
 - **Boucles imbriquées** : jusqu'à la 1.3.0, le corps d'une boucle placée dans une autre, et la suite de l'itération, n'étaient pas vérifiés. `LoopCutter` cherchait les blocs d'où l'on peut revenir à la tête, et passait par la boucle extérieure : l'arc qui entre dans la boucle intérieure était pris pour un retour, et coupé. Un arc de retour est maintenant celui dont l'origine n'est atteinte que par la tête. Trouvé par `DifferentialTests`, `Soundness/nested-loops.cs` et `VcGeneratorTests.BodyOfTheInnerLoopIsVerified`. Aucun cas d'acceptation n'attendait une erreur dans une boucle imbriquée, et le test de cohérence (exigence 1) n'insérait `assert false` qu'à la fin des méthodes ; il le fait maintenant aussi en tête des boucles.
 - **Variables de motif** : quand le test échoue, la variable reste inconnue. Jusqu'à la 1.3.0, elle recevait la valeur testée, et une boucle supposait ensuite qu'elle avait le type du motif : `false` était prouvable. Trouvé par `DifferentialTests`, `Soundness/patterns.cs`.
+- **Contrats de `Math`** : dans le prélude, et non dans un package séparé, parce que leur sens ne dépend pas de la version de la BCL. Un contrat du projet ou d'un package remplace celui du prélude (`OutOfBandMember.IsDefault`) : les projets qui décrivaient `Math` eux-mêmes, comme `20`, se vérifient comme avant.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

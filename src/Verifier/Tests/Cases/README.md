@@ -59,6 +59,7 @@ Où chaque diagnostic est attendu :
 | 27-fonctions-locales.cs | fonctions locales : captures, `return`, exceptions |
 | 28-async.cs | `async` et `await` : contrat de la valeur attendue, interférences |
 | 29-virgule-flottante.cs | `double` et `float` : arrondi, infinis, NaN, conversions |
+| 30-math.cs | contrats de `Math` et de `MathF` |
 
 ## Choix sémantiques figés par ces tests
 

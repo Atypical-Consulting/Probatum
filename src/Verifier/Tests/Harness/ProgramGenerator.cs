@@ -360,6 +360,9 @@ internal sealed class ProgramGenerator(int seed)
                 return $"({target.Name} = {Expression(type, next)})";
         }
 
+        if (type != "char" && (s_integers.Contains(type) || IsReal(type)) && Chance(12))
+            return MathCall(type, next);
+
         return type switch
         {
             "bool" => Condition(next),
@@ -377,6 +380,24 @@ internal sealed class ProgramGenerator(int seed)
             _ when s_tuples.Contains(type) => Tuple(type, next),
             _ => Typed(type),
         };
+    }
+
+    /// <summary>A call whose contract comes from the prelude.</summary>
+    private string MathCall(string type, int depth)
+    {
+        string Argument() => Expression(type, depth);
+        var clamp = type is "double" or "float" ? $"Math.Max({Argument()}, {Argument()})" : $"Math.Clamp({Argument()}, {Typed(type)}, {Typed(type)})";
+        var any = Pick($"Math.Max({Argument()}, {Argument()})", $"Math.Min({Argument()}, {Argument()})", clamp);
+        if (type is "int" && Chance(25))
+            return $"Math.Sign({Expression(Pick("int", "sbyte", "decimal", "double", "float"), depth)})";
+
+        if (!type.StartsWith('u') && type != "byte" && Chance(30))
+            return $"Math.Abs({Argument()})";
+
+        if (type == "decimal" && Chance(60))
+            return Pick($"Math.Round({Argument()}, {_random.Next(4)})", $"Math.Round({Argument()}, MidpointRounding.AwayFromZero)", $"Math.{Pick("Floor", "Ceiling", "Truncate", "Round")}({Argument()})");
+
+        return type is "double" or "float" && Chance(60) ? $"{(type == "float" ? "MathF" : "Math")}.{Pick("Floor", "Ceiling", "Truncate", "Round", "Sqrt")}({Argument()})" : any;
     }
 
     private string Tuple(string type, int depth)
