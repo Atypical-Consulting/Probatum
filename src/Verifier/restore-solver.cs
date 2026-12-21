@@ -3,7 +3,8 @@
 // See the LICENSE file in the project root for more information.
 
 // Downloads the version of Z3 that the proofs are pinned to, checks it, and extracts it into artifacts/z3.
-// Usage: dotnet run --file src/Verifier/restore-solver.cs
+// Usage: dotnet run --file src/Verifier/restore-solver.cs [directory]
+// Without a directory, the solver goes to artifacts/z3/<version>; the NuGet package gives a directory in the cache of the user.
 //
 // The Python wheels are used because their Linux build runs on every distribution since glibc 2.27.
 
@@ -25,7 +26,7 @@ var (wheel, hash) = (OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), Run
     var (_, _, architecture) => throw new PlatformNotSupportedException($"No Z3 build is pinned for {architecture}."),
 };
 
-var directory = Path.GetFullPath(Path.Combine(GetSourceDirectory(), "..", "..", "artifacts", "z3", Version));
+var directory = Path.GetFullPath(args.Length > 0 ? Path.Combine(args[0], Version) : Path.Combine(GetSourceDirectory(), "..", "..", "artifacts", "z3", Version));
 var executable = Path.Combine(directory, OperatingSystem.IsWindows() ? "z3.exe" : "z3");
 if (File.Exists(executable))
 {
