@@ -574,6 +574,7 @@ public void Withdraw(int amount)
 
 - `ensures` sans `throws` s’applique uniquement au retour normal.
 - `throws E ensures Q` s’applique à `E` et à ses sous-classes. `throws E` seul est permis (aucune garantie sur l’état).
+- Une méthode publique d’instance doit rétablir l’invariant de classe avant de lever (`InvariantMightNotHoldOnExit`). Comme dans un `ensures`, `Q` peut donc le supposer et appeler les membres `pure` publics de `this`.
 - Lever ou laisser se propager une exception non déclarée est une erreur (`UndeclaredException`), y compris quand elle vient d’un appel.
 - Une postcondition exceptionnelle fausse produit `ExceptionalPostconditionMightNotHold`.
 - Dans un `try`/`catch`, le bloc `catch (E)` peut supposer la postcondition exceptionnelle de l’appel qui l’a levée.

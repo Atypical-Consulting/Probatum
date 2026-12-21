@@ -47,7 +47,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     continue;
                 }
 
-                var binder = new InMethodBinder(constructor, GetScope(declaration));
+                // Only the member, not its parameters: a name in the invariant is a member of the type, even when a parameter of the constructor has the same name.
+                var binder = GetScope(declaration).WithContainingMemberOrLambda(constructor);
                 var condition = new ContractBinder(binder, ContractContext.Ghost).BindSpecification(declaration.Condition, diagnostics);
                 SpecificationChecker.Check(this, condition, owner: null, checkVisibility: false, diagnostics);
                 conditions.Add(condition);

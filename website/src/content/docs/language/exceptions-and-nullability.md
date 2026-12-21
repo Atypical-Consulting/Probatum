@@ -31,6 +31,7 @@ public class Account
 
 - `ensures` without `throws` applies only to the normal return.
 - `throws E ensures Q` applies to `E` and its subclasses. `throws E` alone is allowed (no guarantee about the state).
+- A public instance method must restore the class invariant before it throws (`FV0011`, `InvariantMightNotHoldOnExit`). As in an `ensures`, `Q` can therefore rely on it and call the public `pure` members of `this`.
 - Throwing or letting propagate an undeclared exception is an error (`FV0037`, `UndeclaredException`), including when it comes from a call.
 - A false exceptional postcondition produces `FV0003` (`ExceptionalPostconditionMightNotHold`).
 - In a `try`/`catch`, the block `catch (E)` can assume the exceptional postcondition of the call that threw it.

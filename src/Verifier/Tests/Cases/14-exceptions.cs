@@ -58,3 +58,43 @@ public class Account
         catch (InvalidOperationException) { }
     }
 }
+
+// Une classe avec invariant : la postcondition exceptionnelle peut lire ses propriétés pures
+public class Shelf
+{
+    private int onLoan;
+    private readonly int copies;
+
+    // Le paramètre a le nom du champ : l'invariant désigne toujours le champ
+    public Shelf(int copies)
+        requires copies > 0
+    {
+        this.copies = copies;
+    }
+
+    invariant 0 <= onLoan && onLoan <= copies;
+
+    public pure int OnLoan => onLoan;
+
+    // OK : l'invariant est rétabli avant l'exception, la clause peut donc appeler OnLoan
+    public void Lend()
+        modifies this
+        ensures OnLoan == old(OnLoan) + 1
+        throws InvalidOperationException ensures OnLoan == old(OnLoan)
+    {
+        if (onLoan == copies) throw new InvalidOperationException();
+        onLoan++;
+    }
+
+    // ÉCHEC : l'état change avant l'exception
+    public void LendBad()
+        modifies this
+        throws InvalidOperationException ensures OnLoan == old(OnLoan)    //! ExceptionalPostconditionMightNotHold
+    {
+        if (onLoan > 0)
+        {
+            onLoan--;
+            throw new InvalidOperationException();
+        }
+    }
+}

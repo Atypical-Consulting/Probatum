@@ -425,7 +425,19 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var clause in own.Throws)
                 {
                     if (clause.Condition is { } condition)
-                        InBranch(() => AssumeWellFormed(condition, CreateExitScope(_method, result: null)));
+                    {
+                        InBranch(() =>
+                        {
+                            // The body must restore the invariants before it throws (CheckInvariants), so the clause can rely on them, as an ensures does.
+                            if (!_isConstructor)
+                            {
+                                foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, _scope.This, ExitArguments, result: null))
+                                    Assume(invariant);
+                            }
+
+                            AssumeWellFormed(condition, CreateExitScope(_method, result: null));
+                        });
+                    }
                 }
             }
 

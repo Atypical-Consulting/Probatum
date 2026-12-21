@@ -2,6 +2,7 @@
 # after an intended change, the test writes the new one next to its assembly, in survivors.txt.
 
 # The precondition is stronger, or it still excludes what the body must avoid.
+14-exceptions.cs(70) Shelf.Shelf: 0 -> (0 + 1)
 01-requires-ensures.cs(24) RequiresEnsures.UseAbs: 100 -> (100 + 1)
 01-requires-ensures.cs(49) RequiresEnsures.First: 0 -> (0 + 1)
 02-old-labels.cs(27) Counter.Swap: 0 -> (0 + 1)
