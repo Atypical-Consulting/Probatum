@@ -1,0 +1,16 @@
+{
+  "name": "probatum",
+  "owner": {
+    "name": "Atypical Consulting"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for Probatum, the C# compiler that proves contracts."
+  },
+  "plugins": [
+    {
+      "name": "probatum",
+      "source": "./plugins/probatum",
+      "description": "Skills to set up Probatum, write C# contracts it can prove, and fix failed proofs (FVxxxx errors) without weakening them."
+    }
+  ]
+}
