@@ -113,6 +113,7 @@ In the messages, `{0}` and `{1}` stand for the name of a member, a type or a rea
 | --- | --- | --- | --- | --- |
 | `FV0041` | `VerificationResourceExceeded` | error | The proof of '{0}' exceeded the resource limit of the solver | Not proved, never a success. Split the proof: `assert`, lemmas, `assert ... by`, `opaque`, smaller methods. |
 | `FV0050` | `SolverNotAvailable` | error | The solver cannot be started: {0} | The solver is missing or is not Z3 5.5.0. Check `ProbatumSolverPath`, `PROBATUM_SOLVER` and the download. |
+| `FV0051` | `NotCoveredByContract` | warning | No contract of '{0}' depends on '{1}' | Only with `VerifyContractsCoverage`. The contracts would still be proved with another value: complete them, test the value, or leave a detail that callers must not rely on. |
 
 ## Syntax
 

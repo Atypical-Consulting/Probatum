@@ -1053,6 +1053,19 @@ Une lambda n’est acceptée dans du code vérifié que comme argument d’un pa
 
 Une preuve qui passe doit passer à chaque compilation. Le vérificateur fixe la graine aléatoire du solveur, utilise une limite de ressources (`rlimit`) déterministe plutôt qu’un temps réel, et vérifie chaque méthode isolément. Un dépassement est signalé `VerificationResourceExceeded`, jamais comme un succès.
 
+### Couverture des contrats
+
+Tests : `src/Verifier/Tests/Coverage/coverage.cs`.
+
+Une preuve dit que le code respecte ses contrats, pas que les contrats décrivent tout le code. La propriété MSBuild `<VerifyContractsCoverage>true</VerifyContractsCoverage>` signale les valeurs du code qu’aucun contrat ne décrit (avertissement `NotCoveredByContract`). Elle est désactivée par défaut.
+
+- **Valeurs suivies** : ce qui est affecté (variable, champ, élément de tableau), ce qui est retourné (`yield return` compris), et les composantes d’un datatype ou d’un tuple.
+- **Valeur couverte** : la preuve d’un contrat du membre (`ensures`, `throws … ensures`, invariant de classe) a besoin d’elle, directement ou à travers un `assert`, un `calc` ou un invariant de boucle. Servir à un contrôle du code (débordement, index, terminaison) ne suffit pas : le contrat resterait prouvé avec toute autre valeur qui passe ce contrôle.
+- **Non signalés** : le code ghost, les membres sans postcondition (une fonction `pure` sans `ensures` est une définition), et les membres dont une preuve échoue.
+- **Sans effet sur les preuves** : le rapport vient d’une seconde exécution du solveur, après la vérification. Si elle ne conclut pas, l’avertissement porte sur le membre et le dit.
+
+**L’absence d’avertissement ne prouve pas que le contrat est complet.** Un contrat faible peut dépendre d’une valeur sans la décrire entièrement (`ensures result > 0`), et aucun outil ne signale la propriété à laquelle personne n’a pensé.
+
 ## Catalogue des diagnostics
 
 La suite de tests attend ces diagnostics par leur nom. Le nom et l’identifiant sont stables. Les avertissements n’empêchent pas la preuve. Toute construction hors périmètre de la v1 produit en plus `NotSupportedInVerifiedCode` (voir Décisions de conception).
@@ -1110,6 +1123,7 @@ La suite de tests attend ces diagnostics par leur nom. Le nom et l’identifiant
 | `FV0048` | `ContractKeywordShadowed` | avertissement | syntaxe | un membre existant masque un mot-clé de contrat |
 | `FV0049` | `NotSupportedInVerifiedCode` | erreur | périmètre | construction hors du périmètre de la v1 |
 | `FV0050` | `SolverNotAvailable` | erreur | solveur | solveur introuvable ou d’une autre version que celle attendue |
+| `FV0051` | `NotCoveredByContract` | avertissement | preuve | valeur du code dont aucun contrat ne dépend, avec l’option de couverture |
 
 ## Décisions de conception
 

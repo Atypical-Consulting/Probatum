@@ -26,9 +26,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void Prove(MethodSymbol method, BoundBlock? body, ImmutableArray<BoundInitializer> initializers, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
-            => Prove(
+        {
+            bool isProved = Prove(
                 MemberVerifier.Translate(this, method, body, initializers), method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), method.AssociatedSymbol ?? method, method.GetFirstLocationOrNone(),
                 diagnostics, cancellationToken);
+            ReportCoverage(method, body, initializers, isProved, diagnostics, cancellationToken);
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void Prove(ClassInvariant invariant, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
@@ -40,7 +43,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <param name="name">The name of the files that the options of the tests ask for.</param>
         /// <param name="subject">The declaration, as the messages name it.</param>
-        private void Prove(MemberVerifier verifier, string name, object subject, Location location, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
+        /// <returns>Every obligation is proved.</returns>
+        private bool Prove(MemberVerifier verifier, string name, object subject, Location location, BindingDiagnosticBag diagnostics, CancellationToken cancellationToken)
         {
             var reported = new HashSet<(VerificationDiagnostic, Location)>();
             foreach (var error in verifier.Errors)
@@ -50,7 +54,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 diagnostics.Add(VerificationDiagnostic.NoTriggerFound, quantifier.Location);
 
             if (verifier.Errors.Count > 0)
-                return;
+                return false;
 
             Dump("contractsDumpIvl", name, ".ivl", () => IvlPrinter.Print(verifier.Program));
             var script = new SmtScript(verifier.Program, SmtSolver.DefaultResourceLimit);
@@ -63,7 +67,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             catch (SmtException e)
             {
                 diagnostics.Add(VerificationDiagnostic.SolverNotAvailable, location, e.Message);
-                return;
+                return false;
             }
 
             foreach (var result in results)
@@ -80,6 +84,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             // One message is enough: the limit says nothing about the code.
             if (results.Any(r => r.Outcome == Outcome.ResourceLimit))
                 diagnostics.Add(VerificationDiagnostic.VerificationResourceExceeded, location, subject);
+
+            return results.All(r => r.Outcome == Outcome.Proved);
 
             void Report(ProofObligation obligation, ImmutableArray<(string Name, SExpr Value)> values)
             {
@@ -120,6 +126,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (_compilation.Feature(feature) is not { Length: > 0 } folder)
                 return;
 
+            // The compiler separates its features at the spaces: the package writes the ones of a path as "%20".
+            folder = folder.Replace("%20", " ");
             var fileName = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '.' or '_' ? c : '-'));
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, fileName + extension), print());

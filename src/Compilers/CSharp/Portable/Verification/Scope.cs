@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
@@ -51,6 +52,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>The operands that have already been evaluated, because the order of the effects matters.</summary>
         public IReadOnlyDictionary<BoundExpression, Expr>? Values { get; init; }
+
+        /// <summary>Gives a name to the components of the new values, to know which ones the proofs use.</summary>
+        public Func<BoundExpression, Expr, Expr>? Track { get; init; }
 
         private static readonly ImmutableDictionary<Symbol, Expr> s_noVariables = ImmutableDictionary.Create<Symbol, Expr>(ReferenceEqualityComparer.Instance);
 

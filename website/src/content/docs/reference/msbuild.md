@@ -18,6 +18,7 @@ Referencing the package replaces the C# compiler of the project, as `Microsoft.N
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `VerifyContracts` | not set | `true` enables the syntax of contracts and proves them. Anything else leaves the contracts off: the package only replaces the compiler. |
+| `VerifyContractsCoverage` | not set | `true` also reports the values that no contract describes. See [Coverage of the contracts](/Probatum/reference/coverage/). |
 | `ProbatumSolverPath` | `$(PROBATUM_SOLVER)`, then the pinned copy | Path of the Z3 executable. When it is set (directly or through `PROBATUM_SOLVER`), nothing is downloaded. It must be Z3 5.5.0. |
 | `ProbatumSolverDirectory` | `Probatum/z3/` in the local application data folder of the user | Where the pinned solver is installed, in a subfolder named after its version. End it with a slash. |
 | `ProbatumSolverVersion` | `5.5.0` | The pinned version of Z3, set by the package. The compiler only accepts this version. |
@@ -28,6 +29,8 @@ The following are set by the package when `VerifyContracts` is `true`:
 | --- | --- | --- |
 | `Features` | appends `contracts;verifyContracts;contractsSolverPath=$(ProbatumSolverPath)` | turns on the syntax and the proofs, and gives the solver to the compiler |
 | `UseSharedCompilation` | `false` | the compiler server could keep an old compiler in memory after an update of the package |
+
+With `VerifyContractsCoverage`, the package also appends `contractsCoverage=<folder>`, where the folder is `probatum-coverage` in the intermediate folder of the build (`obj/Debug/net10.0/`).
 
 Your own `Features` are kept: the package appends to them.
 
