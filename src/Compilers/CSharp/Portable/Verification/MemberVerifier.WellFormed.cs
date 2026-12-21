@@ -241,8 +241,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundBinaryOperator binary:
                     return [binary.Left, binary.Right];
 
-                case BoundTupleBinaryOperator { Left: BoundTupleExpression left, Right: BoundTupleExpression right }:
-                    return [.. left.Arguments, .. right.Arguments];
+                case BoundTupleBinaryOperator comparison:
+                    return
+                    [
+                        .. comparison.Left is BoundTupleExpression left ? left.Arguments : [comparison.Left],
+                        .. comparison.Right is BoundTupleExpression right ? right.Arguments : [comparison.Right],
+                    ];
 
                 case BoundConversion conversion:
                     return [conversion.Operand];

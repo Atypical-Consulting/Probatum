@@ -141,6 +141,17 @@ public static class Memory
     }
 }
 
+public static class Iterators
+{
+    // The contract gives the number of the elements, and only the first one.
+    public static IEnumerable<int> Two(int a)
+        ensures result.Length == 2 && result[0] == a
+    {
+        yield return a;
+        yield return 7;                                                 //! warning NotCoveredByContract
+    }
+}
+
 public sealed class Counter
 {
     private int _count;

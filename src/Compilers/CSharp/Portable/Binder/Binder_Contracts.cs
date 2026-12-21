@@ -34,6 +34,13 @@ namespace Microsoft.CodeAnalysis.CSharp
             return codeBinder.GetBinder(root) ?? codeBinder;
         }
 
+        /// <summary>
+        /// A binder for the ghost code of a body. In an iterator, <c>result</c> is the sequence of the elements that it has yielded,
+        /// unless the body gives this name to something else.
+        /// </summary>
+        internal ContractBinder CreateGhostBinder()
+            => new(this, ContractContext.Ghost | ContractContext.Old) { Iterator = ContainingMemberOrLambda is MethodSymbol method && Compilation.Contracts.IsIteratorMethod(method) ? method : null };
+
         #region Statements
 
         /// <summary>
@@ -74,7 +81,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
                     if ((ContractContext & ContractContext.Ghost) == 0 && IsGhostStatement(statement.Expression))
                     {
-                        var binder = new ContractBinder(this, ContractContext.Ghost | ContractContext.Old).CreateContractCodeBinder(statement);
+                        var binder = CreateGhostBinder().CreateContractCodeBinder(statement);
                         return new BoundContractStatement(node, new GhostStatementContent(binder.BindExpressionStatement(statement, diagnostics)));
                     }
 
@@ -132,7 +139,7 @@ namespace Microsoft.CodeAnalysis.CSharp
             if (target is null or TupleExpressionSyntax or DeclarationExpressionSyntax)
                 return false;
 
-            var binder = new ContractBinder(this, ContractContext.Ghost | ContractContext.Old).CreateContractCodeBinder(target);
+            var binder = CreateGhostBinder().CreateContractCodeBinder(target);
             Symbol? symbol = binder.BindExpression(target, BindingDiagnosticBag.Discarded) switch
             {
                 BoundLocal local => local.LocalSymbol,
@@ -154,7 +161,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         private BoundStatement BindAssert(StatementSyntax node, ExpressionSyntax condition, BlockSyntax? proof, BindingDiagnosticBag diagnostics)
         {
-            var binder = new ContractBinder(this, ContractContext.Ghost | ContractContext.Old);
+            var binder = CreateGhostBinder();
             return new BoundContractStatement(node, new AssertContent(
                 binder.BindSpecification(condition, diagnostics),
                 proof is null ? null : binder.BindProof(proof, diagnostics)));
@@ -164,7 +171,7 @@ namespace Microsoft.CodeAnalysis.CSharp
         {
             diagnostics.Add(VerificationDiagnostic.AssumeStatement, node.Location);
             return new BoundContractStatement(node, new AssumeContent(
-                new ContractBinder(this, ContractContext.Ghost | ContractContext.Old).BindSpecification(condition, diagnostics)));
+                CreateGhostBinder().BindSpecification(condition, diagnostics)));
         }
 
         private BoundStatement BindReveal(StatementSyntax node, ExpressionSyntax function, BindingDiagnosticBag diagnostics)
@@ -191,7 +198,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         private BoundStatement BindCalc(CalcStatementSyntax node, BindingDiagnosticBag diagnostics)
         {
-            var binder = new ContractBinder(this, ContractContext.Ghost | ContractContext.Old);
+            var binder = CreateGhostBinder();
             var first = binder.BindSpecificationValue(node.First, diagnostics);
             var steps = node.Steps.SelectAsArray(step => new BoundCalcStep(
                 step.OperatorToken.Kind(),
@@ -203,7 +210,7 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         private BoundStatement BindForAllStatement(ForAllStatementSyntax node, BindingDiagnosticBag diagnostics)
         {
-            var binder = new ContractBinder(this, ContractContext.Ghost | ContractContext.Old)
+            var binder = CreateGhostBinder()
                 .BindQuantifierVariables(node.Variables, diagnostics, out var variables);
 
             var requires = ArrayBuilder<BoundExpression>.GetInstance();
@@ -255,7 +262,7 @@ namespace Microsoft.CodeAnalysis.CSharp
                 ghostIndex = declaring.Locals.Single();
             }
 
-            var binder = new ContractBinder(scope, ContractContext.Ghost | ContractContext.Old);
+            var binder = scope.CreateGhostBinder();
             foreach (var clause in clauses)
             {
                 switch (clause)

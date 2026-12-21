@@ -41,6 +41,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             /// <summary>The member can call a virtual member, that another assembly can override.</summary>
             public required bool CallsOverridable { get; init; }
+
+            /// <summary>The body of the member yields its elements. The metadata of a reference assembly do not say it.</summary>
+            public required bool IsIterator { get; init; }
+
+            /// <summary>The contract comes from the prelude: the one of a project or of a package replaces it.</summary>
+            public required bool IsDefault { get; init; }
             public required ImmutableArray<(SyntaxList<ContractClauseSyntax> Clauses, Func<SyntaxNode, Binder> Scope)> Clauses { get; init; }
         }
 
@@ -371,6 +377,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     // The contract may rename the parameters.
                     var names = parameters.Select((p, i) => (p.Identifier.ValueText, (Symbol)method.Parameters[i])).ToImmutableDictionary(p => p.ValueText, p => p.Item2);
                     Func<SyntaxNode, Binder> memberScope = _ => new ContractTargetBinder(names, new InMethodBinder(method, typeScope));
+                    bool isDefault = syntax.SyntaxTree.FilePath == GetReferencedPath(PreludeNamespace);
+                    if (_members.TryGetValue(method, out var known) && known.IsDefault != isDefault)
+                    {
+                        if (isDefault)
+                            return;
+
+                        _members.Remove(method);
+                    }
+
                     if (!_members.TryAdd(method, new OutOfBandMember
                     {
                         Target = method,
@@ -378,6 +393,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         PureParameters = parameters.Select((p, i) => (p, i)).Where(p => (GetModifiers(p.p.Modifiers) & ContractModifiers.Pure) != 0).Select(p => p.i).ToImmutableHashSet(),
                         Clauses = clauses.Select(c => (c, memberScope)).ToImmutableArray(),
                         CallsOverridable = isWritten && ContractWriter.HasMark(syntax, ContractWriter.CallsOverridable),
+                        IsIterator = isWritten && ContractWriter.HasMark(syntax, ContractWriter.Iterator),
+                        IsDefault = isDefault,
                     }))
                     {
                         // Two contracts would be assumed together, although nothing says that they are compatible.
@@ -413,6 +430,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private readonly Lazy<ImmutableArray<SyntaxTree>> _referencedContracts;
 
+        private static string GetReferencedPath(string assembly) => assembly + ".contracts.cs";
+
         /// <summary>The contracts that the referenced assemblies carry, as source text in an assembly attribute.</summary>
         private IEnumerable<SyntaxTree> GetReferencedContracts()
         {
@@ -426,7 +445,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if ((assembly is RetargetingAssemblySymbol retargeting ? retargeting.UnderlyingAssembly : assembly as SourceAssemblySymbol) is { } source)
                 {
                     foreach (var text in source.DeclaringCompilation.Contracts.GetExportedContracts())
-                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: assembly.Name + ".contracts.cs");
+                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: GetReferencedPath(assembly.Name));
 
                     continue;
                 }
@@ -438,7 +457,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 foreach (var attribute in assembly.GetAttributes())
                 {
                     if (IsPreludeType(attribute.AttributeClass, "ContractSourceAttribute") && attribute.CommonConstructorArguments is [{ ValueInternal: string text }])
-                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: assembly.Name + ".contracts.cs");
+                        yield return CSharpSyntaxTree.ParseText(SourceText.From(text), options, path: GetReferencedPath(assembly.Name));
                 }
             }
         }

@@ -19,7 +19,7 @@ public sealed class AcceptanceTests
     [Fact]
     public void SuiteIsComplete()
     {
-        Assert.Equal(30, AcceptanceSuite.FileNames.Length);
+        Assert.Equal(32, AcceptanceSuite.FileNames.Length);
         Assert.Empty(AcceptanceSuite.ExpectedFailures.Except(AcceptanceSuite.FileNames));
     }
 

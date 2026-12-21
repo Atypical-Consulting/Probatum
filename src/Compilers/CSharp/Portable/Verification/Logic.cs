@@ -595,6 +595,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal static Expr SequenceLength(Expr sequence) => Expr.Apply($"seq.length<{sequence.Sort.Arguments[0]}>", Sort.Int, sequence);
 
+        internal static Expr SequenceAppend(Expr sequence, Expr item)
+            => Expr.Apply($"seq.concat<{item.Sort}>", sequence.Sort, sequence, Expr.Apply($"seq.unit<{item.Sort}>", sequence.Sort, item));
+
         internal static Expr SequenceItem(Expr sequence, Expr index) => Expr.Apply($"seq.at<{sequence.Sort.Arguments[0]}>", sequence.Sort.Arguments[0], sequence, index);
 
         /// <summary>

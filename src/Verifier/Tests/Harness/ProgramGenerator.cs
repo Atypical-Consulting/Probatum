@@ -38,6 +38,38 @@ internal sealed class ProgramGenerator(int seed)
         {
             public int Extra;
         }
+
+        public static class Elements
+        {
+            public static System.Collections.Generic.IEnumerable<int> Even(Node? node, int count)
+                requires 0 <= count && count <= 5
+                ensures result.Length <= count
+                ensures forall i in 0..result.Length => result[i] == 2 * i
+            {
+                for (int k = 0; k < count; k++)
+                    invariant 0 <= k && k <= count && result.Length == k
+                    invariant forall i in 0..k => result[i] == 2 * i
+                {
+                    if (node != null && node.Value == 3)
+                        yield break;
+
+                    yield return 2 * k;
+                }
+            }
+
+            /// <summary>Gives the same object twice, and changes it in between and at the end.</summary>
+            public static System.Collections.Generic.IEnumerable<Node> Changing()
+                ensures result.Length == 2
+                ensures result[0] == result[1] && fresh(result[0])
+            {
+                var node = new Node();
+                node.Value = 1;
+                yield return node;
+                node.Value = 7;
+                yield return node;
+                node.Value = 9;
+            }
+        }
         """;
 
     private static readonly string[] s_integers = ["int", "int", "int", "long", "byte", "sbyte", "short", "ushort", "uint", "ulong", "char"];
@@ -102,7 +134,7 @@ internal sealed class ProgramGenerator(int seed)
     private void Statement(int depth)
     {
         int scope = _variables.Count;
-        switch (_random.Next(depth > 0 ? 24 : 11))
+        switch (_random.Next(depth > 0 ? 26 : 11))
         {
             case 5 or 6 when TryVariable(_ => true, out var assigned):
                 Line($"{assigned.Name} = {Expression(assigned.Type, 3)};");
@@ -166,7 +198,16 @@ internal sealed class ProgramGenerator(int seed)
             case 19 when TryVariable(s_tuples.Contains, out var tuple):
                 var parts = GetParts(tuple.Type);
                 var names = parts.Select(_ => NewName("d")).ToArray();
-                Line($"var ({string.Join(", ", names)}) = {tuple.Name};");
+                if (tuple.Type == "(int, int)" && Chance(60))
+                {
+                    parts = [Pick("int", "long", "double"), Pick("int", "decimal", "int?")];
+                    Line($"({parts[0]} {names[0]}, {parts[1]} {names[1]}) = {tuple.Name};");
+                }
+                else
+                {
+                    Line($"var ({string.Join(", ", names)}) = {tuple.Name};");
+                }
+
                 _variables.AddRange(names.Zip(parts));
                 break;
 
@@ -176,10 +217,10 @@ internal sealed class ProgramGenerator(int seed)
 
             case 21 when TryVariable(t => t == "int[]", out var items):
                 var item = NewName("x");
-                Line($"foreach (int {item} in {items.Name})");
+                Line($"foreach ({Pick("int", "int", "long", "double", "decimal")} {item} in {items.Name})");
                 Line("{");
                 if (TryVariable(t => t is "long" or "bool", out var sum))
-                    Line(sum.Type == "long" ? $"{sum.Name} += {item};" : $"{sum.Name} |= {item} > 1;");
+                    Line(sum.Type == "long" ? $"{sum.Name} += (long){item};" : $"{sum.Name} |= {item} > 1;");
 
                 Line("}");
                 break;
@@ -194,6 +235,31 @@ internal sealed class ProgramGenerator(int seed)
                 Statement(0);
                 Line("}");
                 _variables.RemoveRange(scope, _variables.Count - scope);
+                break;
+
+            case 24:
+                var element = NewName("x");
+                Line($"foreach ({Pick("int", "long", "decimal")} {element} in Elements.Even({(TryVariable(t => t == "Node?", out var read) ? read.Name : "null")}, {_random.Next(5)}))");
+                Line("{");
+                if (TryVariable(t => t is "long" or "bool", out var total))
+                    Line(total.Type == "long" ? $"{total.Name} += (long){element};" : $"{total.Name} = {element} > 1;");
+
+                Statement(0);
+                Line("}");
+                _variables.RemoveRange(scope, _variables.Count - scope);
+                break;
+
+            case 25:
+                var (kept, count, given) = (NewName("v"), NewName("v"), NewName("x"));
+                Line($"Node? {kept} = null;");
+                Line($"int {count} = 0;");
+                Line($"foreach (Node {given} in Elements.Changing())");
+                Line("{");
+                Line($"if ({kept} != null) {count} = {kept}.Value;");
+                Line($"{kept} = {given};");
+                Line(Pick("", $"{given}.Value += 2;", "break;"));
+                Line("}");
+                _variables.AddRange([(kept, "Node?"), (count, "int")]);
                 break;
 
             default:
@@ -348,6 +414,9 @@ internal sealed class ProgramGenerator(int seed)
             case 2 when type.EndsWith('?'):
                 return $"({Expression(type, next)} ?? {Expression(type, next)})";
 
+            case 3 when type is "long" or "double" or "decimal" && Chance(40):
+                return $"({Expression("int?", next)} ?? {Expression(type, next)})";
+
             case 3 when s_nullables.Contains(type + "?"):
                 var nullable = Expression(type + "?", next);
                 return Pick($"({nullable} ?? {Expression(type, next)})", $"{nullable}.GetValueOrDefault()", Chance(30) ? $"{nullable}.Value" : $"{nullable}.GetValueOrDefault({Expression(type, next)})");
@@ -359,6 +428,9 @@ internal sealed class ProgramGenerator(int seed)
             case 5 when !_isCondition && TryVariable(t => t == type, out var target):
                 return $"({target.Name} = {Expression(type, next)})";
         }
+
+        if (type != "char" && (s_integers.Contains(type) || IsReal(type)) && Chance(12))
+            return MathCall(type, next);
 
         return type switch
         {
@@ -377,6 +449,24 @@ internal sealed class ProgramGenerator(int seed)
             _ when s_tuples.Contains(type) => Tuple(type, next),
             _ => Typed(type),
         };
+    }
+
+    /// <summary>A call whose contract comes from the prelude.</summary>
+    private string MathCall(string type, int depth)
+    {
+        string Argument() => Expression(type, depth);
+        var clamp = type is "double" or "float" ? $"Math.Max({Argument()}, {Argument()})" : $"Math.Clamp({Argument()}, {Typed(type)}, {Typed(type)})";
+        var any = Pick($"Math.Max({Argument()}, {Argument()})", $"Math.Min({Argument()}, {Argument()})", clamp);
+        if (type is "int" && Chance(25))
+            return $"Math.Sign({Expression(Pick("int", "sbyte", "decimal", "double", "float"), depth)})";
+
+        if (!type.StartsWith('u') && type != "byte" && Chance(30))
+            return $"Math.Abs({Argument()})";
+
+        if (type == "decimal" && Chance(60))
+            return Pick($"Math.Round({Argument()}, {_random.Next(4)})", $"Math.Round({Argument()}, MidpointRounding.AwayFromZero)", $"Math.{Pick("Floor", "Ceiling", "Truncate", "Round")}({Argument()})");
+
+        return type is "double" or "float" && Chance(60) ? $"{(type == "float" ? "MathF" : "Math")}.{Pick("Floor", "Ceiling", "Truncate", "Round", "Sqrt")}({Argument()})" : any;
     }
 
     private string Tuple(string type, int depth)
@@ -468,7 +558,8 @@ internal sealed class ProgramGenerator(int seed)
             case 7:
                 type = Pick("string?", "Figure?", "Node?", "Color", "(int, int)");
                 return type[0] == '('
-                    ? $"(({Expression("int", 0)}, {Expression("int?", 0)}) {Pick("==", "!=")} ({Expression("int", 0)}, {Expression("int?", 0)}))"
+                    ? Chance(60) ? $"({Expression(Pick("(int, int)", "(byte, long)"), depth)} {Pick("==", "!=")} {Expression(Pick("(int, int)", "(byte, long)"), depth)})"
+                    : $"(({Expression("int", 0)}, {Expression("int?", 0)}) {Pick("==", "!=")} ({Expression("int", 0)}, {Expression("int?", 0)}))"
                     : $"({Expression(type, depth)} {Pick("==", "!=")} {Expression(type, depth)})";
 
             default:

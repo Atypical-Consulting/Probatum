@@ -229,6 +229,71 @@ public sealed class EmitTests
             """, Reference(library, isCompiled))));
     }
 
+    [Fact]
+    public void IteratorsKeepTheirBehavior()
+    {
+        var assembly = Load("""
+            using System.Collections.Generic;
+            public static class Numbers
+            {
+                public static IEnumerable<int> Odd(int count)
+                    requires 0 <= count && count < 100 otherwise ArgumentException
+                    ensures result.Length == count
+                {
+                    ghost integer start = result.Length;
+                    for (int k = 0; k < count; k++)
+                        invariant 0 <= k && k <= count && result.Length == k
+                    {
+                        yield return 2 * k + 1;
+                        assert result[k] == 2 * k + 1;
+                    }
+                }
+            }
+            """);
+
+        Assert.Equal([1, 3, 5], (IEnumerable<int>)Invoke(assembly.GetType("Numbers")!, "Odd", 3)!);
+
+        // The guard is a part of the body, which begins with the iteration.
+        var numbers = (IEnumerable<int>)Invoke(assembly.GetType("Numbers")!, "Odd", -1)!;
+        Assert.Throws<ArgumentException>(() => numbers.First());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheContractOfAnIteratorIsKnownInAnotherAssembly(bool isCompiled)
+    {
+        var library = Compile("IteratorLibrary", """
+            using System.Collections.Generic;
+            public static class Numbers
+            {
+                public static IEnumerable<int> Two() ensures result.Length == 2 && result[0] == 4
+                {
+                    yield return 4;
+                    yield return 5;
+                }
+            }
+            """);
+        Assert.Empty(GetErrors(library));
+        Assert.Equal(["13: AssertionMightNotHold"], GetErrors(Compile("IteratorClient", """
+            public static class Client
+            {
+                public static void Run()
+                {
+                    int count = 0;
+                    foreach (int value in Numbers.Two())
+                        ghost index i
+                        invariant count == i
+                    {
+                        assert i == 0 ==> value == 4;
+                        count++;
+                    }
+                    assert count == 3;
+                }
+            }
+            """, Reference(library, isCompiled))));
+    }
+
     /// <summary>The compiler uses the handler of the project when there is one: its code is not known.</summary>
     [Fact]
     public void AnInterpolatedStringHandlerOfTheProjectIsNotTrusted()

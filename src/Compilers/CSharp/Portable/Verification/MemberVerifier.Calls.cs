@@ -268,12 +268,19 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (_contracts.IsTaskMethod(method) && !isAwaited)
                 throw Logic.Unsupported(node, "a task that is not awaited where it is created");
 
+            bool isIterator = _contracts.IsIteratorMethod(method);
+            if (isIterator && !_enumerated.Contains(node))
+                throw Logic.Unsupported(node, "an iterator that is not the collection of a 'foreach' statement");
+
             var resultType = _contracts.GetResultType(method);
             var resultSort = resultType.HasType ? _logic.GetSort(resultType.Type, node.Syntax) : null;
             if (!RequireContract(node, method))
                 return resultSort is null ? null : CreateTemporary("unknown", resultSort);
 
             var contract = _contracts.GetEffectiveContract(method);
+            if (isIterator && GetIteratorLimit(contract) is { } limit)
+                throw Logic.Unsupported(node, limit);
+
             CheckCall(node, contract, instance, arguments, nodes, CurrentScope, CurrentContext);
             if (_isConstructor && !(isConstructor && Equals(instance, CurrentScope.This)) && (Equals(instance, CurrentScope.This) || arguments.Contains(CurrentScope.This!)))
                 CheckInitialized(node.Syntax.Location);
@@ -287,7 +294,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             // A call that writes nothing and returns no object leaves nothing that the caller could observe.
             Expr before = s_heap;
-            if (isAwaited)
+            if (isAwaited || isIterator)
             {
                 before = Snapshot(s_heap, "heap");
                 Suspend();
@@ -363,7 +370,50 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (isAwaited)
                 Suspend();
 
+            // The postconditions speak of the end of the iteration, which has not begun.
+            if (isIterator)
+                Assign(s_heap, before);
+
             return result;
+        }
+
+        /// <summary>The calls of iterators that are the collection of a "foreach".</summary>
+        private readonly HashSet<BoundExpression> _enumerated = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        /// The caller knows the whole sequence from the start: the iterator would give the rest of it, whatever the loop does. An
+        /// exception or an infinite iteration would make this wrong.
+        /// </summary>
+        private static string? GetIteratorLimit(EffectiveContract contract)
+            => !contract.Throws.IsEmpty || !contract.Modifies.IsEmpty || contract.HasDecreasesStar
+                ? "an iterator with a 'throws', a 'modifies' or a 'decreases *' clause" : null;
+
+        /// <summary>Runs an iterator until its next element: it can only write the objects that are newer than its call.</summary>
+        private void Advance(Expr call)
+        {
+            var before = Snapshot(s_heap, "heap");
+            Emit(new Havoc(s_heap));
+            Assume(Logic.IsGood(s_heap));
+            Assume(Unchanged(before, [], start: call));
+            Assume(ReadOnlyUnchanged(before));
+            Assume(StillAllocated(before));
+        }
+
+        /// <summary>Gives an element to the caller of the iterator, whose code then runs until it asks for the next one.</summary>
+        private void VisitYield(BoundYieldReturnStatement node)
+        {
+            if (!_handlers.IsEmpty)
+                throw Logic.Unsupported(node, "a 'yield return' in a 'try' statement");
+
+            if (!_iterated.IsEmpty)
+                throw Logic.Unsupported(node, "a 'yield return' in a 'foreach' statement over a collection that other code can change");
+
+            var value = Evaluate(node.Expression);
+            CheckValue(node.Expression, value, ContractManager.GetElementType(_method), subset: null, CurrentScope, CurrentContext);
+            CheckOwned(node.Expression, value, container: null);
+            var result = GetResult()!;
+            Assign(result, Logic.SequenceAppend(result, Track(node.Expression, value)));
+            Suspend();
         }
 
         /// <summary>The calls that are the operand of an "await".</summary>
@@ -389,6 +439,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return Evaluate(call);
         }
 
+        /// <summary>Finds the points where other code runs: "await" and "yield return".</summary>
         private sealed class AwaitFinder : ContractTreeWalker
         {
             private bool _isFound;
@@ -398,6 +449,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 var finder = new AwaitFinder();
                 finder.Visit(node);
                 return finder._isFound;
+            }
+
+            public override BoundNode? VisitYieldReturnStatement(BoundYieldReturnStatement node)
+            {
+                _isFound = true;
+                return null;
             }
 
             public override BoundNode? VisitAwaitExpression(BoundAwaitExpression node)
