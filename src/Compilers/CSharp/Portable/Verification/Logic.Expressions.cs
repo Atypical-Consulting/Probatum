@@ -523,6 +523,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             BinaryOperatorKind.Subtraction => left - right,
             BinaryOperatorKind.Multiplication => left * right,
             BinaryOperatorKind.Division => left / right,
+            BinaryOperatorKind.Remainder => Expr.Apply("decimal.rem<Real>", Sort.Real, left, right),
             _ => null,
         };
 
@@ -667,6 +668,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (sort == Sort.Real && operand.Sort == Sort.Int && IsInteger(source))
                 return ToDecimal(operand);
 
+            if (source.SpecialType == SpecialType.System_Decimal && sort == Sort.Int && IsInteger(target))
+                return Truncate(operand);
+
             if (source.IsNullableType() && sort == GetNullable(source).Value.Sort)
                 return Expr.Apply(GetNullable(source).Value.Name, sort, operand);
 
@@ -675,6 +679,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>A number, a boolean, a character or an enumeration.</summary>
         private static bool IsScalar(TypeSymbol type) => GetRange(type) is not null || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Decimal;
+
+        /// <summary>The integer part of a <c>decimal</c>, toward zero.</summary>
+        internal static Expr Truncate(Expr value) => Expr.Apply("decimal.truncate<Real>", Sort.Int, value);
 
         internal static Expr ToDecimal(Expr integer) => Expr.Apply("decimal.of_int<Real>", Sort.Real, integer);
 

@@ -59,11 +59,30 @@ public static class Decimals
         ensures result * 100 == cents
         => cents / 100m;
 
-    // ÉCHEC : hors périmètre v1
-    public static int ToInt(decimal x) => (int)x;         //! NotSupportedInVerifiedCode
+    // ÉCHEC : la partie entière peut ne pas tenir dans un int, même dans unchecked
+    public static int ToInt(decimal x) => unchecked((int)x);   //! OverflowPossible
 
-    // ÉCHEC : hors périmètre v1
-    public static decimal Remainder(decimal x) => x % 1;  //! NotSupportedInVerifiedCode
+    // OK : la conversion supprime les décimales
+    public static int WholeUnits(decimal amount)
+        requires 0 <= amount && amount <= 1000000
+        ensures result <= amount && amount < result + 1
+        => (int)amount;
+
+    // OK : le reste est exact
+    public static decimal Fraction(decimal amount)
+        requires 0 <= amount
+        ensures 0 <= result && result < 1
+        ensures result == amount - (decimal)(integer)amount
+        => amount % 1;
+
+    // ÉCHEC
+    public static decimal Remainder(decimal x, decimal y) => x % y;   //! DivisionByZero
+
+    // OK : arrondir un prix aux cinq centimes inférieurs
+    public static decimal ToFiveCents(decimal price)
+        requires 0 <= price && price <= 1000000
+        ensures 0 <= result && result <= price
+        => price - price % 0.05m;
 }
 
 // OK : le champ ghost donne le nombre exact de centimes

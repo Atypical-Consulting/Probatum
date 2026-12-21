@@ -338,7 +338,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (left.Sort == Sort.Real && Logic.GetDecimalResult(kind, left, right) is { } exact)
             {
-                if (kind.Operator() == BinaryOperatorKind.Division)
+                if (kind.Operator() is BinaryOperatorKind.Division or BinaryOperatorKind.Remainder)
                     Check(Expr.Not(Expr.Equal(right, Expr.Real(0))), VerificationDiagnostic.DivisionByZero, node, context);
 
                 CheckDecimal(node, exact, type, scope, context);
@@ -409,6 +409,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (target.IsNullableType())
             {
                 CheckConversion(node, isExplicit, operand, source, target.GetNullableUnderlyingType(), context);
+                return;
+            }
+
+            // This conversion fails out of the range of the type, whatever the context is.
+            if (source.SpecialType == SpecialType.System_Decimal && Logic.GetRange(target) is { } range)
+            {
+                Check(Logic.InRange(Logic.Truncate(operand), range), VerificationDiagnostic.OverflowPossible, node, context, target);
                 return;
             }
 
