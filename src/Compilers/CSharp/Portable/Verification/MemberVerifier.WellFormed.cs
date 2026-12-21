@@ -167,8 +167,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundUnaryOperator unary:
                     if (unary.MethodOpt is { } unaryMethod && !_contracts.IsIntrinsic(unaryMethod))
                         CheckPureCall(node, unaryMethod, null, [unary.Operand], scope, context);
-                    else if (unary.OperatorKind.Operator() == UnaryOperatorKind.UnaryMinus && Logic.GetRange(unary.Type) is not null)
-                        CheckOverflow(node, Expr.Int(0) - _logic.Translate(unary.Operand, scope), unary.Type, context);
+                    else if (unary.OperatorKind.Operator() == UnaryOperatorKind.UnaryMinus)
+                        CheckNegation(node, _logic.Translate(unary.Operand, scope), scope.Substitute(unary.Type), context);
 
                     break;
 
@@ -315,9 +315,27 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             CheckPureCall(node, node.Indexer.GetOwnOrInheritedGetMethod()!, node.ReceiverOpt, arguments, scope, context);
         }
 
+        private void CheckNegation(BoundExpression node, Expr operand, TypeSymbol type, Context context)
+        {
+            if (type.IsNullableType())
+                CheckNegation(node, _logic.GetNullableValue(operand, type), type.GetNullableUnderlyingType(), context.Assume(Expr.Not(Expr.Equal(operand, _logic.GetNullable(type).None))));
+            else if (Logic.GetRange(type) is not null)
+                CheckOverflow(node, Expr.Int(0) - operand, type, context);
+        }
+
         /// <summary>An operation between numbers, whose operands are evaluated.</summary>
         private void CheckOperator(BoundExpression node, BinaryOperatorKind kind, Expr left, Expr right, TypeSymbol type, Scope scope, Context context)
         {
+            // Nothing is computed when an operand is null.
+            if (kind.IsLifted() && type.IsNullableType() && left.Sort == right.Sort && left.Sort == _logic.GetSort(type))
+            {
+                var none = _logic.GetNullable(type).None;
+                CheckOperator(
+                    node, kind & ~BinaryOperatorKind.Lifted, _logic.GetNullableValue(left, type), _logic.GetNullableValue(right, type), type.GetNullableUnderlyingType(), scope,
+                    context.Assume(Expr.And(Expr.Not(Expr.Equal(left, none)), Expr.Not(Expr.Equal(right, none)))));
+                return;
+            }
+
             if (left.Sort == Sort.Real && Logic.GetDecimalResult(kind, left, right) is { } exact)
             {
                 if (kind.Operator() == BinaryOperatorKind.Division)
@@ -377,9 +395,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckConversion(BoundNode node, bool isExplicit, Expr operand, TypeSymbol source, TypeSymbol target, Context context)
         {
-            if (source.IsNullableType() && !target.IsNullableType())
+            // The content of a nullable value is converted like any other value.
+            if (source.IsNullableType())
             {
-                Check(Expr.Not(Expr.Equal(operand, _logic.GetNullable(source).None)), VerificationDiagnostic.NullDereference, node, context);
+                var hasValue = Expr.Not(Expr.Equal(operand, _logic.GetNullable(source).None));
+                if (!target.IsNullableType())
+                    Check(hasValue, VerificationDiagnostic.NullDereference, node, context);
+
+                CheckConversion(node, isExplicit, _logic.GetNullableValue(operand, source), source.GetNullableUnderlyingType(), target.IsNullableType() ? target.GetNullableUnderlyingType() : target, context.Assume(hasValue));
+                return;
+            }
+
+            if (target.IsNullableType())
+            {
+                CheckConversion(node, isExplicit, operand, source, target.GetNullableUnderlyingType(), context);
                 return;
             }
 

@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (26 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (27 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -127,6 +127,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M9 Durcissement | suites § 8 | toutes les suites § 8 passent |
 | M10 `decimal` | arrondi du code, exactitude des contrats | `24` et `Soundness/decimal.cs` |
 | M11 Chaînes interpolées | texte opaque et non null, trous évalués | `25` et `Soundness/interpolation.cs` |
+| M12 Valeurs nullables | opérateurs, conversions, `??=` | `26` et `Soundness/nullables.cs` |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -196,13 +197,14 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M9 | terminé | voir ci-dessous |
 | M10 | terminé | `24` : type `decimal` (`+ - * /`, comparaisons, conversions depuis les entiers) |
 | M11 | terminé | `25` : chaînes interpolées du code compilé |
+| M12 | terminé | `26` : opérateurs et conversions des types valeur nullables |
 
 Exigences du § 8 :
 
 | # | Où | Résultat |
 |---|---|---|
 | 1 | `ProofQualityTests.NoProofComesFromAContradiction` | seules les contradictions voulues par les sources, listées une à une |
-| 2 | `MutationTests` | 557 mutations refusées sur 703 ; les 146 autres sont expliquées dans `surviving-mutations.txt`, comparé exactement |
+| 2 | `MutationTests` | plus des trois quarts des mutations sont refusées ; les autres sont expliquées dans `surviving-mutations.txt`, comparé exactement |
 | 3 | `ProofQualityTests.ProofsDoNotDependOnTheSeed` | mêmes résultats avec 5 graines |
 | 4 | `SnapshotTests` | IVL et SMT de 10 membres ; `PROBATUM_UPDATE_SNAPSHOTS=1` accepte un changement |
 | 5 | `Unit/PreludeTests.cs` | un test par axiome, qui échoue sans lui |
@@ -232,6 +234,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **`decimal`** : accord de l'utilisateur du 21 décembre 2026 sur `decimal` avant `double`, sur l'arithmétique exacte des contrats et sur le retrait de l'attente `NotSupportedInVerifiedCode` de `limits.cs`. Un seul symbole d'arrondi suffit pour les quatre opérateurs : `Unit/DecimalTests.cs` compare le runtime à sa définition exacte, et une campagne de 48 millions d'opérations n'a trouvé aucun écart. L'exactitude passe par un entier témoin (`decimal.of_int`) : la formulation avec `is_int` dépasse le `rlimit`.
 - **Valeurs ghost et types** : une valeur ghost donnée à un paramètre, ou retournée, est vérifiée contre l'intervalle de son type, quelle que soit la forme de l'expression. Avant, seule une opération directe l'était : une variable `ghost int` hors de l'intervalle rendait `false` prouvable à travers un lemme. Trouvé pendant M10, cas `GhostArguments` de `Soundness/arithmetic.cs`.
 - **Chaînes interpolées** : accord de l'utilisateur du 21 décembre 2026 sur le texte opaque et sur les types des trous, donc sur le retrait de l'attente `NotSupportedInVerifiedCode` de `limits.cs`. Chaque évaluation est un `havoc` suivi de « non null », et non une fonction des trous : le texte dépend de la culture courante, hors du tas. C'est pourquoi elles sont refusées dans les clauses et les membres `pure`. Un `DefaultInterpolatedStringHandler` déclaré par le projet est refusé, parce que le compilateur l'utiliserait.
+- **Conversions des valeurs nullables** : jusqu'à la 1.2.0, `(byte?)x`, et `(byte)n` ou `(byte?)n` pour un `int? n`, n'avaient pas d'obligation de débordement : un `byte` pouvait contenir 1000, et `false` était prouvable. Trouvé pendant M12, cas `Narrow` de `Soundness/nullables.cs`. Une conversion porte maintenant toujours sur le contenu.
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

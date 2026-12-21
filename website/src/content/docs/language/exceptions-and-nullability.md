@@ -145,6 +145,20 @@ public class Person
 The nullable analysis of the standard compiler still runs, and it does not read contracts: after `requires s != null`, a call `Len(s)` still gets the usual warning `CS8604`. Write `Len(s!)`: the verifier proves the `!`.
 :::
 
+### Nullable value types
+
+An arithmetic operator on a `T?` gives `null` as soon as an operand is `null`, and nothing is computed in this case: the overflow and the divisor are only checked when both values exist.
+
+```csharp
+public static decimal? Discount(decimal price, decimal? rate)
+    requires 0 <= price
+    requires rate != null ==> 0 <= rate && rate <= 1
+    ensures rate != null ==> 0 <= result && result <= price
+    => price * rate;
+```
+
+`x ??= e` only evaluates `e` when `x` is `null`. A conversion applies to the content: `(byte?)x` must fit in a `byte`, like `(byte)x`.
+
 ### Arrays of non-nullable elements
 
 To create an array of non-nullable elements, two forms are accepted: a collection expression (`["a", "b"]`), or the intrinsic `Arrays.Create<T>(int length, pure Func<int, T> init)`, which guarantees `result[i] == init(i)` for every `i`. Otherwise, use a `string?[]`.

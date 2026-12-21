@@ -605,6 +605,24 @@ public static int LenOrZero(string? s)
 
 Pour créer un tableau d’éléments non-nullables, deux formes sont acceptées : une collection expression (`["a", "b"]`), ou l’intrinsèque `Arrays.Create<T>(int length, pure Func<int, T> init)`, qui garantit `result[i] == init(i)` pour tout `i`. Sinon, il faut un `string?[]`.
 
+### Types valeur nullables
+
+Tests : `26-nullables.cs`.
+
+Un `T?` de type valeur vaut `null` ou contient une valeur. Un opérateur arithmétique donne `null` dès qu’un opérande est `null`, et rien n’est alors calculé : ses obligations (débordement, diviseur nul) ne portent que sur le cas où les deux valeurs existent. Une comparaison `<`, `<=`, `>`, `>=` avec `null` est fausse. `&` et `|` sur `bool?` suivent la logique à trois valeurs de C#.
+
+```csharp
+public static decimal? Discount(decimal price, decimal? rate)
+    requires 0 <= price
+    requires rate != null ==> 0 <= rate && rate <= 1
+    ensures rate != null ==> 0 <= result && result <= price
+    => price * rate;
+```
+
+- `x ??= e` n’évalue `e` que si `x` est `null` ;
+- une conversion porte sur le contenu : `(byte?)x` a les mêmes obligations que `(byte)x`, que `x` soit nullable ou non (`OverflowPossible`) ;
+- un opérateur défini par l’utilisateur n’est pas supporté sur des valeurs nullables (`NotSupportedInVerifiedCode`).
+
 ## Arithmétique
 
 Tests : `16-arithmetique.cs`.
@@ -963,7 +981,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | --- | --- |
 | virgule flottante, `%` sur `decimal`, conversion de `decimal` vers un autre type, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, fonctions locales, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
-| opérateurs sur des valeurs nullables (`a + b` sur `int?`, `??=`), covariance des tableaux | `NotSupportedInVerifiedCode` |
+| opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
 | conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |
