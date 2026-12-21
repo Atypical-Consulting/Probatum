@@ -1,0 +1,67 @@
+# Desired state of the repository, converged by the kit's `init` (repo-setup.sh apply).
+# Additive: a live label that is not declared here is kept unless `--prune` is passed.
+labels:
+  - name: "bug"
+    color: "d73a4a"
+    description: "Something isn't working"
+  - name: "enhancement"
+    color: "a2eeef"
+    description: "New feature or request"
+  - name: "documentation"
+    color: "0075ca"
+    description: "Improvements or additions to documentation"
+  - name: "soundness"
+    color: "b60205"
+    description: "A wrong program is accepted"
+  - name: "triage"
+    color: "ededed"
+    description: "Waiting for a first look"
+  - name: "sync"
+    color: "0e8a16"
+    description: "The weekly merge with dotnet/roslyn"
+  - name: "priority: high"
+    color: "b60205"
+    description: "Pull this before the other tiers"
+  - name: "priority: medium"
+    color: "d93f0b"
+    description: "The default tier — worth doing, not urgent"
+  - name: "priority: low"
+    color: "fbca04"
+    description: "Do it when the queue is otherwise empty"
+  - name: "effort: small"
+    color: "c2e0c6"
+    description: "One task, one test cycle"
+  - name: "effort: medium"
+    color: "bfd4f2"
+    description: "A handful of tasks inside one layer"
+  - name: "effort: large"
+    color: "5319e7"
+    description: "Cross-layer or phased — expect several commits"
+  - name: "area: verifier"
+    color: "c5def5"
+    description: "Translation to IVL, VC generation, SMT, prelude, diagnostics FVxxxx"
+  - name: "area: language"
+    color: "c5def5"
+    description: "Syntax, parser and binder of the contracts (Syntax.xml, ContractBinder)"
+  - name: "area: package"
+    color: "c5def5"
+    description: "The NuGet package, its MSBuild targets and the solver"
+  - name: "area: website"
+    color: "c5def5"
+    description: "Landing page and documentation (website/)"
+  - name: "area: plugin"
+    color: "c5def5"
+    description: "The Claude Code plugin and its skills (plugins/probatum)"
+  - name: "area: ci"
+    color: "c5def5"
+    description: "Workflows, releases and the weekly Roslyn sync"
+pruneKeep:
+  - "autorelease: *"   # release-please's housekeeping — never applied by hand, never deleted
+issueTemplates:
+  - feature_request.yml
+  - bug_report.yml
+settings:
+  delete_branch_on_merge: true
+  allow_squash_merge: true
+  allow_merge_commit: false
+  allow_rebase_merge: false
