@@ -89,6 +89,7 @@ Fichiers supplémentaires, avec l'accord de l'utilisateur (20 décembre 2026 : �
 | `Emitter/Model/NamedTypeSymbolAdapter.cs`, `Lowering/InitializerRewriter.cs` | les membres ghost et leurs initialiseurs ne sont pas émis |
 | `Symbols/Source/SourceAssemblySymbol.cs` | attribut qui transporte les contrats |
 | `Binder/RefSafetyAnalysis.cs` | portée de la variable `ghost index`, que le code ghost du corps peut lire |
+| `Syntax/LookupPosition.cs`, `Compilation/SyntaxTreeSemanticModel.cs` | les instructions et les déclarations des contrats, quand un éditeur interroge le modèle sémantique : sans cela, une exception prive tout le fichier de coloration (`SemanticModelTests`) |
 | `Roslyn.slnx` | projets du vérificateur |
 | `.github/ISSUE_TEMPLATE/`, `.github/CODEOWNERS` | remplacés : ceux de Roslyn envoient les demandes à Microsoft |
 | `.github/workflows/` | ceux de Roslyn supprimés : ils demandent l'infrastructure et les secrets de Microsoft ; la fusion hebdomadaire garde notre `.github` |

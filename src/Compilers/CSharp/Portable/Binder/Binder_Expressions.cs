@@ -7653,7 +7653,8 @@ namespace Microsoft.CodeAnalysis.CSharp
 
         private BoundExpression BindCheckedExpression(CheckedExpressionSyntax node, BindingDiagnosticBag diagnostics)
         {
-            var binder = this.GetBinder(node);
+            // The semantic model binds a part of a contract without the scopes of the whole contract.
+            var binder = this.GetBinder(node) ?? CreateContractCodeBinder(node);
             return binder.BindParenthesizedExpression(node.Expression, diagnostics);
         }
 

@@ -1603,6 +1603,11 @@ namespace Microsoft.CodeAnalysis.CSharp
 
             var propertyOrEventDecl = declarationSyntax.Parent.Parent;
 
+            if (propertyOrEventDecl.Parent is ContractsForDeclarationSyntax)
+            {
+                return null;
+            }
+
             switch (propertyOrEventDecl.Kind())
             {
                 case SyntaxKind.PropertyDeclaration:
@@ -2399,6 +2404,13 @@ namespace Microsoft.CodeAnalysis.CSharp
         private Symbol GetDeclaredMemberSymbol(CSharpSyntaxNode declarationSyntax)
         {
             CheckSyntaxNode(declarationSyntax);
+
+            // The contracts declare no symbol, and a member of a 'contracts for' block describes a member of another type.
+            if (declarationSyntax is InvariantDeclarationSyntax or SubsetTypeDeclarationSyntax or ContractsForDeclarationSyntax ||
+                declarationSyntax.Parent is ContractsForDeclarationSyntax)
+            {
+                return null;
+            }
 
             var container = GetDeclaredTypeMemberContainer(declarationSyntax);
             var name = GetDeclarationName(declarationSyntax);
