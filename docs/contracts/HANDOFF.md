@@ -30,7 +30,7 @@ source C# ──► Lexer/Parser Roslyn (étendus) ──► Syntax tree
                                                passification (SSA)
           ──► Génération des VC                plus faible précondition sur IVL passif
           ──► Encodage SMT                     SMT-LIB2 + prélude axiomatique
-          ──► Solveur                          processus Z3 (cvc5 en option)
+          ──► Solveur                          processus Z3 5.5.0, épinglé
           ──► Diagnostics                      label d'assert → position source, modèle → contre-exemple
           ──► Emit Roslyn (étendu)             ghost effacé, guards otherwise, contrats en métadonnées
 ```

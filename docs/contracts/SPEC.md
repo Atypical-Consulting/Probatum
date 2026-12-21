@@ -6,7 +6,7 @@
 
 Ce document décrit une extension de C# qui permet d’écrire des spécifications formelles dans le code et de les prouver à la compilation. L’objectif est la parité fonctionnelle avec Dafny, dans une syntaxe qui reste du C#.
 
-Le compilateur est un fork de Roslyn. Les contrats sont parsés et liés comme du code C#, puis traduits vers un langage intermédiaire de vérification, et enfin envoyés à un solveur SMT (Z3 ou cvc5). Un échec de preuve est un diagnostic de compilation, avec son contre-exemple.
+Le compilateur est un fork de Roslyn. Les contrats sont parsés et liés comme du code C#, puis traduits vers un langage intermédiaire de vérification, et enfin envoyés au solveur SMT Z3, dans la version épinglée 5.5.0 : le compilateur refuse toute autre version. Un échec de preuve est un diagnostic de compilation, avec son contre-exemple.
 
 Trois idées guident la conception :
 
