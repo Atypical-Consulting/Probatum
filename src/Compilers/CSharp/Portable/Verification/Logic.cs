@@ -459,6 +459,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return Expr.True;
         }
 
+        /// <summary>The part of <see cref="GetFacts"/> that a value of the ghost code may not satisfy, because its numbers are not bounded.</summary>
+        internal Expr GetNumberFacts(Expr value, TypeSymbol type)
+            => GetRange(type) is { } range ? InRange(value, range)
+                : type.IsTupleType ? Expr.And(GetTuple(type).Items.Zip(
+                    ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations, (i, t) => GetNumberFacts(Expr.Apply(i.Name, i.Sort, value), t.Type)))
+                : type.IsNullableType() && GetNullable(type) is var (_, none, _, content)
+                    ? Expr.Implies(Expr.Not(Expr.Equal(value, none)), GetNumberFacts(Expr.Apply(content.Name, content.Sort, value), type.GetNullableUnderlyingType()))
+                : Expr.True;
+
         /// <summary>The code that does not use the nullable reference types is verified as if it had no nullable reference.</summary>
         internal static bool IsNonNullable(TypeWithAnnotations type)
             => type.Type.IsReferenceType && type.Type is not TypeParameterSymbol && !type.NullableAnnotation.IsAnnotated();

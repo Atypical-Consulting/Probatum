@@ -51,7 +51,7 @@ public static int Add(int a, int b)
     => a + b;
 ```
 
-A `ghost int` variable or field is not bounded either, since it is ghost.
+A `ghost int` variable or field is not bounded either, since it is ghost. A ghost value that is passed to a parameter or returned must fit in the declared type (`FV0028`).
 
 ## unchecked
 
