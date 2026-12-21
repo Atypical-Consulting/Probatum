@@ -661,7 +661,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             {
                 var value = Evaluate(source);
                 nodes = [.. targets.Select(_ => source)];
-                values = _logic.Deconstruct(node, value, source.Type!, node.Right.Conversion.DeconstructionInfo.IsDefault);
+                bool isTuple = node.Right.Conversion.DeconstructionInfo.IsDefault;
+                values = _logic.Deconstruct(node, value, source.Type!, isTuple);
+                if (isTuple && source.Type!.IsTupleType && node.Right.Conversion.DeconstructConversionInfo is { IsDefault: false } conversions)
+                {
+                    var types = ((NamedTypeSymbol)source.Type).TupleElementTypesWithAnnotations;
+                    values = [.. values.Select((v, i) => _logic.ApplyConversion(conversions[i].conversion, v, types[i].Type, CurrentScope))];
+                }
             }
 
             values = values.SelectAsArray(v => Snapshot(v));

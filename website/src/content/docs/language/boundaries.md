@@ -50,9 +50,10 @@ The verifier ships a minimal **prelude** of contracts, always loaded:
 - the constructor, `ReferenceEquals`, `Equals`, `GetHashCode` and `ToString` of `object`;
 - `string.Length`, the indexer of `string` and `string.IsNullOrEmpty`;
 - arrays and `Arrays.Create`;
-- the constructors of the common exceptions: `Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `DivideByZeroException`, `FormatException`, `IndexOutOfRangeException`, `InvalidCastException`, `InvalidOperationException`, `KeyNotFoundException`, `NotImplementedException`, `NotSupportedException`, `NullReferenceException`, `OverflowException`, `TimeoutException`.
+- the constructors of the common exceptions: `Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `DivideByZeroException`, `FormatException`, `IndexOutOfRangeException`, `InvalidCastException`, `InvalidOperationException`, `KeyNotFoundException`, `NotImplementedException`, `NotSupportedException`, `NullReferenceException`, `OverflowException`, `TimeoutException`;
+- the usual members of [`Math` and `MathF`](#math).
 
-Everything else in the BCL (`Math`, collections, LINQ...) comes from separate packages of contracts, versioned with the BCL they describe, or from your own `contracts for` blocks.
+Everything else in the BCL (collections, LINQ...) comes from separate packages of contracts, versioned with the BCL they describe, or from your own `contracts for` blocks.
 
 ```csharp
 public static void Prelude(string s)
@@ -62,6 +63,25 @@ public static void Prelude(string s)
     if (s[0] == ' ') throw new ArgumentException();
 }
 ```
+
+### Math
+
+These members are `pure`, so that contracts can use them too:
+
+- `Abs`, `Min`, `Max` and `Sign` for every numeric type, and `Clamp` for the integers and `decimal`, have an exact contract. `Math.Abs(int.MinValue)`, a `Clamp` whose limits are in the wrong order and `Math.Sign(double.NaN)` are errors (`FV0001`). `Min` and `Max` give NaN as soon as an argument is NaN.
+- `Floor`, `Ceiling`, `Truncate` and `Round` of `decimal`, `double` and `float` say on which side of the argument the result is, and how far (less than 1, at most 0.5 for `Round`). For `decimal`, `result % 1 == 0`. `Math.Round(d, n)` is at most 0.005 away from `d` when `n >= 2`. A `MidpointRounding` must be `ToEven` or `AwayFromZero`.
+- `Sqrt` of `double` and `float` gives NaN for a negative number. Otherwise, the result is not negative, and it lies between 1 and the argument.
+
+```csharp
+public static decimal Price(decimal net, decimal rate)
+    requires 0 <= net && net <= 1000000 && 0 <= rate && rate <= 1
+    ensures 0 <= result && result <= 2000001
+    => Math.Round(net * (1 + rate), 2, MidpointRounding.AwayFromZero);
+
+public static long AbsAny(long x) => Math.Abs(x);   // error FV0001: x can be long.MinValue
+```
+
+A `contracts for` block of your project, or of a package, replaces the contract of the prelude for the members that it describes.
 
 ## contracts for
 
@@ -125,7 +145,7 @@ The rules:
 - The contracts of accessors go after `get` or `set`.
 - A `get` accessor is implicitly `pure`, unless it declares a `modifies`. Methods must be written `pure` to be usable in a contract.
 - The type arguments of the block (`List<T>`) are the names that the block gives to the type parameters of the target. The parameters of methods can also be renamed.
-- A member can only have one out-of-band contract: two contracts assumed together could contradict each other (`CS9900`, `ContractSyntaxError`).
+- A member can only have one out-of-band contract: two contracts assumed together could contradict each other (`CS9900`, `ContractSyntaxError`). A contract of the prelude is replaced instead.
 - These blocks are meant to be distributed in packages of contracts (for example a package of contracts for the BCL).
 
 A ghost `Model` of type `seq` is also what makes [`foreach`](/Probatum/language/loops-and-termination/#foreach) work on a collection.
@@ -190,4 +210,4 @@ public static string[] CreateBad(int n, string?[] src)
 
 ## Constructs outside of v1
 
-Some constructs are refused in verified code with `FV0049` (`NotSupportedInVerifiedCode`): iterators with `yield`, `Span<T>`, `lock`, `dynamic` and others. Put them in `[NotVerified]` members. The full list is in [Known limits](/Probatum/reference/limits/).
+Some constructs are refused in verified code with `FV0049` (`NotSupportedInVerifiedCode`): `Span<T>`, `lock`, `dynamic` and others. Put them in `[NotVerified]` members. The full list is in [Known limits](/Probatum/reference/limits/).

@@ -89,6 +89,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return method.MethodKind is MethodKind.Ordinary or MethodKind.ExplicitInterfaceImplementation && IsTask(method.ReturnType) && !IsPure(method);
         }
 
+        /// <summary>
+        /// A method whose body yields the elements of an <c>IEnumerable&lt;T&gt;</c>: its contract describes the sequence of all these
+        /// elements, and the state in which the iteration ends.
+        /// </summary>
+        internal bool IsIteratorMethod(MethodSymbol method)
+        {
+            method = method.OriginalDefinition;
+            return IsEnabled && method.ReturnType.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T
+                && (method.IsIterator || _outOfBand.Value.TryGetMember(method, out var member) && member.IsIterator);
+        }
+
         internal bool IsTask(TypeSymbol? type)
         {
             return isWellKnown(WellKnownType.System_Threading_Tasks_Task) || isWellKnown(WellKnownType.System_Threading_Tasks_Task_T)
@@ -100,8 +111,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The type of <c>result</c> in the contract of the method, or default when there is no result.</summary>
         internal TypeWithAnnotations GetResultType(MethodSymbol method)
             => method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
+                : IsIteratorMethod(method) ? TypeWithAnnotations.Create(GetSequenceType(GetElementType(method)))
                 : !IsTaskMethod(method) ? method.ReturnTypeWithAnnotations
                 : ((NamedTypeSymbol)method.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics is [var value] ? value : default;
+
+        /// <summary>The type of the elements that an iterator yields.</summary>
+        internal static TypeWithAnnotations GetElementType(MethodSymbol iterator) => ((NamedTypeSymbol)iterator.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics[0];
 
         internal static bool IsPreludeType(TypeSymbol? type, string name)
             => type is NamedTypeSymbol named && named.Name == name && IsInPrelude(named);

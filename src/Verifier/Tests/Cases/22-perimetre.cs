@@ -52,7 +52,7 @@ public static class Perimeter
         return 1;
     }
 
-    public static System.Collections.Generic.IEnumerable<int> Gen()  //! NotSupportedInVerifiedCode
+    public static System.Collections.Generic.IEnumerator<int> Gen()  //! NotSupportedInVerifiedCode
     {
         yield return 1;
     }

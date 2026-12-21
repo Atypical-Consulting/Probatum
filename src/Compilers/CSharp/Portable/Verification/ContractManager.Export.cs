@@ -68,6 +68,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>On a member: it can call a member that another assembly overrides.</summary>
         internal const string CallsOverridable = "CallsOverridable";
 
+        /// <summary>On a method: it yields its elements, that its contract calls <c>result</c>.</summary>
+        internal const string Iterator = "Iterator";
+
         internal static AttributeSyntax? GetMark(MemberDeclarationSyntax member, string name)
             => member.AttributeLists.SelectMany(l => l.Attributes).FirstOrDefault(a => a.Name.ToString() == name);
 
@@ -247,7 +250,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (!_contracts.GetContract(method).IsSpecified)
                 return null;
 
-            var mark = _contracts.CallsOverridable(method) ? $"[{CallsOverridable}] " : "";
+            var mark = (_contracts.CallsOverridable(method) ? $"[{CallsOverridable}] " : "") + (_contracts.IsIteratorMethod(method) ? $"[{Iterator}] " : "");
             switch (method.MethodKind)
             {
                 case MethodKind.Constructor when !isDatatype:

@@ -689,6 +689,48 @@ Règles :
 
 Le vérificateur suppose que l’autre code ne s’exécute que pendant les `await` : deux threads qui modifient le même objet en même temps restent hors du périmètre.
 
+## Itérateurs
+
+Tests : `31-iterateurs.cs`.
+
+Le contrat d’une méthode qui retourne `IEnumerable<T>` et dont le corps contient `yield` décrit la **suite de ses éléments** : `result` est de type `seq<T>`, et les `ensures` valent à la fin de l’itération. Dans le code ghost du corps (invariants de boucle, `assert`), `result` est la suite des éléments déjà produits, sauf si une variable ou un paramètre porte ce nom.
+
+```csharp
+public static IEnumerable<int> Range(int start, int count)
+    requires 0 <= count && start + count <= int.MaxValue
+    ensures result.Length == count
+    ensures forall int i in 0..count => result[i] == start + i
+{
+    for (int k = 0; k < count; k++)
+        invariant 0 <= k && k <= count && result.Length == k
+        invariant forall int i in 0..k => result[i] == start + i
+    {
+        yield return start + k;
+    }
+}
+
+foreach (int value in Range(5, 3))
+    ghost index i
+{
+    assert value == 5 + i;
+}
+```
+
+L’itérateur et la boucle qui le parcourt s’exécutent tour à tour :
+
+- pendant un `yield return`, le code de l’appelant peut modifier n’importe quel objet. L’itérateur ne garde que ses variables locales, les champs `readonly` et la longueur des tableaux, comme après un `await`. Un `ensures` qui parle du tas décrit la fin de l’itération, et la boucle n’en tire donc rien sur l’état courant ; `old(e)` est l’état de l’appel, que la boucle connaît ;
+- entre deux éléments, et après le dernier, l’itérateur peut modifier les objets qui sont plus récents que son appel, dont ceux qu’il a donnés. La boucle ne garde rien de leur état. Les objets plus anciens sont inchangés ;
+- la boucle connaît la suite entière dès le premier élément, même si elle s’arrête avant la fin : l’itérateur est prouvé quoi que fasse l’appelant.
+
+Règles :
+
+- un itérateur est parcouru par un `foreach` **là où il est appelé**. Un appel gardé dans une variable, passé en argument ou retourné n’est pas supporté (`NotSupportedInVerifiedCode`), parce que le corps ne s’exécuterait pas dans l’état où la précondition est prouvée ;
+- un itérateur se termine, ne lève pas d’exception et n’écrit que ses propres objets : `decreases *`, `throws` et `modifies` ne sont pas supportés ;
+- un itérateur est une méthode qui retourne `IEnumerable<T>`. Les accesseurs, `IEnumerator<T>`, les types non génériques, `IAsyncEnumerable<T>`, les fonctions locales, `pure` et `ghost` ne sont pas supportés. Un itérateur ne remplace qu’un itérateur : une méthode abstraite ou d’interface qui retourne `IEnumerable<T>` décrit l’objet, et non ses éléments ;
+- un `yield return` dans un `try`, ou dans un `foreach` sur un tableau ou une collection, n’est pas supporté : l’appelant peut changer la collection. Un `foreach` sur un autre itérateur est permis ;
+- un itérateur ne garantit pas les invariants de classe à la fin, parce que l’appelant a pu les changer. La boucle garde ceux qu’elle connaît ;
+- le guard `otherwise` fait partie du corps : l’exception est levée quand l’itération commence.
+
 ## Arithmétique
 
 Tests : `16-arithmetique.cs`.
@@ -794,7 +836,7 @@ Règles :
 
 - `==` est celui de C# : NaN est différent de lui-même, et `0.0 == -0.0`. Toute comparaison avec NaN est fausse, de sorte que `!(x < y)` ne donne pas `x >= y`. Un paramètre peut être NaN : `requires 0 <= x` l’exclut, comme toute comparaison ;
 - le motif `double.NaN` reconnaît NaN, et l’égalité des records aussi, parce qu’elle utilise `Equals` ;
-- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, et ceux de `float`, sont connus du vérificateur. Les autres membres, comme `Math.Sqrt`, demandent un contrat ;
+- `double.IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, et ceux de `float`, sont connus du vérificateur. `Math` et `MathF` ont les contrats du prélude, et les autres membres, comme `Math.Sin`, en demandent un ;
 - le vérificateur ne connaît pas le signe de zéro, dont dépend `1 / 0.0` : le diviseur doit être différent de zéro. Rien n’est connu du quotient par un infini ;
 - une opération qui a un infini ou NaN pour opérande ne donne pas un nombre, et rien d’autre n’est connu de son résultat ;
 - la conversion d’un entier est exacte jusqu’à `2^53` pour `double` et `2^24` pour `float` ; au-delà, elle arrondit. `float` vers `double` est exact, et `double` vers `float` arrondit ;
@@ -935,7 +977,7 @@ contracts for System.Collections.Generic.List<T>
 - Les contrats d’accesseurs se placent après `get` ou `set`.
 - Un accesseur `get` est implicitement `pure`, sauf s’il déclare un `modifies`. Les méthodes doivent écrire `pure` pour être utilisables dans un contrat.
 - Les arguments de type du bloc (`List<T>`) sont les noms que le bloc donne aux paramètres de type de la cible. Les paramètres des méthodes peuvent aussi être renommés.
-- Un membre ne peut avoir qu’un seul contrat hors bande : deux contrats supposés ensemble pourraient se contredire (`ContractSyntaxError`).
+- Un membre ne peut avoir qu’un seul contrat hors bande : deux contrats supposés ensemble pourraient se contredire (`ContractSyntaxError`). Celui d’un membre du prélude est remplacé.
 - Ces blocs sont prévus pour être distribués en packages de contrats (par exemple un package de contrats pour la BCL).
 
 ## Compatibilité et désambiguïsation syntaxique
@@ -987,7 +1029,15 @@ Ne sont pas transportés en v1 : les méthodes ghost génériques ou virtuelles,
 
 Dans du code vérifié, appeler un membre **sans contrat** (code non vérifié, package NuGet, BCL) est une erreur (`MissingContract`). La correction est un bloc `contracts for`. Le vérificateur ne suppose jamais un contrat implicite : c’est la garantie qu’une preuve ne repose sur rien de caché.
 
-Le vérificateur embarque un **prélude** minimal de contrats, toujours chargé : le constructeur, `ReferenceEquals`, `Equals`, `GetHashCode` et `ToString` d’`object` ; `string.Length`, l’indexeur de `string` et `string.IsNullOrEmpty` ; les tableaux et `Arrays.Create` ; les constructeurs des exceptions courantes (`Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `DivideByZeroException`, `FormatException`, `IndexOutOfRangeException`, `InvalidCastException`, `InvalidOperationException`, `KeyNotFoundException`, `NotImplementedException`, `NotSupportedException`, `NullReferenceException`, `OverflowException`, `TimeoutException`). La liste fait foi : elle est dans `src/Verifier/Verifier.Prelude/Contracts.cs`. Tout le reste de la BCL (`Math`, collections, LINQ…) vient de packages de contrats séparés, versionnés avec la BCL qu’ils décrivent.
+Le vérificateur embarque un **prélude** minimal de contrats, toujours chargé : le constructeur, `ReferenceEquals`, `Equals`, `GetHashCode` et `ToString` d’`object` ; `string.Length`, l’indexeur de `string` et `string.IsNullOrEmpty` ; les tableaux et `Arrays.Create` ; les constructeurs des exceptions courantes (`Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `ArithmeticException`, `DivideByZeroException`, `FormatException`, `IndexOutOfRangeException`, `InvalidCastException`, `InvalidOperationException`, `KeyNotFoundException`, `NotImplementedException`, `NotSupportedException`, `NullReferenceException`, `OverflowException`, `TimeoutException`). La liste fait foi : elle est dans `src/Verifier/Verifier.Prelude/Contracts.cs`. Tout le reste de la BCL (collections, LINQ…) vient de packages de contrats séparés, versionnés avec la BCL qu’ils décrivent.
+
+Le prélude décrit aussi `Math` et `MathF`. Tests : `30-math.cs`. Ces membres sont `pure`, donc utilisables dans les contrats :
+
+- `Abs`, `Min`, `Max`, `Sign` pour tous les types numériques, et `Clamp` pour les entiers et `decimal` : le résultat est donné exactement. `Abs(int.MinValue)`, un `Clamp` dont les bornes sont inversées et `Sign(double.NaN)` sont des erreurs (`PreconditionMightNotHold`). `Min` et `Max` donnent NaN dès qu’un argument est NaN ;
+- `Floor`, `Ceiling`, `Truncate`, `Round` de `decimal`, `double` et `float` : le côté et l’écart (moins de 1, ou au plus 0,5 pour `Round`). Pour `decimal`, le résultat est entier : `result % 1 == 0`. `Math.Round(d, n)` est à 0,005 de `d` au plus dès que `n >= 2`. Un `MidpointRounding` est `ToEven` ou `AwayFromZero` ;
+- `Sqrt` de `double` et `float` : NaN pour un nombre négatif ; sinon un nombre positif, du même côté de 1 que son argument, et entre 1 et lui.
+
+Le contrat dit moins que la documentation : il ne donne pas la précision de `Sqrt`, ni le choix de `Round` à égale distance de deux nombres. Un bloc `contracts for` d’un projet ou d’un package **remplace** celui du prélude pour les membres qu’il décrit, et eux seuls.
 
 Dans l’autre sens, du code non vérifié peut appeler du code vérifié ; seuls les guards `otherwise` le protègent à l’exécution. Les API publiques d’une bibliothèque vérifiée devraient donc utiliser `otherwise` sur leurs préconditions.
 
@@ -1085,7 +1135,7 @@ Chaque décision privilégie la **soundness** (une preuve acceptée est vraie) p
 
 Ces constructions sont rejetées dans du code vérifié en v1 (diagnostic `NotSupportedInVerifiedCode`), et prévues pour plus tard :
 
-- itérateurs `yield`, `await foreach` et `await using` ;
+- `await foreach`, `await using` et itérateurs asynchrones ;
 - `Span<T>`, `ref struct`, `unsafe`, pointeurs ;
 - concurrence (threads, `lock`, `volatile`) ;
 - `dynamic` et réflexion ;
@@ -1101,7 +1151,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | --- | --- |
 | `%` de `double` et `float`, leurs conversions depuis et vers `decimal` et `integer`, fonctions locales récursives, génériques ou converties en délégué, chaînes interpolées avec un format, un alignement ou un trou d’un autre type que `string`, `bool`, `char`, `decimal` et les entiers, événements | `NotSupportedInVerifiedCode` |
 | argument `ref` ou `out` qui n’est pas une variable locale ou un paramètre distinct des autres arguments | `NotSupportedInVerifiedCode` |
-| opérateur défini par l’utilisateur sur des valeurs nullables, covariance des tableaux | `NotSupportedInVerifiedCode` |
+| opérateur défini par l’utilisateur sur des valeurs nullables ou sur un composant d’un tuple comparé avec `==`, déconstruction imbriquée, covariance des tableaux | `NotSupportedInVerifiedCode` |
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
 | conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |
@@ -1109,7 +1159,8 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
 | deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
 | classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |
-| tâche qui n’est pas attendue là où elle est créée, méthode qui retourne une tâche sans `async`, `async void`, `await` dans un `foreach` | `NotSupportedInVerifiedCode` |
+| tâche qui n’est pas attendue là où elle est créée, méthode qui retourne une tâche sans `async`, `async void`, `await` dans un `foreach` sur un tableau ou une collection | `NotSupportedInVerifiedCode` |
+| itérateur qui n’est pas parcouru là où il est appelé, qui a une clause `throws`, `modifies` ou `decreases *`, `yield return` dans un `try` ou dans un `foreach` sur un tableau ou une collection | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |

@@ -39,6 +39,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case BoundLocal local:
                     return scope.Variables.TryGetValue(local.LocalSymbol, out value) || _patternVariables.TryGetValue(local.LocalSymbol, out value)
                         ? value
+                        : local.LocalSymbol is ContractLocalSymbol { Kind: ContractLocalKind.Result } ? GetResult(scope.Substitute(local.Type))
                         : GetLocal(local.LocalSymbol, scope);
 
                 case BoundParameter parameter:
@@ -96,10 +97,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     var (sort, constructor, _) = GetTuple(scope.Substitute(tuple.Type));
                     return Expr.Apply(constructor, sort, tuple.Arguments.SelectAsArray(a => Translate(a, scope)));
 
-                case BoundTupleBinaryOperator { Left: BoundTupleExpression left, Right: BoundTupleExpression right } comparison
-                    when left.Arguments.Length == right.Arguments.Length:
-                    var equality = Expr.And(left.Arguments.Zip(right.Arguments, (l, r) => AreEqual(Translate(l, scope), Translate(r, scope))));
-                    return comparison.OperatorKind.Operator() == BinaryOperatorKind.Equal ? equality : Expr.Not(equality);
+                case BoundTupleBinaryOperator comparison:
+                    return CompareTuples(comparison, comparison.Operators, GetTupleComponents(comparison.Left, scope), GetTupleComponents(comparison.Right, scope), scope);
 
                 case BoundCollectionExpression collection:
                     return TranslateCollection(collection, scope);
@@ -155,6 +154,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The variable of the intermediate language that contains the value of a local variable.</summary>
         internal Variable GetLocal(LocalSymbol local, Scope scope)
             => new(GetName(local.Name is null or "" ? "temp" : local.Name, local), GetSort(scope.Substitute(local.Type)));
+
+        /// <summary>The result of the verified member. In an iterator, it is the sequence of the elements that it has yielded.</summary>
+        internal Variable GetResult(TypeSymbol type) => new(".result", GetSort(type));
 
         internal Variable GetParameter(ParameterSymbol parameter) => new(GetName(parameter.Name, parameter), GetSort(parameter.Type));
 
@@ -586,6 +588,48 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             };
         }
 
+        /// <summary>The operator of each component decides, like in the compiled code: it can be the one of a class.</summary>
+        private Expr CompareTuples(
+            BoundTupleBinaryOperator node, TupleBinaryOperatorInfo.Multiple operators, ImmutableArray<(Expr Value, TypeSymbol? Type)> left, ImmutableArray<(Expr Value, TypeSymbol? Type)> right, Scope scope)
+        {
+            bool isEqual = node.OperatorKind.Operator() == BinaryOperatorKind.Equal;
+            if (operators.Operators.Length != left.Length || left.Length != right.Length)
+                throw Unsupported(node, "this comparison");
+
+            var results = operators.Operators.Select((o, i) => compare(o, left[i], right[i]));
+            return isEqual ? Expr.And(results) : Expr.Or(results);
+
+            Expr compare(TupleBinaryOperatorInfo info, (Expr Value, TypeSymbol? Type) left, (Expr Value, TypeSymbol? Type) right)
+            {
+                switch (info)
+                {
+                    case TupleBinaryOperatorInfo.NullNull:
+                        return Expr.Bool(isEqual);
+
+                    case TupleBinaryOperatorInfo.Multiple multiple when left.Type is { IsTupleType: true } && right.Type is { IsTupleType: true }:
+                        return CompareTuples(node, multiple, getComponents(left.Value, left.Type), getComponents(right.Value, right.Type), scope);
+
+                    case TupleBinaryOperatorInfo.Single { Kind: var kind } single when (left.Type ?? right.Type) is { } type:
+                        if (kind.IsUserDefined() && !(_contracts.IsIntrinsic(single.MethodSymbolOpt!) || _contracts.IsDatatypeMember(single.MethodSymbolOpt!) && (!scope.IsCompiled || _contracts.HasStructuralEquality(type))))
+                            throw Unsupported(node, "the operator of a component, which is not the one of the language");
+
+                        return ApplyBinary(node, kind, left.Value, right.Value, type, node.Type, scope.IsCompiled);
+
+                    default:
+                        throw Unsupported(node, "this comparison");
+                }
+            }
+
+            ImmutableArray<(Expr, TypeSymbol?)> getComponents(Expr value, TypeSymbol type)
+                => GetTupleComponents(value, type).SelectAsArray(c => (c.Value, (TypeSymbol?)c.Type));
+        }
+
+        /// <summary>The components of an operand. A literal can have one without type, like <c>null</c>.</summary>
+        private ImmutableArray<(Expr Value, TypeSymbol? Type)> GetTupleComponents(BoundExpression node, Scope scope)
+            => node is BoundTupleExpression tuple ? tuple.Arguments.SelectAsArray(a => (Translate(a, scope), a.Type is { } type ? scope.Substitute(type) : null))
+                : node.Type is { } type && scope.Substitute(type) is { IsTupleType: true } target ? GetTupleComponents(Translate(node, scope), target).SelectAsArray(c => (c.Value, (TypeSymbol?)c.Type))
+                : throw Unsupported(node, "this comparison");
+
         private Expr TranslateNullCoalescing(BoundNullCoalescingOperator node, Scope scope)
         {
             var left = Translate(node.LeftOperand, scope);
@@ -600,8 +644,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal Expr ConvertCoalesced(BoundNullCoalescingOperator node, Expr left, Scope scope)
         {
             var type = scope.Substitute(node.LeftOperand.Type!);
-            return type.IsNullableType() && GetSort(scope.Substitute(node.Type), node.Syntax) != left.Sort ? GetNullableValue(left, type) : left;
+            if (type.IsNullableType() && GetSort(scope.Substitute(node.Type), node.Syntax) != left.Sort)
+            {
+                left = GetNullableValue(left, type);
+                type = type.GetNullableUnderlyingType();
+            }
+
+            return ApplyConversion(node.LeftConversion, left, type, scope);
         }
+
+        /// <summary>The conversion that an operator applies to a part of its operands, or nothing.</summary>
+        internal Expr ApplyConversion(BoundExpression? conversion, Expr value, TypeSymbol source, Scope scope)
+            => conversion is BoundConversion { Operand: BoundValuePlaceholder } node ? Convert(node, value, source, scope.Substitute(node.Type)) : value;
 
         /// <summary>Applies an operator to the content of a nullable value. The result is null when this value is, or <paramref name="other"/>.</summary>
         internal Expr Lift(Expr operand, TypeSymbol type, Func<Expr, Expr> apply, Expr? other = null)
