@@ -26,9 +26,10 @@ If a clean list is the request, say why some warnings stay.
 
    ```bash
    dotnet build --no-incremental -p:VerifyContractsCoverage=true 2>&1 | grep -E "error|FV0051|Probatum: coverage" | sort -u
+   ls obj/*/*/probatum-coverage/*.json
    ```
 
-   The line `Probatum: coverage of the contracts: ...index.html` proves that the measure ran. Without it, the installed version of the package has no coverage (1.4.0 and earlier): say so, propose the update, and do not present the absence of warnings as a result.
+   The JSON files, one for each member, prove that the measure ran. Without them, the installed version of the package has no coverage, which needs 1.5.0 or later: say so, propose the update, and do not present the absence of warnings as a result.
 3. **Look for the intention of each value**, outside of the body: XML documentation, names, specifications and README, tests, what the callers do with the value.
 4. **Give each warning exactly one answer:**
 
@@ -66,7 +67,7 @@ Prefer, in this order: a relation that the documentation states, a bound with a 
 
 - `No contract of 'M' depends on 'e'`: the postconditions of `M` are proved without knowing the value of `e`. A value that only takes part in an overflow or an index check is reported too.
 - `The solver could not find what the contracts of 'M' depend on`: `M` is proved, but nothing is known of its coverage. It is not a gap and there is nothing to repair. Review `M` by hand and list it in the report.
-- No message is not a proof of completeness: `ensures result > 0` depends on the result without describing it. Members without `ensures` give no warning: the page `index.html` lists them, as well as what the proofs trust.
+- No message is not a proof of completeness: `ensures result > 0` depends on the result without describing it. Members without `ensures` give no warning: their JSON file has the state `noContract`. The versions after 1.5.0 also write a page, `index.html`, for the developer: it lists them, as well as what the proofs trust.
 
 ## Report to the user
 

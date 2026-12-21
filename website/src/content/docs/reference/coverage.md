@@ -42,7 +42,7 @@ The contract says when the result is `NotReady`, but not what `MissingDays` cont
 
 ## The page
 
-One HTML file, without script and without network access: open it from the disk, or keep it as an artifact of your CI. See [the page of the sample Bank](/Probatum/coverage-bank.html).
+The versions after 1.5.0 write it. One HTML file, without script and without network access: open it from the disk, or keep it as an artifact of your CI. See [the page of the sample Bank](/Probatum/coverage-bank.html).
 
 - **Values that no contract describes**: the members that have the most of them come first, with a link to each line.
 - **What the proofs rely on**: the `[NotVerified]` members, the `assume` statements and the `contracts for` blocks. A proof is worth what it relies on.
