@@ -621,6 +621,8 @@ public static decimal? Discount(decimal price, decimal? rate)
 
 - `x ??= e` n’évalue `e` que si `x` est `null` ;
 - une conversion porte sur le contenu : `(byte?)x` a les mêmes obligations que `(byte)x`, que `x` soit nullable ou non (`OverflowPossible`) ;
+- `n.GetValueOrDefault()` vaut `n ?? default`, et `n.GetValueOrDefault(d)` vaut `n ?? d` (`d` est toujours évalué) ;
+- un motif constant ou relationnel ne reconnaît que le contenu : `n is 3` et `n is > 0` sont faux quand `n` est null ;
 - un opérateur défini par l’utilisateur n’est pas supporté sur des valeurs nullables (`NotSupportedInVerifiedCode`).
 
 ## Fonctions locales

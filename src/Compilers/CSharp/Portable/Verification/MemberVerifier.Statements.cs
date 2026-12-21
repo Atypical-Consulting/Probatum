@@ -457,8 +457,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (!isCertain && !IsDerivedFrom(clause.ExceptionTypeOpt!, type))
                         continue;
 
+                    // Only the filter can refuse an exception that has the right type.
                     var rest = CreateBlock("uncaught");
-                    _block.Successors.Add(rest);
+                    if (!isCertain || clause.ExceptionFilterOpt is null)
+                        _block.Successors.Add(rest);
+
                     MoveTo(CreateBlock("catch"));
                     if (!isCertain)
                         Assume(_logic.IsInstance(exception, clause.ExceptionTypeOpt!));
@@ -469,7 +472,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     _caught.Push((exception, isCertain ? type : clause.ExceptionTypeOpt!));
                     var locals = _locals;
-                    if (clause.Locals is [var local, ..])
+                    if (clause.ExceptionSourceOpt is BoundLocal { LocalSymbol: var local })
                         Assign(_logic.GetLocal(local, CurrentScope), exception);
 
                     if (clause.ExceptionFilterOpt is { } filter)

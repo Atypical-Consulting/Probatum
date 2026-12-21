@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.3.0...v1.4.0) (2026-12-21)
+
+
+### Added
+
+* **editor:** attach the language server to the releases ([#5](https://github.com/Atypical-Consulting/Probatum/issues/5)) ([7ab7d96](https://github.com/Atypical-Consulting/Probatum/commit/7ab7d968c0f7b3a194a2db6675ce0ab403985abf))
+
+
+### Fixed
+
+* **compiler:** let the semantic model query the contracts ([7ab7d96](https://github.com/Atypical-Consulting/Probatum/commit/7ab7d968c0f7b3a194a2db6675ce0ab403985abf))
+* **verifier:** forget the variable of a pattern that does not match ([8bd6fb0](https://github.com/Atypical-Consulting/Probatum/commit/8bd6fb004d5f7ee53be16805eddd8934440df406))
+* **verifier:** support ?. before a call, GetValueOrDefault and the constant patterns of nullable values ([8bd6fb0](https://github.com/Atypical-Consulting/Probatum/commit/8bd6fb004d5f7ee53be16805eddd8934440df406))
+* **verifier:** verify the body of the nested loops ([#18](https://github.com/Atypical-Consulting/Probatum/issues/18)) ([8bd6fb0](https://github.com/Atypical-Consulting/Probatum/commit/8bd6fb004d5f7ee53be16805eddd8934440df406))
+
 ## [1.3.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.2.0...v1.3.0) (2026-12-21)
 
 

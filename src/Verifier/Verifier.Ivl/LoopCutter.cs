@@ -22,7 +22,7 @@ public static class LoopCutter
         }
 
         // The analysis uses the original graph, where the outer loops still contain the inner ones.
-        var loops = procedure.Blocks.Where(b => b.Invariants is not null).Select(head => (Head: head, Body: GetBody(head, predecessors))).ToList();
+        var loops = procedure.Blocks.Where(b => b.Invariants is not null).Select(head => (Head: head, Body: GetBody(procedure.Blocks[0], head, predecessors))).ToList();
         foreach (var (head, body) in loops)
         {
             foreach (var predecessor in predecessors[head].Distinct())
@@ -59,22 +59,26 @@ public static class LoopCutter
     }
 
     /// <summary>The blocks from which the execution can come back to the head without leaving the loop.</summary>
-    private static HashSet<Block> GetBody(Block head, Dictionary<Block, List<Block>> predecessors)
+    private static HashSet<Block> GetBody(Block entry, Block head, Dictionary<Block, List<Block>> predecessors)
     {
-        var reachable = Visit(head, b => b.Successors);
-        var body = Visit(head, b => predecessors[b]);
-        body.IntersectWith(reachable);
+        // An edge comes back when its origin is only reached through the head. The one that enters an inner loop is also on
+        // a cycle, the one of the outer loop.
+        var reachable = Visit([entry], b => b.Successors);
+        var before = entry == head ? [] : Visit([entry], b => b.Successors.Where(s => s != head));
+        var ends = predecessors[head].Where(p => reachable.Contains(p) && !before.Contains(p)).ToList();
 
         // Nothing comes back to the head of a loop that always exits.
-        if (!predecessors[head].Any(body.Contains))
-            body.Clear();
+        if (ends.Count == 0)
+            return [];
 
+        var body = Visit(ends, b => b == head ? [] : predecessors[b]);
+        body.IntersectWith(reachable);
         return body;
     }
 
-    private static HashSet<Block> Visit(Block start, Func<Block, List<Block>> next)
+    private static HashSet<Block> Visit(IEnumerable<Block> starts, Func<Block, IEnumerable<Block>> next)
     {
-        var visited = new HashSet<Block> { start };
+        var visited = new HashSet<Block>(starts);
         var pending = new Stack<Block>(visited);
         while (pending.Count > 0)
         {

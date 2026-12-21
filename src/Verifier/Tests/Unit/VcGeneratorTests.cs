@@ -115,6 +115,20 @@ public class VcGeneratorTests
         Assert.Equal(text, Solver.Parse(text).ToString());
     }
 
+    /// <summary>The edge that enters the inner loop is on the cycle of the outer one.</summary>
+    [Fact]
+    public void BodyOfTheInnerLoopIsVerified()
+        => Assert.Equal([(4, Outcome.Failed), (5, Outcome.Failed), (6, Outcome.Failed)], Solver.Check("""
+            (program test (procedure test
+              (block entry (havoc (n Int)) (assign (i Int) 0) (goto outer))
+              (block outer (invariant 1 2 (<= 0 i)) (goto enter exit))
+              (block enter (assume (< i n)) (assign (j Int) 0) (goto inner))
+              (block inner (invariant 3 4 (<= 0 j)) (goto step leave))
+              (block step (assume (< j n)) (assert 5 (= i 0)) (assign (j Int) (- j 1)) (goto inner))
+              (block leave (assume (not (< j n))) (assert 6 (= i 0)) (assign (i Int) (+ i 1)) (goto outer))
+              (block exit (assume (not (< i n))) (goto))))
+            """).OrderBy(f => f.Id));
+
     [Fact]
     public void NestedLoopsForgetWhatTheInnerOneModifies()
         => Assert.Equal([(5, Outcome.Failed)], Solver.Check("""

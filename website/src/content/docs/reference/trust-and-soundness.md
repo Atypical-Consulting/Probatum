@@ -56,8 +56,9 @@ The repository tests the verifier against its own soundness:
 
 - an acceptance suite, where every expected diagnostic is marked in the source and the set of diagnostics must match exactly;
 - a soundness suite of adversarial programs that try to prove something false;
-- a consistency check that adds `assert false;` at the end of every proved method, and expects each one to fail;
+- a consistency check that adds `assert false;` at the end of every proved method and at the head of every loop, and expects each one to fail;
 - mutation testing of the proved methods;
+- random programs that are executed and then verified: nothing that the execution contradicts may be proved;
 - the whole suite with several random seeds, which must give the same results;
 - one test for each axiom of the prelude, which fails without it.
 
