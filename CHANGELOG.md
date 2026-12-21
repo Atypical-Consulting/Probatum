@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.4.0...v1.5.0) (2026-12-21)
+
+
+### Added
+
+* **verifier:** provide the contracts of Math and MathF ([2230228](https://github.com/Atypical-Consulting/Probatum/commit/2230228a492c27b76ed32aab1a4ffdb3e06f6ac2))
+* **verifier:** report the code that no contract describes ([#19](https://github.com/Atypical-Consulting/Probatum/issues/19)) ([fb1d0da](https://github.com/Atypical-Consulting/Probatum/commit/fb1d0daa5f3cb6af6e19263a89a38bcb43a4a53b)), closes [#15](https://github.com/Atypical-Consulting/Probatum/issues/15)
+* **verifier:** support iterators ([#20](https://github.com/Atypical-Consulting/Probatum/issues/20)) ([2230228](https://github.com/Atypical-Consulting/Probatum/commit/2230228a492c27b76ed32aab1a4ffdb3e06f6ac2))
+* **verifier:** support Span&lt;T&gt; and ReadOnlySpan&lt;T&gt; ([#24](https://github.com/Atypical-Consulting/Probatum/issues/24)) ([903a424](https://github.com/Atypical-Consulting/Probatum/commit/903a424520e96abe307a3ba6291c91007adab016))
+* **verifier:** support the comparison of tuple variables and the conversions of ??, foreach and deconstructions ([2230228](https://github.com/Atypical-Consulting/Probatum/commit/2230228a492c27b76ed32aab1a4ffdb3e06f6ac2))
+
+
+### Fixed
+
+* **verifier:** give the guards their debug information ([#25](https://github.com/Atypical-Consulting/Probatum/issues/25)) ([e775735](https://github.com/Atypical-Consulting/Probatum/commit/e77573539983c4e9878ccb373d84f00af58f4671)), closes [#21](https://github.com/Atypical-Consulting/Probatum/issues/21)
+* **verifier:** use the operator of each component in the comparison of two tuples ([2230228](https://github.com/Atypical-Consulting/Probatum/commit/2230228a492c27b76ed32aab1a4ffdb3e06f6ac2))
+
 ## [1.4.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.3.0...v1.4.0) (2026-12-21)
 
 
