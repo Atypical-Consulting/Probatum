@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp.Symbols;
+using Roslyn.Utilities;
 using Verifier.Ivl;
 
 namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
@@ -124,6 +125,59 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             return Expr.And(
                 isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, GetEmptyUnion(type.Type))) : Expr.True,
                 Expr.And(cases.Select(c => Expr.Implies(IsCase(value, c), GetFacts(GetContent(value, c), TypeWithAnnotations.Create(c, NullableAnnotation.NotAnnotated), heap, isGhost)))));
+        }
+
+        /// <summary>
+        /// A pattern on a union tests its content, like <c>u.Value is T</c>: one of the cases whose content can match it holds, and
+        /// its content matches. The variables of the pattern get the content of that case.
+        /// </summary>
+        private Expr MatchUnion(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope)
+        {
+            var cases = GetUnion(type, pattern.Syntax).Cases;
+
+            // Only the empty value has no content.
+            if (pattern is BoundConstantPattern { ConstantValue.IsNull: true })
+                return Expr.Equal(value, GetEmptyUnion(type));
+
+            // The type that the content must have: a constant or a relational pattern tests the type of its value first.
+            var tested = pattern switch
+            {
+                BoundConstantPattern constant => constant.Value.Type,
+                BoundRelationalPattern relational => relational.Value.Type,
+                BoundTypePattern typePattern => typePattern.DeclaredType.Type,
+                BoundDeclarationPattern { IsVar: false } declaration => declaration.DeclaredType.Type,
+                BoundRecursivePattern { DeclaredType: { } declared } => declared.Type,
+                _ => null,
+            };
+
+            var conditions = new List<Expr>();
+            var variables = new Dictionary<Symbol, Expr>(ReferenceEqualityComparer.Instance);
+            foreach (var @case in cases)
+            {
+                if (tested is not null && !_contracts.CanBeOfType(@case, scope.Substitute(tested)))
+                    continue;
+
+                var isCase = IsCase(value, @case);
+                var before = new Dictionary<Symbol, Expr>(_patternVariables, ReferenceEqualityComparer.Instance);
+                conditions.Add(Expr.And(isCase, Match(GetContent(value, @case), @case, pattern, scope, isContent: true)));
+                foreach (var (variable, part) in _patternVariables)
+                {
+                    if (before.TryGetValue(variable, out var previous) && ReferenceEquals(previous, part))
+                        continue;
+
+                    if (!variables.TryGetValue(variable, out var other))
+                        variables[variable] = part;
+                    else if (other.Sort == part.Sort)
+                        variables[variable] = Expr.If(isCase, part, other);
+                    else
+                        throw Unsupported(pattern, "a pattern variable that gets the content of cases of different types");
+                }
+            }
+
+            foreach (var (variable, part) in variables)
+                _patternVariables[variable] = part;
+
+            return Expr.Or(conditions);
         }
 
         private Expr GetUnionNumberFacts(Expr value, TypeSymbol type)

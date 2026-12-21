@@ -83,9 +83,10 @@ public static class Indicator
     // OK : le contenu d'un cas
     public static void Content()
     {
-        Rsi r = new Reading(3m);
+        Reading reading = new Reading(3m);
+        Rsi r = reading;
         if (r is Reading x)
-            assert x.Value == 3m;
+            assert (object)x == reading;
         else
             assert false;
     }

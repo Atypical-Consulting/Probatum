@@ -233,6 +233,22 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     || member is MethodSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol } or FieldSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol };
         }
 
+        /// <summary>
+        /// The content of a case of a union can have the type. A value type or a sealed class is the exact type of its values, which
+        /// convert to the type by identity, reference or boxing; the values of a datatype can have a type derived from it.
+        /// </summary>
+        internal bool CanBeOfType(TypeSymbol @case, TypeSymbol type)
+        {
+            if (type.ContainsTypeParameter())
+                return true;
+
+            var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            var conversion = _compilation.Conversions.ClassifyBuiltInConversion(@case, type, isChecked: false, ref discarded);
+            return @case.IsValueType || @case.IsSealed
+                ? conversion.IsIdentity || conversion.IsImplicit && (conversion.IsReference || conversion.IsBoxing)
+                : conversion.Exists;
+        }
+
         #endregion
     }
 }

@@ -40,6 +40,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 | class with an invariant that implements an interface | `FV0005` `OverridePreconditionTooStrong` if the interface does not require the invariant |
 | witness of a subset type | searched among the default value, 0, ±1, the constants of the condition (±1 and opposites) and, for `string`, `null`, `""` and `"a"` |
 | generic datatype that contains ever larger instances of itself | `FV0049` |
+| a union whose cases can overlap, the `Value` and `Equals` of a union, a union pattern on a `U?` value, a type marked `[Union]` without a `union` declaration, the empty value created by `default` | `FV0049` |
 
 ## Not carried across assemblies
 

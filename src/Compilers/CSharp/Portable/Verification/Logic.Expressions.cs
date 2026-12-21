@@ -887,8 +887,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (value.Sort == Ref && IsReference(target) && target.TypeKind != TypeKind.Delegate)
                 return IsInstance(value, target);
 
+            // A union is a struct, even when it is empty.
             if (source.Equals(target, TypeCompareKind.AllIgnoreOptions))
-                return GetNull(target) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
+                return GetNull(target) is { } none && !IsUnion(target) ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
 
             if (source.IsNullableType() && source.GetNullableUnderlyingType().Equals(target, TypeCompareKind.AllIgnoreOptions))
                 return Expr.Not(Expr.Equal(value, GetNullable(source).None));
@@ -896,17 +897,20 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             throw new UnsupportedConstructException(syntax, "this type test");
         }
 
-        /// <summary>The condition under which a pattern matches. The variables of the pattern get the parts of the value.</summary>
-        internal Expr Match(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope)
+        /// <summary>
+        /// The condition under which a pattern matches. The variables of the pattern get the parts of the value. With
+        /// <paramref name="isContent"/>, the value is the content of a union that the pattern tests.
+        /// </summary>
+        internal Expr Match(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope, bool isContent = false)
         {
             // A pattern on a union tests its content: only the unions that the logic represents have one. On U?, it would test
             // the content of the content.
-            if (pattern.IsUnionMatching)
+            if (pattern.IsUnionMatching && !isContent)
             {
                 if (!IsUnion(type))
                     throw Unsupported(pattern, $"a pattern on '{GetTypeName(type)}', which tests the content of a union");
 
-                GetUnion(type, pattern.Syntax);
+                return MatchUnion(value, type, pattern, scope);
             }
 
             // These patterns look at the content of a nullable value, and null does not match them.
@@ -948,7 +952,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     {
                         recursive.DeclaredType is { } declared
                             ? IsOfType(value, type, scope.Substitute(declared.Type), pattern.Syntax)
-                            : GetNull(type) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True,
+                            : GetNull(type) is { } none && !IsUnion(type) ? Expr.Not(Expr.Equal(value, none)) : Expr.True,
                     };
                     Bind(recursive.Variable, value, narrowed);
                     if (!recursive.Deconstruction.IsDefaultOrEmpty)

@@ -606,8 +606,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
             else
             {
-                // A datatype is made to be analyzed case by case.
-                if (_contracts.IsDatatype(node.Expression.Type))
+                // A datatype or a union is made to be analyzed case by case.
+                if (_contracts.IsDatatype(node.Expression.Type) || Logic.IsUnion(node.Expression.Type))
                     Check(Expr.False, VerificationDiagnostic.MatchNotExhaustive, node.Expression, CurrentContext);
 
                 _block.Successors.Add(GetLabel(node.BreakLabel));
