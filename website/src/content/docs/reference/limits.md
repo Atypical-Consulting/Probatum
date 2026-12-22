@@ -37,6 +37,7 @@ Generics are supported in v1: a type parameter is opaque, and its interface cons
 | negative array size | `FV0028` `OverflowPossible` |
 | reference type outside of a `#nullable enable` context | treated as non-nullable |
 | two objects with an invariant | nothing says that their `owned` objects are distinct: write the method with dynamic frames if it depends on it |
+| an interface member with a contract, implemented by a member inherited from a base class that does not implement the interface with the same nullable annotations | `FV0049`: declare the member again, or let the base class implement the interface |
 | class with an invariant that implements an interface | `FV0005` `OverridePreconditionTooStrong` if the interface does not require the invariant |
 | witness of a subset type | searched among the default value, 0, ±1, the constants of the condition (±1 and opposites) and, for `string`, `null`, `""` and `"a"` |
 | generic datatype that contains ever larger instances of itself | `FV0049` |
