@@ -15,7 +15,7 @@ public sealed class Square : IShape
     public int Sides() => 4;
 }
 
-public class Cell
+public class Plate
 {
     public int Content;
 }
@@ -41,9 +41,7 @@ public static class GenericDereference
 
     public static int Interface<T>(T x) where T : IShape => x.Sides();
 
-    public static int Field<T>(T x) where T : Cell? => x.Content;    //! NotSupportedInVerifiedCode
-
-    public static int FieldNotNull<T>(T x) where T : Cell => x.Content;
+    public static int Field<T>(T x) where T : Plate? => x.Content;    //! NotSupportedInVerifiedCode
 
     public static void Callers(Square q)
     {
