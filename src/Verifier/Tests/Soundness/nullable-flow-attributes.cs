@@ -36,6 +36,27 @@ public static class FlowOut
         value = default!;
     }
 
+    // [MaybeNullWhen] speaks of a result of type bool.
+    public static int NotBool([MaybeNullWhen(false)] out string value)
+    {
+        value = null!;                                              //! NullForgivingUnproven
+        return 0;
+    }
+
+    // The contract reads the value with what the attribute says of it.
+    public static void ClearChecked([MaybeNull] out string value)
+        ensures value.Length == 0                                   //! NullDereference
+    {
+        value = "";
+    }
+
+    public static bool TryLength([MaybeNullWhen(false)] out string value)
+        ensures result ==> value.Length > 0
+    {
+        value = "a";
+        return true;
+    }
+
     // Without the attribute, the value of the type is still required.
     public static bool TryGetStrict<T>(out T value)
     {
@@ -182,6 +203,16 @@ public static class FlowResult
     public static void IntoNonNull<T>(T[] a)
     {
         T t = FirstOrDefault(a);                                    //! NullForgivingUnproven
+        string s = Find(1);                                         //! NullForgivingUnproven
+    }
+
+    // The contract of a pure function is what its callers know of it.
+    [return: MaybeNull]
+    public static opaque pure string Hidden(int key) => "found";
+
+    public static void PureCallers()
+    {
+        assert Hidden(0) != null;                                   //! AssertionMightNotHold
     }
 }
 
@@ -219,6 +250,18 @@ public static class FlowIn
         Ignore<string>(null);
     }
 
+    public static void Pass<T>()
+    {
+        Ignore<T>(default);
+    }
+
+    // A loop does not make the parameter non-null.
+    public static int AfterLoop([AllowNull] string s)
+    {
+        for (int i = 0; i < 1; i++) { }
+        return s.Length;                                            //! NullDereference
+    }
+
     // A reference parameter that receives null must still give back a value of its type.
     public static void Reset([AllowNull] ref string s)
     {
@@ -228,6 +271,15 @@ public static class FlowIn
     public static void Keep(
         [AllowNull] ref string s)                                   //! PostconditionMightNotHold
     {
+    }
+
+    // Also when the member throws: the caller still reads the variable.
+    public static void Throws(
+        [AllowNull] ref string s)                                   //! PostconditionMightNotHold
+        throws InvalidOperationException
+    {
+        s = null!;
+        throw new InvalidOperationException();
     }
 }
 

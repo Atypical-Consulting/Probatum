@@ -566,6 +566,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             _handlers = origin;
             _calls = calls;
 
+            // The caller of a member that throws still reads its reference parameters.
+            CheckNullFlowOnExit(result: null, node);
+
             // The caller only knows the exceptions that are declared.
             bool isDeclared = false;
             foreach (var clause in _contract.Throws)
