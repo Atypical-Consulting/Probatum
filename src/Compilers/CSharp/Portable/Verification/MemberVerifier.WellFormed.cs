@@ -661,8 +661,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The value satisfies the type of the location that receives it.</summary>
         private void CheckValue(BoundExpression node, Expr value, TypeWithAnnotations type, SubsetType? subset, Scope scope, Context context, VerificationDiagnostic nullDiagnostic = VerificationDiagnostic.NullForgivingUnproven, params object[] arguments)
         {
-            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
-                Check(Expr.Not(Expr.Equal(value, none)), nullDiagnostic, node, context, arguments);
+            CheckNotNull(node, value, type, scope, context, nullDiagnostic, arguments);
 
             // The arithmetic of the ghost code is not bounded, so that the type of an expression says nothing of its value.
             if (context.IsGhost && node.ConstantValueOpt is null)
@@ -670,6 +669,44 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (subset is not null)
                 Check(_logic.GetSubsetCondition(subset, value), VerificationDiagnostic.SubsetConstraintViolation, node, context, subset.Name);
+        }
+
+        /// <summary>
+        /// A non-nullable type excludes null, and the facts of a tuple type exclude it from each component of such a type, so that the
+        /// value that is received has to exclude it too. The facts of <c>T?</c> are the ones of <c>T</c> when there is a value, which
+        /// the guard says.
+        /// </summary>
+        private void CheckNotNull(BoundExpression node, Expr value, TypeWithAnnotations type, Scope scope, Context context, VerificationDiagnostic nullDiagnostic, object[] arguments, Expr? guard = null)
+        {
+            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
+            {
+                var notNull = Expr.Not(Expr.Equal(value, none));
+                Check(guard is null ? notNull : Expr.Implies(guard, notNull), nullDiagnostic, node, context, arguments);
+            }
+
+            // The facts of the location are the ones of its type in the scope, which is also where the value has its sort.
+            var substituted = scope.Substitute(type);
+            if (substituted.Type.IsTupleType)
+            {
+                var (sort, _, items) = _logic.GetTuple(substituted.Type);
+                if (sort != value.Sort)
+                    throw Logic.Unsupported(node, "a tuple value whose sort is not the one of its location");
+
+                // The components of a tuple literal have their own nodes, which keep the question trivial when a component cannot be null.
+                var elements = ((NamedTypeSymbol)substituted.Type).TupleElementTypesWithAnnotations;
+                var literal = RemoveConversions(node) is BoundTupleExpression tuple && tuple.Arguments.Length == items.Length ? tuple : null;
+                for (int i = 0; i < items.Length; i++)
+                    CheckNotNull(literal?.Arguments[i] ?? node, Expr.Apply(items[i].Name, items[i].Sort, value), elements[i], scope, context, nullDiagnostic, arguments, guard);
+            }
+            else if (substituted.Type.IsNullableType() && substituted.Type.GetNullableUnderlyingType().IsTupleType)
+            {
+                var (sort, empty, _, content) = _logic.GetNullable(substituted.Type);
+                if (sort != value.Sort)
+                    throw Logic.Unsupported(node, "a tuple value whose sort is not the one of its location");
+
+                var hasValue = Expr.Not(Expr.Equal(value, empty));
+                CheckNotNull(node, Expr.Apply(content.Name, content.Sort, value), substituted.Type.GetNullableUnderlyingTypeWithAnnotations(), scope, context, nullDiagnostic, arguments, guard is null ? hasValue : Expr.And(guard, hasValue));
+            }
         }
 
         private static BoundExpression RemoveConversions(BoundExpression node)
