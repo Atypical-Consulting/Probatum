@@ -156,3 +156,27 @@ public static class Refused
     // ÉCHEC : Equals
     public static bool Same(Rsi a, Rsi b) => a.Equals(b); //! NotSupportedInVerifiedCode
 }
+
+// Deux cas qui se recouvrent : int se convertit en long.
+public union Num(int, long);
+
+public static class Wrapped
+{
+    // ÉCHEC : une union vide dans une valeur nullable
+    public static Rsi? Maybe(Reading? r) => r;            //! NullForgivingUnproven
+
+    // ÉCHEC : new Rsi(r) avec un cas null
+    public static Rsi Built(Reading? r) => new Rsi(r);    //! NullForgivingUnproven
+
+    // OK : un motif sans type reconnaît tous les cas
+    public static void Any(Rsi r)
+    {
+        assert r is { };
+    }
+
+    // ÉCHEC : des cas qui se recouvrent
+    public static Num Small() => 3;                       //! NotSupportedInVerifiedCode
+
+    // ÉCHEC : des tuples dont l'union est vide
+    public static (Rsi, int)[] Pairs() => new (Rsi, int)[1];  //! NonNullArrayNotInitialized
+}
