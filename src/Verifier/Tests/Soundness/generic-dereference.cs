@@ -15,6 +15,11 @@ public sealed class Square : IShape
     public int Sides() => 4;
 }
 
+public class Cell
+{
+    public int Content;
+}
+
 public static class GenericDereference
 {
     public static string S<T>(T x) => x.ToString() ?? "";           //! NotSupportedInVerifiedCode
@@ -36,6 +41,10 @@ public static class GenericDereference
 
     public static int Interface<T>(T x) where T : IShape => x.Sides();
 
+    public static int Field<T>(T x) where T : Cell? => x.Content;    //! NotSupportedInVerifiedCode
+
+    public static int FieldNotNull<T>(T x) where T : Cell => x.Content;
+
     public static void Callers(Square q)
     {
         NotNull("a");
@@ -52,6 +61,11 @@ public static class GenericDereference
         NotNull<string?>(n);                                         //! NotSupportedInVerifiedCode
     }
 
+    public static void NullableValueArgument()
+    {
+        NotNull<int?>(1);                                            //! NotSupportedInVerifiedCode
+    }
+
     public static string Forward<U>(U u) => NotNull(u);              //! NotSupportedInVerifiedCode
 
     public static string ForwardNotNull<U>(U u) where U : notnull => NotNull(u);
@@ -65,6 +79,9 @@ public static class GenericDereference
 
     // A value that may be null is still checked, whatever the constraint.
     public static string Allowed<T>([AllowNull] T x) where T : notnull
+        => x.ToString() ?? "";                                       //! NullDereference
+
+    public static string Maybe<T>(T? x) where T : notnull
         => x.ToString() ?? "";                                       //! NullDereference
 }
 
