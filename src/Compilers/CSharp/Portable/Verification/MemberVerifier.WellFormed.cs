@@ -661,8 +661,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The value satisfies the type of the location that receives it.</summary>
         private void CheckValue(BoundExpression node, Expr value, TypeWithAnnotations type, SubsetType? subset, Scope scope, Context context, VerificationDiagnostic nullDiagnostic = VerificationDiagnostic.NullForgivingUnproven, params object[] arguments)
         {
-            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
-                Check(Expr.Not(Expr.Equal(value, none)), nullDiagnostic, node, context, arguments);
+            CheckNotNull(node, value, type, scope, context, nullDiagnostic, arguments);
 
             // The arithmetic of the ghost code is not bounded, so that the type of an expression says nothing of its value.
             if (context.IsGhost && node.ConstantValueOpt is null)
@@ -670,6 +669,25 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (subset is not null)
                 Check(_logic.GetSubsetCondition(subset, value), VerificationDiagnostic.SubsetConstraintViolation, node, context, subset.Name);
+        }
+
+        /// <summary>
+        /// A non-nullable type excludes null, and the facts of a tuple type exclude it from each component of such a type, so that the
+        /// value that is received has to exclude it too.
+        /// </summary>
+        private void CheckNotNull(BoundExpression node, Expr value, TypeWithAnnotations type, Scope scope, Context context, VerificationDiagnostic nullDiagnostic, object[] arguments)
+        {
+            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
+                Check(Expr.Not(Expr.Equal(value, none)), nullDiagnostic, node, context, arguments);
+
+            if (type.Type.IsTupleType && _logic.GetTuple(type.Type) is var (sort, _, items) && sort == value.Sort)
+            {
+                // The components of a tuple literal have their own nodes, which keep the question trivial when a component cannot be null.
+                var elements = ((NamedTypeSymbol)type.Type).TupleElementTypesWithAnnotations;
+                var literal = RemoveConversions(node) is BoundTupleExpression tuple && tuple.Arguments.Length == items.Length ? tuple : null;
+                for (int i = 0; i < items.Length; i++)
+                    CheckNotNull(literal?.Arguments[i] ?? node, Expr.Apply(items[i].Name, items[i].Sort, value), elements[i], scope, context, nullDiagnostic, arguments);
+            }
         }
 
         private static BoundExpression RemoveConversions(BoundExpression node)

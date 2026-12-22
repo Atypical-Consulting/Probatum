@@ -9,6 +9,9 @@ public class Celsius
 
 public class Other { }
 
+public sealed record Reading(int Value);
+public union Rsi(Reading, int);
+
 public static class TupleConversions
 {
     public static void Narrow(int x)
@@ -72,5 +75,54 @@ public static class TupleConversions
         (int C, int D) other = pair;
         assert other.C == pair.A && other.D == pair.B;
         assert other.C == other.D;                                  //! AssertionMightNotHold
+    }
+
+    // The facts of a tuple parameter assume its components non-null, so the call has to prove them.
+    public static void TakeString((string, int) p)
+    {
+        assert p.Item1 != null;
+    }
+
+    public static void PassNull(string? s)
+    {
+        TakeString((s, 1));                                         //! PreconditionMightNotHold
+    }
+
+    public static void PassString(string s)
+    {
+        TakeString((s, 1));
+    }
+
+    public static void PassVariable(string? s, (string, int) p)
+    {
+        TakeString(p);
+        (string?, int) t = (s, 1);
+        TakeString(t);                                              //! PreconditionMightNotHold
+    }
+
+    public static void StoreNull(string? s)
+    {
+        (string, int) pair = (s, 1);                                //! NullForgivingUnproven
+    }
+
+    public static void TakeUnion((Rsi, int) p)
+    {
+        assert p.Item1 is Reading || p.Item1 is int;
+    }
+
+    public static void PassEmpty()
+    {
+        Reading? x = null;
+        TakeUnion((x, 1));                                          //! PreconditionMightNotHold
+    }
+
+    public static void TakeNested((int, (string, int)) p)
+    {
+        assert p.Item2.Item1 != null;
+    }
+
+    public static void PassNested(string? s)
+    {
+        TakeNested((0, (s, 1)));                                    //! PreconditionMightNotHold
     }
 }
