@@ -51,8 +51,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return symbol is MethodSymbol { Name: "AsSpan", Parameters: [{ Type: ArrayTypeSymbol }, .. var bounds] } && bounds.All(b => b.Type.SpecialType == SpecialType.System_Int32);
 
             // The constructors of a union build a case, or the empty value that the logic refuses.
+            // A constructor written in the body of a union is an ordinary member, and refuses the union (GetUnionCases). The marked
+            // union of another assembly has no other.
             if (IsUnionDeclaration(type))
-                return symbol is MethodSymbol { MethodKind: MethodKind.Constructor };
+                return symbol is SynthesizedUnionCtor || symbol is MethodSymbol { MethodKind: MethodKind.Constructor } && type.OriginalDefinition.DeclaringCompilation != _compilation;
 
             return symbol is PropertySymbol { Name: "Length" } or MethodSymbol { Name: "get_Length" } && type.SpecialType == SpecialType.System_Array;
         }

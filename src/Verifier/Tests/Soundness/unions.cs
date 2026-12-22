@@ -101,3 +101,14 @@ public static class Overlap
         assert !(p is Mammal);
     }
 }
+
+// A constructor written in the body of a union is not trusted: it is verified, and the union is refused where it is used.
+public union Odd(Off, On)
+{
+    public Odd(int reason, int level) : this(new Off(reason)) { }     //! NotSupportedInVerifiedCode
+}
+
+public static class Bodies
+{
+    public static bool Hole(Odd o) => o is On;                  //! NotSupportedInVerifiedCode
+}

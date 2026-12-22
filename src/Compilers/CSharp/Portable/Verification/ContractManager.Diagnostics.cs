@@ -52,7 +52,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// accessors that every caller replaces by the field.
         /// </summary>
         private bool IsTrusted(MethodSymbol method)
-            => method.MethodKind == MethodKind.Constructor && (IsDatatype(method.ContainingType) || IsUnionDeclaration(method.ContainingType))
+            => method.MethodKind == MethodKind.Constructor && (IsDatatype(method.ContainingType) || method is SynthesizedUnionCtor)
                 || method.AssociatedSymbol is PropertySymbol property && GetStoredField(property) is object && GetBaseMethods(method).IsEmpty;
 
         /// <summary>Reports the errors of the declaration of a type.</summary>
