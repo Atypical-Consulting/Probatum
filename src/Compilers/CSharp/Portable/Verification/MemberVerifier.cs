@@ -339,7 +339,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 CurrentScope = CurrentScope with { Variables = CurrentScope.Variables.SetItem(parameter, value), OldVariables = CurrentScope.OldVariables.SetItem(parameter, old) };
                 if (parameter.RefKind != RefKind.Out)
                 {
-                    Assume(_logic.GetFacts(value, parameter.TypeWithAnnotations, s_oldHeap));
+                    Assume(_logic.GetFacts(value, ContractManager.GetInputType(parameter), s_oldHeap));
                     if (_contracts.GetSubsetType(parameter) is { } subset)
                         Assume(_logic.GetSubsetCondition(subset, value));
                 }
@@ -413,7 +413,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     if (parameter.RefKind is RefKind.Ref or RefKind.Out)
                     {
                         Emit(new Havoc((Variable)CurrentScope.Variables[parameter]));
-                        Assume(_logic.GetFacts(CurrentScope.Variables[parameter], parameter.TypeWithAnnotations, s_heap));
+                        Assume(_logic.GetFacts(CurrentScope.Variables[parameter], ContractManager.GetOutputType(parameter), s_heap));
                     }
                 }
 
@@ -428,6 +428,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                         AssumeValueOfPureMember(result);
                     }
+
+                    foreach (var parameter in _method.Parameters)
+                        Assume(GetConditionalNotNull(parameter, CurrentScope.Variables[parameter], result));
 
                     foreach (var invariant in _logic.GetEnsuredInvariants(_method, s_heap, s_oldHeap, CurrentScope.This, ExitArguments, result))
                         Assume(invariant);

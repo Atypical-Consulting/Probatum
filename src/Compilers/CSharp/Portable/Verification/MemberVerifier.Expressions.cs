@@ -386,7 +386,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     return new Target(node) { Variable = _logic.GetLocal(local, CurrentScope), Type = local.TypeWithAnnotations, Subset = _contracts.GetSubsetType(local) };
 
                 case BoundParameter { ParameterSymbol: var parameter }:
-                    return new Target(node) { Variable = (Variable)CurrentScope.Variables[parameter], Type = parameter.TypeWithAnnotations, Subset = _contracts.GetSubsetType(parameter) };
+                    return new Target(node) { Variable = (Variable)CurrentScope.Variables[parameter], Type = ContractManager.GetVariableType(parameter), Subset = _contracts.GetSubsetType(parameter) };
 
                 case BoundDiscardExpression:
                     return new Target(node) { Type = TypeWithAnnotations.Create(node.Type, NullableAnnotation.Annotated) };
@@ -572,6 +572,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         private Expr EvaluateAssignment(BoundAssignmentOperator node, bool isUsed)
         {
             var target = EvaluateTarget(node.Left, isStable: !HasEffects(node.Right));
+            if (node.Left is BoundParameter { ParameterSymbol: var parameter } && ContractManager.GetNullFlow(parameter) != FlowAnalysisAnnotations.None)
+                AdmitNull(node.Right);
+
             var value = Evaluate(node.Right);
             if (isUsed)
                 value = Snapshot(value);

@@ -112,8 +112,71 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal TypeWithAnnotations GetResultType(MethodSymbol method)
             => method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
                 : IsIteratorMethod(method) ? TypeWithAnnotations.Create(GetSequenceType(GetElementType(method)))
-                : !IsTaskMethod(method) ? method.ReturnTypeWithAnnotations
+                : !IsTaskMethod(method) ? (IsResultMaybeNull(method) ? AdmitNull(method.ReturnTypeWithAnnotations) : method.ReturnTypeWithAnnotations)
                 : ((NamedTypeSymbol)method.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics is [var value] ? value : default;
+
+        #region Nullable flow attributes
+
+        /// <summary>
+        /// <c>[return: MaybeNull]</c>: the result may be null although its type excludes null. An override or an implementation only
+        /// returns null where every member that it replaces allows it, since their callers assume what they say.
+        /// </summary>
+        internal static bool IsResultMaybeNull(MethodSymbol method)
+            => (method.ReturnTypeFlowAnalysisAnnotations & FlowAnalysisAnnotations.MaybeNull) == FlowAnalysisAnnotations.MaybeNull
+                && GetBaseMethods(method).All(IsResultMaybeNull);
+
+        /// <summary>
+        /// The nullable flow attributes of a parameter that the verifier reads: <c>[AllowNull]</c> on a parameter that receives a value,
+        /// <c>[MaybeNull]</c> and <c>[MaybeNullWhen(b)]</c> on a <c>ref</c> or <c>out</c> parameter. A member that overrides or implements
+        /// another one receives null when either of them allows it, and gives back null only where both allow it.
+        /// </summary>
+        internal static FlowAnalysisAnnotations GetNullFlow(ParameterSymbol parameter)
+        {
+            if (parameter.ContainingSymbol is not MethodSymbol method)
+                return FlowAnalysisAnnotations.None;
+
+            var own = parameter.FlowAnalysisAnnotations;
+            var result = (parameter.RefKind == RefKind.Out ? FlowAnalysisAnnotations.None : own & FlowAnalysisAnnotations.AllowNull)
+                | (parameter.RefKind is RefKind.Ref or RefKind.Out ? own & FlowAnalysisAnnotations.MaybeNull : FlowAnalysisAnnotations.None);
+
+            // [MaybeNullWhen(b)] speaks of a result of type bool, and means nothing for another member.
+            if ((result & FlowAnalysisAnnotations.MaybeNull) != FlowAnalysisAnnotations.MaybeNull && method.ReturnType.SpecialType != SpecialType.System_Boolean)
+                result &= ~FlowAnalysisAnnotations.MaybeNull;
+
+            foreach (var parent in GetBaseMethods(method))
+            {
+                if (parent.Parameters.Length != method.Parameters.Length)
+                    continue;
+
+                var inherited = GetNullFlow(parent.Parameters[parameter.Ordinal]);
+                result = ((result | inherited) & FlowAnalysisAnnotations.AllowNull) | (result & inherited & FlowAnalysisAnnotations.MaybeNull);
+            }
+
+            return result;
+        }
+
+        /// <summary>The type of what a parameter receives: <c>[AllowNull]</c> admits null.</summary>
+        internal static TypeWithAnnotations GetInputType(ParameterSymbol parameter)
+            => (GetNullFlow(parameter) & FlowAnalysisAnnotations.AllowNull) != 0 ? AdmitNull(parameter.TypeWithAnnotations) : parameter.TypeWithAnnotations;
+
+        /// <summary>
+        /// The type of what a <c>ref</c> or <c>out</c> parameter gives back: <c>[MaybeNull]</c> admits null, and <c>[MaybeNullWhen(b)]</c>
+        /// on the result <c>b</c> only, which the caller learns separately.
+        /// </summary>
+        internal static TypeWithAnnotations GetOutputType(ParameterSymbol parameter)
+            => (GetNullFlow(parameter) & FlowAnalysisAnnotations.MaybeNull) != 0 ? AdmitNull(parameter.TypeWithAnnotations) : parameter.TypeWithAnnotations;
+
+        /// <summary>
+        /// The type of the parameter in the body, which admits null when it receives or may give back null. The value that a
+        /// <c>ref</c> or <c>out</c> parameter gives back is then checked when the member returns.
+        /// </summary>
+        internal static TypeWithAnnotations GetVariableType(ParameterSymbol parameter)
+            => GetNullFlow(parameter) != FlowAnalysisAnnotations.None ? AdmitNull(parameter.TypeWithAnnotations) : parameter.TypeWithAnnotations;
+
+        private static TypeWithAnnotations AdmitNull(TypeWithAnnotations type)
+            => TypeWithAnnotations.Create(type.Type, NullableAnnotation.Annotated, type.CustomModifiers);
+
+        #endregion
 
         /// <summary>The type of the elements that an iterator yields.</summary>
         internal static TypeWithAnnotations GetElementType(MethodSymbol iterator) => ((NamedTypeSymbol)iterator.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics[0];

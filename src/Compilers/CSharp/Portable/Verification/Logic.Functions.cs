@@ -176,7 +176,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             // The contract.
             var facts = Expr.And(
             [
-                GetFacts(result, method.ReturnTypeWithAnnotations, function.HasHeap ? heap : null),
+                GetFacts(result, _contracts.GetResultType(method), function.HasHeap ? heap : null),
                 _contracts.GetSubsetType(method) is { } subset ? GetSubsetCondition(subset, result) : Expr.True,
                 .. GetEnsuredInvariants(method, heap, heap, instance: null, arguments, result),
                 .. function.Contract.Ensures.Select(e => Translate(e.Content, CreateScope(e.Origin, heap, heap, instance, arguments, result))),
@@ -237,7 +237,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             foreach (var parameter in method.Parameters)
             {
-                yield return GetFacts(arguments[parameter.Ordinal], parameter.TypeWithAnnotations, heap);
+                yield return GetFacts(arguments[parameter.Ordinal], ContractManager.GetInputType(parameter), heap);
                 if (_contracts.GetSubsetType(parameter) is { } subset)
                     yield return GetSubsetCondition(subset, arguments[parameter.Ordinal]);
             }
