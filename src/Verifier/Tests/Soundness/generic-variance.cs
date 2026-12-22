@@ -75,6 +75,13 @@ public static class GenericVariance
         Make(out c);                                                 //! NotSupportedInVerifiedCode
     }
 
+    public static void Each(Cell<string>[] cells)
+    {
+        foreach (Cell<string?> c in cells)                           //! NotSupportedInVerifiedCode
+        {
+        }
+    }
+
     // OK: a construction used as itself, and the covariance that C# accepts without warning, which cannot write.
     public static int Good(string s)
     {

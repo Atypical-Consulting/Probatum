@@ -83,6 +83,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             CheckTypeArguments(node, method);
             for (int i = 0; i < arguments.Length; i++)
             {
+                // The callee writes a reference argument with the type of its parameter.
+                if (method.Parameters[i].RefKind != RefKind.None && nodes[i].Type is { } type)
+                    CheckNullableView(nodes[i], scope.Substitute(method.Parameters[i].Type), scope.Substitute(type));
+
                 if (method.Parameters[i].RefKind != RefKind.Out)
                     CheckArgument(nodes[i], arguments[i], method.Parameters[i], method, context);
             }
