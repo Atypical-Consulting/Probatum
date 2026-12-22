@@ -278,7 +278,6 @@ public static class FlowIn
         [AllowNull] ref string s)                                   //! PostconditionMightNotHold
         throws InvalidOperationException
     {
-        s = null!;
         throw new InvalidOperationException();
     }
 }
