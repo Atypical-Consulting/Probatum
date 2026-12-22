@@ -812,8 +812,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var length = Snapshot(Evaluate(bound));
             Check(Expr.Int(0) <= length, VerificationDiagnostic.OverflowPossible, node, CurrentContext, "an array length");
-            // The elements start with the default value, which contains the empty value of a union when the element is a tuple of one.
-            if (Logic.IsNonNullable(type.ElementTypeWithAnnotations) || Logic.ContainsUnion(type.ElementType))
+            // The elements start with the default value, which contains null or the empty value of a union when the element is a tuple of one.
+            if (Logic.HasExcludedDefault(type.ElementTypeWithAnnotations))
                 Check(length <= Expr.Int(0), VerificationDiagnostic.NonNullArrayNotInitialized, node, CurrentContext);
 
             var result = Allocate(type);

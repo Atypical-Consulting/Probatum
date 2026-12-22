@@ -301,6 +301,27 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal Expr? GetNull(TypeSymbol type)
             => IsReference(type) || type.SpecialType == SpecialType.System_String || type.IsNullableType() || IsUnion(type) ? GetDefaultValue(type) : null;
 
+        /// <summary>
+        /// The value that a non-nullable location of the type excludes, or null when the type has no such value. It is the null of the
+        /// sort, except for a type parameter.
+        /// </summary>
+        internal Expr? GetExcluded(TypeSymbol type)
+            => type is TypeParameterSymbol parameter ? GetExcludedValue(parameter) : GetNull(type);
+
+        /// <summary>
+        /// The value that the type argument excludes from a type parameter: null for a non-nullable reference, the empty value of a
+        /// union, and a value outside the type for the others. The caller assumes the facts of the type argument, so a value given as a
+        /// <c>T</c> is proved not to be it, and a parameter of type <c>T</c> is not it. Nothing relates it to <c>default(T)</c>, which is
+        /// null for <c>string</c> and not for <c>int</c>. It only serves these facts: a test such as <c>x is null</c> is about the value
+        /// that the code sees, null for a <c>string?</c> argument, which is not excluded.
+        /// </summary>
+        private Expr GetExcludedValue(TypeParameterSymbol parameter)
+        {
+            var sort = GetSort(parameter);
+            var name = $"null[{sort}]";
+            return Expr.Apply(name, Declare(name, [], sort));
+        }
+
         private Sort Declare(string name, ImmutableArray<Sort> parameters, Sort result)
         {
             if (_names.TryAdd(name, name))
@@ -509,6 +530,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (symbol.SpecialType == SpecialType.System_String)
                 return isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, NullString)) : Expr.True;
 
+            if (symbol is TypeParameterSymbol parameter)
+                return isNullChecked && IsNonNullable(type) ? Expr.Not(Expr.Equal(value, GetExcludedValue(parameter))) : Expr.True;
+
             if (_contracts.GetDatatype(symbol) is { } datatype)
             {
                 var isNotNull = Expr.Not(Expr.Equal(value, GetNullOfDatatype(datatype)));
@@ -591,10 +615,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         /// <summary>
         /// The code that does not use the nullable reference types is verified as if it had no nullable reference. The type of a
-        /// union excludes its empty value, like a reference type excludes null.
+        /// union excludes its empty value, like a reference type excludes null, and a type parameter excludes the value that its type
+        /// argument excludes.
         /// </summary>
         internal static bool IsNonNullable(TypeWithAnnotations type)
-            => (type.Type.IsReferenceType && type.Type is not TypeParameterSymbol || IsUnion(type.Type)) && !type.NullableAnnotation.IsAnnotated();
+            => (type.Type.IsReferenceType || IsUnion(type.Type) || type.Type is TypeParameterSymbol) && !type.NullableAnnotation.IsAnnotated();
+
+        /// <summary>The default value of the type, the one of the elements of a new array, may be a value that the type excludes.</summary>
+        internal static bool HasExcludedDefault(TypeWithAnnotations type)
+            => IsNonNullable(type) || type.Type.IsTupleType && ((NamedTypeSymbol)type.Type).TupleElementTypesWithAnnotations.Any(HasExcludedDefault);
 
         #endregion
 
@@ -687,15 +716,16 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             Program.Axioms.Add(Expr.Equal(constant, Expr.Apply("field", Field, Expr.Int(field.IsReadOnly && field is not ContractGhostFieldSymbol ? -number : number))));
 
             // The fields of a generic type have one sort for each instantiation: nothing is said about the ones that depend on
-            // a type parameter.
-            if (!field.Type.ContainsTypeParameter())
+            // a type parameter, except a field of type T, which is not the value that the type argument excludes. Its sort is the one
+            // of T, which only the members of the generic type read.
+            if (!field.Type.ContainsTypeParameter() || field.Type is TypeParameterSymbol)
             {
                 var value = Unbox(ReadBox(s_heap, s_reference, constant), GetSort(field.Type, syntax));
                 var isGhost = _contracts.IsDeclaredGhost(field);
                 var facts = GetFacts(value, field.TypeWithAnnotations, s_heap, isGhost, isNullChecked: false);
                 if (!isGhost && IsInitialized(field))
                 {
-                    var initialized = IsNonNullable(field.TypeWithAnnotations) && GetNull(field.Type) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
+                    var initialized = IsNonNullable(field.TypeWithAnnotations) && GetExcluded(field.Type) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
                     if (GetSubsetType(field) is { } subset)
                         initialized = Expr.And(initialized, GetSubsetCondition(subset, value));
 

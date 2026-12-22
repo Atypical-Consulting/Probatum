@@ -602,7 +602,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     continue;
 
                 var value = _logic.ReadField(heap, instance, field, field.Type);
-                if (Logic.IsNonNullable(field.TypeWithAnnotations) && _logic.GetNull(field.Type) is { } none)
+                if (Logic.IsNonNullable(field.TypeWithAnnotations) && _logic.GetExcluded(field.Type) is { } none)
                     yield return (field, VerificationDiagnostic.NonNullFieldNotInitialized, Expr.Not(Expr.Equal(value, none)));
 
                 if (_logic.GetSubsetType(field) is { } subset)

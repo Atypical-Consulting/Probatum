@@ -35,7 +35,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             Logic.ThrowIfErroneous(node);
             CheckOperation(node, scope, context);
             if (node.IsSuppressed && node.Type is not null && node.Syntax.Parent is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression }
-                && _logic.GetNull(scope.Substitute(node.Type)) is { } none)
+                && _logic.GetExcluded(scope.Substitute(node.Type)) is { } none)
             {
                 Check(Expr.Not(Expr.Equal(_logic.Translate(node, scope), none)), VerificationDiagnostic.NullForgivingUnproven, node, context);
             }
@@ -678,7 +678,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// </summary>
         private void CheckNotNull(BoundExpression node, Expr value, TypeWithAnnotations type, Scope scope, Context context, VerificationDiagnostic nullDiagnostic, object[] arguments, Expr? guard = null)
         {
-            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetNull(type.Type) is { } none && none.Sort == value.Sort)
+            if (Logic.IsNonNullable(type) && !IsKnownNotNull(node, scope) && _logic.GetExcluded(type.Type) is { } none && none.Sort == value.Sort)
             {
                 var notNull = Expr.Not(Expr.Equal(value, none));
                 Check(guard is null ? notNull : Expr.Implies(guard, notNull), nullDiagnostic, node, context, arguments);
