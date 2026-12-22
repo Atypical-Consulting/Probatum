@@ -275,10 +275,13 @@ public static class FlowIn
 
     // Also when the member throws: the caller still reads the variable.
     public static void Throws(
-        [AllowNull] ref string s)                                   //! PostconditionMightNotHold
+        [AllowNull] ref string s, bool fail)                        //! PostconditionMightNotHold
         throws InvalidOperationException
     {
-        throw new InvalidOperationException();
+        if (fail)
+            throw new InvalidOperationException();
+
+        s = "";
     }
 }
 
