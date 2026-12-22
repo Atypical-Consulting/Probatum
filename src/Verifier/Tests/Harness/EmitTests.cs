@@ -693,6 +693,80 @@ public sealed class EmitTests
     }
 
     [Theory, InlineData(true), InlineData(false)]
+    public void UnionsCrossTheAssemblies(bool isCompiled)
+    {
+        var library = Compile("Library", """
+            #nullable enable
+            public sealed record NotReady(int MissingDays);
+            public sealed record Reading(decimal Value);
+            public union Rsi(NotReady, Reading);
+
+            public static class Indicator
+            {
+                public static Rsi At(int days)
+                    requires 0 <= days
+                    ensures days >= 15 ==> result is Reading
+                    => days < 15 ? new NotReady(15 - days) : new Reading(50m);
+            }
+            """);
+
+        Assert.Equal(
+            ["6: MatchNotExhaustive", "14: AssertionMightNotHold", "19: NotSupportedInVerifiedCode", "21: NotSupportedInVerifiedCode"],
+            GetErrors(Compile("Client", """
+                #nullable enable
+                public static class Client
+                {
+                    public static bool IsReady(Rsi r) => r switch { NotReady => false, Reading => true };
+
+                    public static bool Forgot(Rsi r) => r switch { NotReady => false };
+
+                    public static void Use()
+                    {
+                        Rsi r = new Reading(2m);
+                        assert r is Reading;
+                        Rsi s = new Rsi(new NotReady(3));
+                        assert s is NotReady;
+                        assert r is NotReady;
+                        Rsi a = Indicator.At(20);
+                        assert a is Reading;
+                    }
+
+                    public static Rsi Empty() => default(Rsi);
+
+                    public static object? Content(Rsi r) => r.Value;
+                }
+                """, Reference(library, isCompiled))));
+    }
+
+    /// <summary>The metadata do not tell a <c>union</c> declaration from a custom union: only the mark that the compiler writes does.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public void ACustomUnionOfAnotherAssemblyIsNotAUnionDeclaration(bool isCompiled)
+    {
+        var library = Compile("Library", """
+            #nullable enable
+            [NotVerified, System.Runtime.CompilerServices.Union]
+            public struct Boxed : System.Runtime.CompilerServices.IUnion
+            {
+                public Boxed(string s) => Value = s;
+
+                public object? Value { get; }
+            }
+            """);
+
+        Assert.Equal(
+            ["4: NotSupportedInVerifiedCode", "6: NotSupportedInVerifiedCode"],
+            GetErrors(Compile("Client", """
+                #nullable enable
+                public static class Client
+                {
+                    public static Boxed Make() => "a";
+
+                    public static bool Is(Boxed b) => b is string;
+                }
+                """, Reference(library, isCompiled))));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
     public void HiddenInvariantsStayTrue(bool isCompiled)
     {
         var library = Compile("Library", """
@@ -902,5 +976,63 @@ public sealed class EmitTests
 
         var error = Assert.Single(compilation.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Assert.Equal("'Shape' is closed and can only be extended by its nested types", error.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private const string Net10Union = """
+        #nullable enable
+        public sealed record NotReady(int MissingDays);
+        public sealed record Reading(decimal Value);
+        public union Rsi(NotReady, Reading);
+
+        public static class Indicator
+        {
+            public static Rsi At(int days)
+                requires 0 <= days
+                ensures days >= 15 ==> result is Reading
+                => days < 15 ? new NotReady(15 - days) : new Reading(50m);
+
+            public static bool Forgot(Rsi r)
+                => r switch
+                {
+                    Reading => true,
+                };
+        }
+        """;
+
+    /// <summary>
+    /// The types that .NET 10 does not have, which a project declares itself: the prelude has no copy of them. The constructor of
+    /// <c>Attribute</c> has no contract, so that the attribute is not verified.
+    /// </summary>
+    private const string Net10UnionTypes = """
+        #nullable enable
+        namespace System.Runtime.CompilerServices
+        {
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
+            [Probatum.Contracts.NotVerified]
+            public sealed class UnionAttribute : Attribute;
+
+            public interface IUnion
+            {
+                object? Value { get; }
+            }
+        }
+        """;
+
+    private static CSharpCompilation CompileForNet10(params string[] sources)
+        => AcceptanceSuite.CreateCompilation(
+            "Net10", [.. sources.Select((s, i) => ($"Net10.{i}.cs", SourceText.From(s, System.Text.Encoding.UTF8)))], [], [])
+            .WithReferences([.. Basic.Reference.Assemblies.Net100.References.All, MetadataReference.CreateFromFile(typeof(Probatum.Contracts.NotVerifiedAttribute).Assembly.Location)]);
+
+    /// <summary>On .NET 10, a project that declares the types of the unions verifies its unions as on .NET 11.</summary>
+    [Fact]
+    public void UnionsVerifyOnNet10WithTheirDeclarations()
+        => Assert.Equal(["14: MatchNotExhaustive"], GetErrors(CompileForNet10(Net10Union, Net10UnionTypes)));
+
+    /// <summary>Without them, C# itself refuses the union: the prelude does not supply them.</summary>
+    [Fact]
+    public void UnionsOnNet10NeedTheirDeclarations()
+    {
+        var errors = GetErrors(CompileForNet10(Net10Union));
+        Assert.Contains(errors, e => e.StartsWith("4: CS0518 ", StringComparison.Ordinal));
     }
 }

@@ -48,11 +48,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>
-        /// The compiler writes the member, and the logic interprets it: the constructors of the datatypes, and the accessors that
-        /// every caller replaces by the field.
+        /// The compiler writes the member, and the logic interprets it: the constructors of the datatypes and of the unions, and the
+        /// accessors that every caller replaces by the field.
         /// </summary>
         private bool IsTrusted(MethodSymbol method)
-            => method.MethodKind == MethodKind.Constructor && IsDatatype(method.ContainingType)
+            => method.MethodKind == MethodKind.Constructor && (IsDatatype(method.ContainingType) || method is SynthesizedUnionCtor)
                 || method.AssociatedSymbol is PropertySymbol property && GetStoredField(property) is object && GetBaseMethods(method).IsEmpty;
 
         /// <summary>Reports the errors of the declaration of a type.</summary>

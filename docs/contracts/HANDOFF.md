@@ -12,7 +12,7 @@ Le critère de qualité qui prime sur tout le reste : **une preuve acceptée est
 |---|---|---|
 | Spécification du langage v1 | `docs/contracts/SPEC.md` | arrêtée, source de vérité |
 | Décisions de conception | section « Décisions de conception » de la spec | arrêtées |
-| Suite d'acceptation | `src/Verifier/Tests/Cases/` (33 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
+| Suite d'acceptation | `src/Verifier/Tests/Cases/` (34 fichiers, README) | écrite à la main ; passe entièrement, sans attente modifiée (seul `closed abstract` est devenu `closed` dans `18`, avec l'accord de l'utilisateur) |
 | Code | `src/Compilers/CSharp/Portable/Verification/`, `src/Verifier/` | jalons M0 à M9 réalisés (§ 11) |
 
 La suite d'acceptation a été écrite sans compilateur. Aucune de ses attentes ne s'est révélée fausse. Voir § 9 pour la marche à suivre si cela arrive.
@@ -137,6 +137,7 @@ Chaque jalon se termine quand ses critères passent **et** que les tests Roslyn 
 | M18 Itérateurs | `yield` : suite des éléments, interférences, `foreach` | `31` et `Soundness/iterators.cs` |
 | M19 Couverture | valeurs qu'aucun contrat ne décrit (`FV0051`) | `Coverage/coverage.cs` et `CoverageTests.cs` |
 | M20 Spans | `Span<T>` et `ReadOnlySpan<T>` : parties de tableaux, cadres par élément | `32` et `Soundness/spans.cs` |
+| M21 Unions | `union` de C# 15 : conversions, motifs, exhaustivité, valeur vide refusée, cas disjoints | `33`, `Soundness/unions.cs` et `EmitTests` (autre assembly, `net10.0` avec ses propres déclarations) |
 
 Ordre imposé : M0 → M1 → M2 → M3, puis M4 à M7 dans l'ordre conseillé, M8 et M9 ensuite. Ne pas commencer l'encodage du tas avant que M3 soit stable.
 
@@ -216,6 +217,7 @@ Points déjà identifiés comme fragiles, à examiner en priorité :
 | M18 | terminé | `31` : itérateurs. L'attente de `Gen`, dans `22-perimetre.cs`, reste la même, mais la méthode retourne `IEnumerator<int>`, qui n'est pas supporté. `ProgramGenerator` écrit des boucles sur deux itérateurs, dont un qui modifie l'objet qu'il a donné |
 | M19 | terminé | `Coverage/coverage.cs` : rapport des valeurs qu'aucun contrat ne décrit (issue n° 15) |
 | M20 | terminé | `32` : spans. Un span est un datatype (tableau, début, longueur) ; ses éléments se lisent à travers la `seq` du tableau, pour que les axiomes des séquences relient une partie au tout. Un élément de cadre peut être un span (`Logic.Spans.cs`). `ProgramGenerator` écrit dans des fenêtres qui se chevauchent |
+| M21 | terminé | `33` : unions de C# 15 (issue n° 6). Une union est un datatype : un constructeur par cas, qui porte le contenu, et la valeur vide de `default(U)`, que le type exclut comme `string` exclut `null`. Les motifs portent sur le contenu. Sur `net10.0`, le projet déclare lui-même `UnionAttribute` et `IUnion`, et la marque `[Union]` des contrats en métadonnées dit qu'un type d'une autre assembly est une déclaration `union` |
 
 Exigences du § 8 :
 
@@ -267,6 +269,7 @@ Validées par l'utilisateur le 21 décembre 2026, avec les limites de la v1 de l
 - **Comparaison des tuples** : `(a, 1) == (b, 1)` utilise l'opérateur de chaque composant. Jusqu'à la 1.4.0, celui d'une classe était ignoré et les références comparées. `CompareTuples` suit maintenant `TupleBinaryOperatorInfo`, ce que fait aussi le code compilé, et accepte les variables comme les littéraux. Cas `OperatorOfAComponent` de `Soundness/implicit-conversions.cs`.
 - **Itérateurs** : `result` est la suite entière, connue de l'appelant dès le début de la boucle (`EmitCall`, `_enumerated`). C'est juste parce que l'itérateur est prouvé pour tout appelant (`Suspend` à chaque `yield return`), se termine et ne lève rien : la suite que l'appelant verrait en continuant existe toujours. D'où le refus de `throws` et de `decreases *` (`GetIteratorLimit`). Les `ensures` sont supposés dans un tas de fin d'itération, puis l'appelant reprend le sien. `Advance` oublie, avant chaque élément et avant la sortie, l'état des objets plus récents que l'appel. La marque `[Iterator]` des contrats en métadonnées dit qu'une méthode est un itérateur, ce que les assemblies de référence ne disent pas.
 - **Accord sur la spec** : l'utilisateur a validé le 21 décembre 2026 les trois règles ajoutées ce jour-là (appels `pure` dans un invariant, `ensures (result is T)` entre parenthèses avant un corps de bloc, invariant supposé dans `throws … ensures`).
+- **Unions** : accord de l'utilisateur du 21 décembre 2026 (issue n° 6) : le type d'une union veut dire « non vide », comme `string` veut dire « non null » ; supposé pour un paramètre, prouvé là où une valeur est créée, avec les diagnostics de `null`. L'autre choix, la valeur vide possible partout, demandait `requires u is not null` sur chaque méthode. Les cas doivent être disjoints, parce qu'un motif teste le type du contenu et non le cas qui a construit l'union. Jusqu'ici, un motif d'union sur un type `[Union]` personnalisé (une classe) était traduit comme un test du type de l'objet lui-même, et non de son contenu : il est maintenant refusé (`Soundness/unions.cs`). Décision de l'utilisateur du 22 décembre 2026 sur `net10.0` : pas d'assembly de compatibilité. `Probatum.Contracts` ne contient pas `UnionAttribute` ni `IUnion` : une copie publique entre en conflit (`CS0433`) avec celle de `net11.0` dès qu'un source nomme le type, et Roslyn ignore une copie `internal`. Sur `net10.0`, le projet déclare les deux types, comme C# le demande pour tout type du compilateur absent du framework (`EmitTests.UnionsVerifyOnNet10WithTheirDeclarations`).
 - **Solveur** : `-features:contractsSolverPath=…`, puis `PROBATUM_SOLVER`, puis `z3` dans le `PATH`. Une autre version que celle épinglée est refusée (`SolverNotAvailable`).
 
 ## 13. Mise en ligne

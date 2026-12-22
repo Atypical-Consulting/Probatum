@@ -50,6 +50,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (type is { Name: "MemoryExtensions", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } })
                 return symbol is MethodSymbol { Name: "AsSpan", Parameters: [{ Type: ArrayTypeSymbol }, .. var bounds] } && bounds.All(b => b.Type.SpecialType == SpecialType.System_Int32);
 
+            // The constructors of a union build a case, or the empty value that the logic refuses.
+            // A constructor written in the body of a union is an ordinary member, and refuses the union (GetUnionCases). The marked
+            // union of another assembly has no other.
+            if (IsUnionDeclaration(type))
+                return symbol is SynthesizedUnionCtor || symbol is MethodSymbol { MethodKind: MethodKind.Constructor } && type.OriginalDefinition.DeclaringCompilation != _compilation;
+
             return symbol is PropertySymbol { Name: "Length" } or MethodSymbol { Name: "get_Length" } && type.SpecialType == SpecialType.System_Array;
         }
 
@@ -185,6 +191,73 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal bool IsPositionalDeconstruct(MethodSymbol method)
             => method.OriginalDefinition is SynthesizedRecordDeconstruct || _outOfBand.Value.Datatypes.ContainsKey(method.ContainingType.OriginalDefinition);
+
+        #endregion
+
+        #region Unions
+
+        // A union of C# 15, like "union Rsi(NotReady, Reading)": the verifier sees it as a datatype with a constructor for each case.
+
+        /// <summary>A <c>union</c> declaration of this compilation, or of another one whose compiler has marked it in the contracts.</summary>
+        /// <remarks>
+        /// The metadata of another assembly do not tell a <c>union</c> declaration from a custom union: only the mark does, and the
+        /// marks are only read in a reference.
+        /// </remarks>
+        internal bool IsUnionDeclaration(TypeSymbol? type)
+            => type?.OriginalDefinition is NamedTypeSymbol definition
+                && (definition.DeclaringCompilation == _compilation
+                    ? definition is SourceMemberContainerTypeSymbol { IsUnionDeclaration: true }
+                    : Logic.IsUnion(definition) && _outOfBand.Value.Unions.Contains(definition));
+
+        /// <summary>
+        /// The cases of a union that the logic can represent, or default. A pattern tests the type of the content, and not the case
+        /// that has built the union: the cases must be disjoint, so that a value built from one case is not recognized by another one.
+        /// </summary>
+        internal ImmutableArray<TypeSymbol> GetUnionCases(NamedTypeSymbol union)
+        {
+            // ponytail: a generic union, or a member declared in the body of a union, is refused until a program needs one. The
+            // compiler of another assembly marks a union only without such members. The cases are checked again: their types can
+            // have changed since.
+            if (!IsUnionDeclaration(union) || union.IsGenericType || union.OriginalDefinition.DeclaringCompilation == _compilation && !union.GetMembers().All(isSynthesized))
+                return default;
+
+            var cases = union.UnionCaseTypesNoUseSiteDiagnostics;
+            if (cases.IsEmpty || !cases.All(c => c is NamedTypeSymbol { IsValueType: true } && !c.IsNullableType() || c is NamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } || IsDatatype(c)))
+                return default;
+
+            var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            for (int i = 0; i < cases.Length; i++)
+            {
+                for (int j = 0; j < cases.Length; j++)
+                {
+                    if (i != j && _compilation.Conversions.ClassifyImplicitConversionFromType(cases[i], cases[j], ref discarded).Exists)
+                        return default;
+                }
+            }
+
+            return cases;
+
+            static bool isSynthesized(Symbol member)
+                => member.IsImplicitlyDeclared
+                    || member is SynthesizedUnionCtor or SynthesizedUnionValuePropertySymbol
+                    || member is MethodSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol } or FieldSymbol { AssociatedSymbol: SynthesizedUnionValuePropertySymbol };
+        }
+
+        /// <summary>
+        /// The content of a case of a union can have the type. A value type or a sealed class is the exact type of its values, which
+        /// convert to the type by identity, reference or boxing; the values of a datatype can have a type derived from it.
+        /// </summary>
+        internal bool CanBeOfType(TypeSymbol @case, TypeSymbol type)
+        {
+            if (type.ContainsTypeParameter())
+                return true;
+
+            var discarded = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            var conversion = _compilation.Conversions.ClassifyBuiltInConversion(@case, type, isChecked: false, ref discarded);
+            return @case.IsValueType || @case.IsSealed
+                ? conversion.IsIdentity || conversion.IsImplicit && (conversion.IsReference || conversion.IsBoxing)
+                : conversion.Exists;
+        }
 
         #endregion
     }

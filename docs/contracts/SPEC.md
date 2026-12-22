@@ -966,6 +966,49 @@ public static pure integer Size(Tree t)
 
 L’égalité `==` d’un datatype est l’égalité mathématique dans un contrat. Dans du code compilé, elle n’est acceptée que si le programme calcule la même : un composant dont la classe peut redéfinir `Equals` (classe non scellée, interface, paramètre de type) est refusé (`NotSupportedInVerifiedCode`). Un record qui déclare son propre `Equals` n’est pas un datatype.
 
+## Unions
+
+Tests : `33-unions.cs`.
+
+Une déclaration `union` de C# 15 regroupe des types qui existent déjà. Dans du code vérifié, une union est un datatype : sa valeur est l’un des cas, avec un contenu de ce type.
+
+```csharp
+public sealed record NotReady(int MissingDays);
+public sealed record Reading(decimal Value);
+public union Rsi(NotReady, Reading);
+
+public static Rsi At(int days)
+    requires 0 <= days
+    ensures days >= 15 ==> result is Reading
+    => days < 15 ? new NotReady(15 - days) : new Reading(50m);
+```
+
+- La conversion d’une valeur d’un cas vers l’union donne ce cas, avec cette valeur pour contenu. `new Rsi(x)` a le même sens.
+- `u is A` teste le cas, et `u is A x` donne le contenu à `x`. Les autres motifs (constante, relationnel, propriétés d’un cas) portent sur le contenu, comme en C#. `u is null` teste la valeur vide.
+- Un `switch` sans `default` doit couvrir tous les cas (`MatchNotExhaustive`). Une précondition comme `requires u is Reading` peut rendre un match partiel exhaustif.
+
+**Jamais vide.** À l’exécution, une union a aussi une valeur vide, celle de `default(Rsi)`, dont `Value` est `null` : un `switch` qui couvre tous les cas lève alors `SwitchExpressionException`. Le type `Rsi` exclut cette valeur, comme `string` exclut `null` : un paramètre, un résultat, un champ ou un élément de tableau de type `Rsi` n’est jamais vide, et le code qui crée une union le prouve, avec les diagnostics de `null`.
+
+| Création de la valeur vide | Diagnostic |
+| --- | --- |
+| `default(Rsi)`, `default` converti en `Rsi` ou en un tuple qui contient une union, `new Rsi()` | `NotSupportedInVerifiedCode` |
+| conversion d’un cas qui peut être `null` (un `Reading?`), puis affectation ou retour | `NullForgivingUnproven` |
+| la même conversion passée en argument | `PreconditionMightNotHold` |
+| `new Rsi[n]` avec `n > 0` | `NonNullArrayNotInitialized` |
+| champ de type `Rsi` sans valeur à la fin du constructeur | `NonNullFieldNotInitialized` |
+
+**Cas disjoints.** Un motif teste le type du contenu, et non le cas qui a servi à construire l’union : avec deux cas qui se recouvrent, comme une classe et sa sous-classe, une valeur construite par l’un est aussi reconnue par l’autre. Les cas doivent donc être disjoints : chacun est un type valeur non nullable, une classe scellée ou un datatype `closed`, et aucun ne se convertit implicitement en un autre.
+
+Sont refusés (`NotSupportedInVerifiedCode`) :
+
+- une union dont les cas peuvent se recouvrir (interface, classe non scellée, paramètre de type, conversion de l’un vers l’autre), là où elle sert ;
+- les membres d’une union, dont `Value`, `Equals` et `ToString` : seuls ses constructeurs, qui créent un cas, ont un sens ;
+- une union générique, ou dont le corps déclare des membres ;
+- un motif d’union sur une valeur `Rsi?` ;
+- un type marqué `[Union]` sans déclaration `union`, ainsi que ses conversions et ses motifs d’union.
+
+Une union déclarée dans une autre assembly vérifiée est supportée : ses contrats en métadonnées disent que c’est une déclaration `union`, ce que les métadonnées seules ne disent pas. Sur `net11.0`, le framework contient `UnionAttribute` et `IUnion`. Sur `net10.0`, qui n’a ni l’un ni l’autre, le projet les déclare lui-même dans `System.Runtime.CompilerServices`, comme C# le demande pour tout type du compilateur absent du framework (sinon `CS0518`) ; `Probatum.Contracts` n’en fournit pas de copie, qui entrerait en conflit avec celle de `net11.0`. Le constructeur d’`Attribute` n’a pas de contrat : la déclaration de `UnionAttribute` porte `[NotVerified]`.
+
 ## Héritage et interfaces
 
 Tests : `19-heritage.cs`.
@@ -1060,7 +1103,7 @@ La vérification est activée par projet avec la propriété MSBuild `<VerifyCon
 
 Les contrats d’un projet voyagent avec son assembly, dans un attribut : le projet qui la référence les lit sans les sources. Il voit ce qu’un appelant a le droit de voir :
 
-- les contrats des membres, les sous-types, les membres ghost, les datatypes et les blocs `contracts for` ;
+- les contrats des membres, les sous-types, les membres ghost, les datatypes, les unions et les blocs `contracts for` ;
 - le corps d’une fonction `pure` et la condition d’un `invariant` restent cachés : l’appelant sait que l’invariant existe et qu’il est respecté, sans savoir ce qu’il dit. Une fonction `pure` publique utile aux clients déclare donc un `ensures` ;
 - un contrat qui mentionne un élément que le client ne voit pas rend le membre inutilisable (`NotSupportedInVerifiedCode`), jamais silencieusement plus faible ;
 - la terminaison est prouvée à travers les assemblies : un membre importé qui peut appeler un membre redéfinissable est supposé pouvoir rappeler les overrides du client.
@@ -1221,4 +1264,5 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | span sur le texte d’une `string`, référence à un élément d’un span, variable de type `Index` ou `Range` | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
+| union dont les cas peuvent se recouvrir, union générique ou dont le corps déclare des membres, membres d’une union (`Value`, `Equals`…), motif d’union sur une valeur `U?`, type `[Union]` sans déclaration `union`, valeur vide créée par `default` | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |

@@ -59,6 +59,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>On a block: the type is a datatype, or one of its constructors. The arguments are the names of its components.</summary>
         internal const string Datatype = "Datatype";
 
+        /// <summary>On a block: the type is a <c>union</c> declaration that the verifier supports, and not a custom union.</summary>
+        internal const string Union = "Union";
+
         /// <summary>On a property: it is automatic.</summary>
         internal const string Stored = "Stored";
 
@@ -160,7 +163,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (_contracts.HasDeclaredInvariant(type))
                 content.Append("invariant true;\n");
 
-            var datatype = GetDatatypeMark(type);
+            var datatype = GetDatatypeMark(type) + (_contracts.IsUnionDeclaration(type) && !_contracts.GetUnionCases(type).IsDefault ? $"[{Union}] " : "");
             foreach (var member in type.GetMembers())
             {
                 // A partial type has several declarations, and the members that the compiler writes belong to the first one.

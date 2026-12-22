@@ -48,6 +48,7 @@ internal sealed class AcceptanceSuite
             ("M17", ["30"]),
             ("M18", ["31"]),
             ("M20", ["32"]),
+            ("M21", ["33"]),
         }
         .SelectMany(m => m.Cases, (m, c) => (m.Milestone, Case: c))
         .ToImmutableDictionary(m => m.Case, m => m.Milestone);

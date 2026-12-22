@@ -178,6 +178,11 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     break;
 
+                // The union that a nullable value contains is not empty.
+                case BoundObjectCreationExpression { Type: var type, Arguments: [{ Type: { } contentType } content] } when type.IsNullableType() && Logic.IsUnion(scope.Substitute(contentType)):
+                    CheckValue(content, _logic.Translate(content, scope), TypeWithAnnotations.Create(scope.Substitute(contentType)), subset: null, scope, context);
+                    break;
+
                 case BoundObjectCreationExpression:
                     CheckPart(node, scope, context);
                     break;
@@ -216,6 +221,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The operands that are always evaluated, in order.</summary>
         private ImmutableArray<BoundExpression> GetOperands(BoundExpression node)
         {
+            Logic.ThrowIfUnionMember(node);
             switch (node)
             {
                 case BoundLocal or BoundParameter or BoundThisReference or BoundBaseReference or BoundLiteral or BoundDefaultExpression or BoundDefaultLiteral or BoundConditionalReceiver
@@ -462,6 +468,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             if (target.IsNullableType())
             {
+                // The union that a nullable value contains is not empty, like the one of a variable.
+                if (Logic.IsUnion(source))
+                    Check(Expr.Not(Expr.Equal(operand, _logic.GetNull(source)!)), VerificationDiagnostic.NullForgivingUnproven, node, context);
+
                 CheckConversion(node, isExplicit, operand, source, target.GetNullableUnderlyingType(), context);
                 return;
             }
@@ -673,7 +683,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The question would be trivial.</summary>
         private static bool IsKnownNotNull(BoundExpression node, Scope scope) => RemoveConversions(node) switch
         {
-            BoundThisReference or BoundObjectCreationExpression or BoundArrayCreation or BoundLambda or BoundCollectionExpression => true,
+            BoundThisReference or BoundArrayCreation or BoundLambda or BoundCollectionExpression => true,
+
+            // "new U(a)" is the empty union when a is null.
+            BoundObjectCreationExpression creation => !Logic.IsUnion(creation.Type),
             BoundLiteral { ConstantValueOpt.IsNull: false } => true,
             BoundLocal local => scope.Values?.ContainsKey(local) != true && Logic.IsNonNullable(local.LocalSymbol.TypeWithAnnotations) && local.LocalSymbol is not ContractLocalSymbol,
             BoundParameter parameter => Logic.IsNonNullable(parameter.ParameterSymbol.TypeWithAnnotations) && parameter.ParameterSymbol.RefKind == RefKind.None,

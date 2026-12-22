@@ -17,6 +17,7 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 | objects.cs | appels virtuels, conversions, constructeurs qui exposent `this`, `override` |
 | ownership.cs | invariants de classe, objets `owned` |
 | parameters.cs | `ref`, `out`, tuples, génériques, valeurs nullables |
+| unions.cs | `union` : valeur vide, cas qui se recouvrent, contenu d'un cas, unions personnalisées `[Union]` |
 
 ```bash
 dotnet test src/Verifier/Tests/Harness

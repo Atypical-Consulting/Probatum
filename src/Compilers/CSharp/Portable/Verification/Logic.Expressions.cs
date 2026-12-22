@@ -31,6 +31,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return value;
 
             ThrowIfErroneous(node);
+            ThrowIfUnionMember(node);
             if (node.ConstantValueOpt is { IsBad: false } constant)
                 return TranslateConstant(node, constant, scope);
 
@@ -123,7 +124,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     return TranslateWith(with, scope);
 
                 case BoundDefaultExpression or BoundDefaultLiteral when node.Type is not null:
-                    return GetDefaultValue(scope.Substitute(node.Type), node.Syntax);
+                    return GetCreatedDefaultValue(node, scope.Substitute(node.Type));
 
                 case BoundObjectCreationExpression creation:
                     return TranslateCreation(creation, scope);
@@ -393,6 +394,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var type = scope.Substitute(node.Type);
             var nodes = GetArguments(node.Arguments, node.ArgsToParamsOpt, node.Expanded, node.Constructor.Parameters, node);
             var arguments = nodes.SelectAsArray(a => Translate(a, scope));
+            if (IsUnion(type))
+                return CreateUnion(node, arguments, scope);
+
             if (type.IsNullableType() && arguments.Length <= 1)
                 return arguments.IsEmpty ? GetNullable(type).None : Expr.Apply(GetNullable(type).Some, GetSort(type), arguments);
 
@@ -750,14 +754,21 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         internal Expr? TakePatternVariable(LocalSymbol local)
             => _patternVariables.TryGetValue(local, out var value) && _patternVariables.Remove(local) ? value : null;
 
+        /// <summary>The value of <c>default</c>, which the code cannot create for a union: its type excludes the empty value.</summary>
+        private Expr GetCreatedDefaultValue(BoundExpression node, TypeSymbol type)
+            => ContainsUnion(type) ? throw Unsupported(node, $"the default value of '{GetTypeName(type)}', which contains the empty value of a union,") : GetDefaultValue(type, node.Syntax);
+
         private Expr TranslateConversion(BoundConversion node, Scope scope)
         {
+            if (node.Conversion.IsUnion)
+                return ConvertToUnion(node, scope);
+
             if (node.Operand is { ConstantValueOpt.IsNull: true })
                 return GetDefaultValue(scope.Substitute(node.Type), node.Syntax);
 
             // The placeholder of a target typed expression has no value of its own.
             if (node.Conversion.Kind is ConversionKind.DefaultLiteral)
-                return GetDefaultValue(scope.Substitute(node.Type), node.Syntax);
+                return GetCreatedDefaultValue(node, scope.Substitute(node.Type));
 
             return Convert(node, Translate(node.Operand, scope), scope.Substitute(node.Operand.Type ?? node.Type), scope.Substitute(node.Type));
         }
@@ -876,8 +887,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (value.Sort == Ref && IsReference(target) && target.TypeKind != TypeKind.Delegate)
                 return IsInstance(value, target);
 
+            // A union is a struct, even when it is empty.
             if (source.Equals(target, TypeCompareKind.AllIgnoreOptions))
-                return GetNull(target) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
+                return GetNull(target) is { } none && !IsUnion(target) ? Expr.Not(Expr.Equal(value, none)) : Expr.True;
 
             if (source.IsNullableType() && source.GetNullableUnderlyingType().Equals(target, TypeCompareKind.AllIgnoreOptions))
                 return Expr.Not(Expr.Equal(value, GetNullable(source).None));
@@ -885,9 +897,22 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             throw new UnsupportedConstructException(syntax, "this type test");
         }
 
-        /// <summary>The condition under which a pattern matches. The variables of the pattern get the parts of the value.</summary>
-        internal Expr Match(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope)
+        /// <summary>
+        /// The condition under which a pattern matches. The variables of the pattern get the parts of the value. With
+        /// <paramref name="isContent"/>, the value is the content of a union that the pattern tests.
+        /// </summary>
+        internal Expr Match(Expr value, TypeSymbol type, BoundPattern pattern, Scope scope, bool isContent = false)
         {
+            // A pattern on a union tests its content: only the unions that the logic represents have one. On U?, it would test
+            // the content of the content.
+            if (pattern.IsUnionMatching && !isContent)
+            {
+                if (!IsUnion(type))
+                    throw Unsupported(pattern, $"a pattern on '{GetTypeName(type)}', which tests the content of a union");
+
+                return MatchUnion(value, type, pattern, scope);
+            }
+
             // These patterns look at the content of a nullable value, and null does not match them.
             if (type.IsNullableType() && pattern is BoundConstantPattern { ConstantValue.IsNull: false } or BoundRelationalPattern)
                 return Expr.And(Expr.Not(Expr.Equal(value, GetNullable(type).None)), Match(GetNullableValue(value, type), type.GetNullableUnderlyingType(), pattern, scope));
@@ -927,7 +952,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     {
                         recursive.DeclaredType is { } declared
                             ? IsOfType(value, type, scope.Substitute(declared.Type), pattern.Syntax)
-                            : GetNull(type) is { } none ? Expr.Not(Expr.Equal(value, none)) : Expr.True,
+                            : GetNull(type) is { } none && !IsUnion(type) ? Expr.Not(Expr.Equal(value, none)) : Expr.True,
                     };
                     Bind(recursive.Variable, value, narrowed);
                     if (!recursive.Deconstruction.IsDefaultOrEmpty)
@@ -938,6 +963,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                     if (!recursive.Properties.IsDefaultOrEmpty)
                     {
+                        if (IsUnion(type))
+                            throw Unsupported(pattern, "a property pattern on a union");
+
                         foreach (var property in recursive.Properties)
                         {
                             if (property.Member is not { Receiver: null, Symbol: { } symbol } member)

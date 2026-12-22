@@ -125,6 +125,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 case NamedTypeSymbol named when _contracts.GetDatatype(named) is { } datatype:
                     return GetDatatypeSort(datatype);
 
+                case NamedTypeSymbol when IsUnion(type):
+                    return GetUnion(type, syntax).Sort;
+
                 case { TypeKind: TypeKind.Class or TypeKind.Interface or TypeKind.Delegate }:
                 case ArrayTypeSymbol { IsSZArray: true }:
                     return Ref;
@@ -289,13 +292,14 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     _ => type.IsNullableType() ? GetNullable(type).None
                         : type.IsTupleType ? Expr.Apply(GetTuple(type).Constructor, sort, ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations.SelectAsArray(t => GetDefaultValue(t.Type, syntax)))
                         : _contracts.GetDatatype(type) is { } datatype ? GetNullOfDatatype(datatype)
+                        : IsUnion(type) ? GetEmptyUnion(type, syntax)
                         : Expr.Apply($"default[{sort}]", Declare($"default[{sort}]", [], sort)),
                 };
         }
 
         /// <summary>The value that stands for null in a sort, or null when the type has no such value.</summary>
         internal Expr? GetNull(TypeSymbol type)
-            => IsReference(type) || type.SpecialType == SpecialType.System_String || type.IsNullableType() ? GetDefaultValue(type) : null;
+            => IsReference(type) || type.SpecialType == SpecialType.System_String || type.IsNullableType() || IsUnion(type) ? GetDefaultValue(type) : null;
 
         private Sort Declare(string name, ImmutableArray<Sort> parameters, Sort result)
         {
@@ -514,6 +518,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     isNullChecked && IsNonNullable(type) ? isNotNull : Expr.True);
             }
 
+            if (IsUnion(symbol))
+                return GetUnionFacts(value, type, heap, isGhost, isNullChecked);
+
             if (value.Sort == Ref)
             {
                 var isNull = Expr.Equal(value, Null);
@@ -579,11 +586,15 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     ((NamedTypeSymbol)type).TupleElementTypesWithAnnotations, (i, t) => GetNumberFacts(Expr.Apply(i.Name, i.Sort, value), t.Type)))
                 : type.IsNullableType() && GetNullable(type) is var (_, none, _, content)
                     ? Expr.Implies(Expr.Not(Expr.Equal(value, none)), GetNumberFacts(Expr.Apply(content.Name, content.Sort, value), type.GetNullableUnderlyingType()))
+                : IsUnion(type) ? GetUnionNumberFacts(value, type)
                 : Expr.True;
 
-        /// <summary>The code that does not use the nullable reference types is verified as if it had no nullable reference.</summary>
+        /// <summary>
+        /// The code that does not use the nullable reference types is verified as if it had no nullable reference. The type of a
+        /// union excludes its empty value, like a reference type excludes null.
+        /// </summary>
         internal static bool IsNonNullable(TypeWithAnnotations type)
-            => type.Type.IsReferenceType && type.Type is not TypeParameterSymbol && !type.NullableAnnotation.IsAnnotated();
+            => (type.Type.IsReferenceType && type.Type is not TypeParameterSymbol || IsUnion(type.Type)) && !type.NullableAnnotation.IsAnnotated();
 
         #endregion
 
