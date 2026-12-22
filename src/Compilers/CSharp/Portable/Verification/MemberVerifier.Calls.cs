@@ -53,11 +53,34 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
         }
 
+        /// <summary>
+        /// A type argument that can be null is refused for a type parameter whose constraints exclude null. C# only warns, and the
+        /// callee dereferences a value of that type parameter once it is proved not to be the value that the type argument excludes.
+        /// </summary>
+        private static void CheckTypeArguments(BoundExpression node, MethodSymbol method)
+        {
+            check(method.OriginalDefinition.TypeParameters, method.TypeArgumentsWithAnnotations);
+            for (var type = method.ContainingType; type is not null; type = type.ContainingType)
+                check(type.OriginalDefinition.TypeParameters, type.TypeArgumentsWithAnnotationsNoUseSiteDiagnostics);
+
+            void check(ImmutableArray<TypeParameterSymbol> parameters, ImmutableArray<TypeWithAnnotations> arguments)
+            {
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    var argument = arguments[i];
+                    if (parameters[i].IsNotNullable == true
+                        && (argument.NullableAnnotation.IsAnnotated() || argument.Type.IsNullableType() || argument.Type is TypeParameterSymbol { IsValueType: false, IsNotNullable: not true }))
+                        throw Logic.Unsupported(node, $"the type argument '{argument}', which can be null, of a type parameter whose constraints exclude null");
+                }
+            }
+        }
+
         /// <summary>What every caller must prove: the types, the preconditions and the termination.</summary>
         private void CheckCall(
             BoundExpression node, EffectiveContract contract, Expr? instance, ImmutableArray<Expr> arguments, ImmutableArray<BoundExpression> nodes, Scope scope, Context context)
         {
             var method = contract.Method;
+            CheckTypeArguments(node, method);
             for (int i = 0; i < arguments.Length; i++)
             {
                 if (method.Parameters[i].RefKind != RefKind.Out)
