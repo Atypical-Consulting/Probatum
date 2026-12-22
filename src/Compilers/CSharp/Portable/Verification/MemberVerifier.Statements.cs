@@ -392,6 +392,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             var result = GetResult();
             if (value is not null && result is not null)
             {
+                if (ContractManager.IsResultMaybeNull(_method) && !_contracts.IsTaskMethod(_method) && !_contracts.IsIteratorMethod(_method))
+                    AdmitNull(value);
+
                 var returned = Evaluate(value);
                 CheckValue(value, returned, _contracts.GetResultType(_method), _contracts.GetSubsetType(_method), CurrentScope, CurrentContext);
                 CheckOwned(value, returned, container: null);
@@ -412,6 +415,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 AssumeValueOfPureMember(result);
 
             CheckInvariants(result, node);
+            CheckNullFlowOnExit(result, node);
             foreach (var clause in _contract.Ensures)
             {
                 bool isOwn = clause.Origin == (object)_method;
@@ -424,6 +428,43 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     isOwn ? MemberName : clause.Origin.AssociatedSymbol ?? clause.Origin);
             }
         }
+
+        /// <summary>
+        /// A <c>ref</c> or <c>out</c> parameter that admits null in the body gives back a value of its type, except where
+        /// <c>[MaybeNull]</c> or <c>[MaybeNullWhen(b)]</c> allows null: the attribute is a postcondition.
+        /// </summary>
+        private void CheckNullFlowOnExit(Expr? result, BoundNode node)
+        {
+            foreach (var parameter in _method.Parameters)
+            {
+                var flow = ContractManager.GetNullFlow(parameter);
+                if (parameter.RefKind is not (RefKind.Ref or RefKind.Out) || flow == FlowAnalysisAnnotations.None)
+                    continue;
+
+                var value = CurrentScope.Variables[parameter];
+                var condition = (flow & FlowAnalysisAnnotations.MaybeNull) == FlowAnalysisAnnotations.None
+                    ? GetNotNull(parameter, value) ?? Expr.True
+                    : GetConditionalNotNull(parameter, value, result);
+                if (condition != Expr.True)
+                    Check(condition, VerificationDiagnostic.PostconditionMightNotHold, parameter.GetFirstLocation(), CurrentContext, related: node.Syntax.Location, MemberName);
+            }
+        }
+
+        /// <summary>What <c>[MaybeNullWhen(b)]</c> says of a <c>ref</c> or <c>out</c> parameter: it is not null when the result is not <c>b</c>.</summary>
+        private Expr GetConditionalNotNull(ParameterSymbol parameter, Expr value, Expr? result)
+        {
+            var flow = ContractManager.GetNullFlow(parameter) & FlowAnalysisAnnotations.MaybeNull;
+            if (result is null || flow is FlowAnalysisAnnotations.None or FlowAnalysisAnnotations.MaybeNull || GetNotNull(parameter, value) is not { } notNull)
+                return Expr.True;
+
+            return Expr.Implies(flow == FlowAnalysisAnnotations.MaybeNullWhenTrue ? Expr.Not(result) : result, notNull);
+        }
+
+        /// <summary>The value is not the one that the type of the parameter excludes, or null when the type excludes none.</summary>
+        private Expr? GetNotNull(ParameterSymbol parameter, Expr value)
+            => Logic.IsNonNullable(parameter.TypeWithAnnotations) && _logic.GetExcluded(parameter.Type) is { } none && none.Sort == value.Sort
+                ? Expr.Not(Expr.Equal(value, none))
+                : null;
 
         private void CheckInvariants(Expr? result, BoundNode node)
         {
@@ -709,7 +750,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var known = (_contracts.IsIteratorMethod(_method) ? [_logic.GetFacts(GetResult()!, _contracts.GetResultType(_method), s_heap)] : Array.Empty<Expr>())
                 .Concat(_locals.Select(l => GetLocalFacts(l, _logic.GetLocal(l, CurrentScope))))
-                .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], p.TypeWithAnnotations, s_heap)))
+                .Concat(VisibleParameters.Select(p => _logic.GetFacts(CurrentScope.Variables[p], ContractManager.GetVariableType(p), s_heap)))
                 .Concat([Logic.IsGood(s_heap), StillAllocated(before)])
                 // An asynchronous member only knows its own writes, until the next "await". An iterator also, until the next "yield return".
                 .Concat(AwaitFinder.Find(node) ? [ReadOnlyUnchanged(before)] : _frames.Select(f => _method.IsAsync || _method.IsIterator ? Unchanged(before, f.Items, start: f.Heap) : Unchanged(f.Heap, f.Items)))

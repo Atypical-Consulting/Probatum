@@ -88,7 +88,7 @@ public static class FlowOutCallers
 
     public static void WhenFalse()
     {
-        if (!FlowOut.IsMissing(out var s))
+        if (!FlowOut.IsMissing(out string? s))
         {
             int n = s.Length;
         }
@@ -108,6 +108,14 @@ public static class FlowOutCallers
         {
             T w = v;                                                //! NullForgivingUnproven
         }
+    }
+
+    public static int Explicit()
+    {
+        if (FlowOut.TryGet<string>(out string? s))
+            return s.Length;
+
+        return 0;
     }
 
     public static void Substituted()

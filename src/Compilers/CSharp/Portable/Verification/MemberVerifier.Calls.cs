@@ -80,7 +80,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The types of the parameters are preconditions too.</summary>
         private void CheckArgument(BoundExpression node, Expr value, ParameterSymbol parameter, MethodSymbol method, Context context)
             => CheckValue(
-                node, value, parameter.TypeWithAnnotations, _contracts.GetSubsetType(parameter), CurrentScope, context,
+                node, value, ContractManager.GetInputType(parameter), _contracts.GetSubsetType(parameter), CurrentScope, context,
                 VerificationDiagnostic.PreconditionMightNotHold, method.AssociatedSymbol ?? method);
 
         #endregion
@@ -320,7 +320,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     var parameter = method.Parameters[i];
                     var value = CreateTemporary(parameter.Name, arguments[i].Sort);
                     Emit(new Havoc(value));
-                    Assume(_logic.GetFacts(value, parameter.TypeWithAnnotations, s_heap, _isGhost));
+                    Assume(_logic.GetFacts(value, ContractManager.GetOutputType(parameter), s_heap, _isGhost));
                     Write(target, value, node);
                     arguments = arguments.SetItem(i, value);
                 }
@@ -361,6 +361,12 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 Assume(_logic.GetFacts(result, resultType, s_heap));
                 if (_contracts.GetSubsetType(method) is { } subset)
                     Assume(_logic.GetSubsetCondition(subset, result));
+            }
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                if (targets[i] is not null)
+                    Assume(GetConditionalNotNull(method.Parameters[i], arguments[i], result));
             }
 
             foreach (var invariant in _logic.GetEnsuredInvariants(method, s_heap, old, instance, arguments, result))

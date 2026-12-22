@@ -21,6 +21,19 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The lambdas that are arguments of a <c>pure</c> parameter. The other ones are not supported.</summary>
         private readonly HashSet<BoundNode> _pureLambdas = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>
+        /// The values that go to a location that admits null because of a nullable flow attribute, whose <c>!</c> has nothing to prove:
+        /// what the location receives is never assumed not null.
+        /// </summary>
+        private readonly HashSet<BoundExpression> _admitsNull = new(ReferenceEqualityComparer.Instance);
+
+        private void AdmitNull(BoundExpression node)
+        {
+            _admitsNull.Add(node);
+            while (node is BoundConversion conversion)
+                _admitsNull.Add(node = conversion.Operand);
+        }
+
         private void CheckWellFormed(ImmutableArray<BoundExpression> nodes, Scope scope, Context context)
         {
             foreach (var node in nodes)
@@ -35,7 +48,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             Logic.ThrowIfErroneous(node);
             CheckOperation(node, scope, context);
             if (node.IsSuppressed && node.Type is not null && node.Syntax.Parent is PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression }
-                && _logic.GetExcluded(scope.Substitute(node.Type)) is { } none)
+                && !_admitsNull.Contains(node) && _logic.GetExcluded(scope.Substitute(node.Type)) is { } none)
             {
                 Check(Expr.Not(Expr.Equal(_logic.Translate(node, scope), none)), VerificationDiagnostic.NullForgivingUnproven, node, context);
             }
@@ -638,7 +651,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
             var heap = _logic.CreateBoundVariable("h", Logic.Heap);
             var variables = node.Symbol.Parameters.SelectAsArray(p => _logic.CreateBoundVariable(p.Name, _logic.GetSort(scope.Substitute(p.Type), node.Syntax)));
-            var facts = node.Symbol.Parameters.Select((p, i) => _logic.GetFacts(variables[i], scope.Substitute(p.TypeWithAnnotations), heap));
+            var facts = node.Symbol.Parameters.Select((p, i) => _logic.GetFacts(variables[i], scope.Substitute(ContractManager.GetInputType(p)), heap));
             context = context.Bind([heap, .. variables], Expr.And([Logic.IsGood(heap), .. facts])) with { IsLambda = true };
             scope = Logic.BindLambda(node, heap, variables, scope);
             CheckWellFormed(body, scope, context);
@@ -726,7 +739,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             BoundObjectCreationExpression creation => !Logic.IsUnion(creation.Type),
             BoundLiteral { ConstantValueOpt.IsNull: false } => true,
             BoundLocal local => scope.Values?.ContainsKey(local) != true && Logic.IsNonNullable(local.LocalSymbol.TypeWithAnnotations) && local.LocalSymbol is not ContractLocalSymbol,
-            BoundParameter parameter => Logic.IsNonNullable(parameter.ParameterSymbol.TypeWithAnnotations) && parameter.ParameterSymbol.RefKind == RefKind.None,
+            BoundParameter parameter => Logic.IsNonNullable(ContractManager.GetVariableType(parameter.ParameterSymbol)) && parameter.ParameterSymbol.RefKind == RefKind.None,
             _ => false,
         };
     }

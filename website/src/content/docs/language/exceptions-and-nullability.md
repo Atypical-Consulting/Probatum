@@ -145,6 +145,34 @@ public class Person
 The nullable analysis of the standard compiler still runs, and it does not read contracts: after `requires s != null`, a call `Len(s)` still gets the usual warning `CS8604`. Write `Len(s!)`: the verifier proves the `!`.
 :::
 
+### Flow attributes
+
+Three attributes of `System.Diagnostics.CodeAnalysis` relax the non-nullable type of a parameter or a result, for `string` and `T` alike. What the member may leave `null`, the caller never assumes non-null:
+
+| Attribute | Where | The member | The caller |
+| --- | --- | --- | --- |
+| `[AllowNull]` | parameter, except `out` | may receive `null`: nothing is assumed on entry | may pass `null` |
+| `[MaybeNull]` | `ref` or `out` parameter, result | may give back `null` | does not know the value is non-null |
+| `[MaybeNullWhen(b)]` | `ref` or `out` parameter of a member that returns a `bool` | may give back `null` when the result is `b`, and proves the value non-null otherwise (`FV0002` on the parameter) | knows the value is non-null when the result is not `b` |
+
+```csharp
+public static bool TryGet<T>([MaybeNullWhen(false)] out T value)
+{
+    value = default!;   // nothing to prove: the parameter may be null when the result is false
+    return false;
+}
+
+public static int Caller()
+{
+    if (TryGet<string>(out string? s))
+        return s.Length;   // fine: s is not null when TryGet returns true
+
+    return 0;
+}
+```
+
+A variable whose type excludes `null` cannot receive such a value: `TryGet(out string s)` and `out var s` are refused (`FV0030`), write `out string? s`. An override or an implementation cannot weaken the member it replaces: it receives `null` as soon as one of them allows it, and gives back `null` only where all of them do. `NotNull`, `NotNullWhen`, `NotNullIfNotNull`, `MemberNotNull` and `DisallowNull` are not read.
+
 ### Nullable value types
 
 An arithmetic operator on a `T?` gives `null` as soon as an operand is `null`, and nothing is computed in this case: the overflow and the divisor are only checked when both values exist.
