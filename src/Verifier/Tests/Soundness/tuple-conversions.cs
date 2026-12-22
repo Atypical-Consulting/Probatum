@@ -125,4 +125,32 @@ public static class TupleConversions
     {
         TakeNested((0, (s, 1)));                                    //! PreconditionMightNotHold
     }
+
+    public static void TakeOptional((string, int)? p)
+    {
+        if (p != null)
+            assert p.Value.Item1 != null;
+    }
+
+    public static void PassOptional(string? s, string t)
+    {
+        TakeOptional(null);
+        TakeOptional((t, 1));
+        TakeOptional((s, 1));                                       //! PreconditionMightNotHold
+    }
+
+    public static (string, int) ReturnNull(string? s)
+    {
+        return (s, 1);                                              //! NullForgivingUnproven
+    }
+
+    public static (string, int) ReturnString(string s)
+    {
+        return (s, 1);
+    }
+
+    public static void StoreElement(string? s)
+    {
+        var a = new (string, int)[] { (s, 1) };                     //! NullForgivingUnproven
+    }
 }
