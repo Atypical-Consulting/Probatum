@@ -153,4 +153,18 @@ public static class TupleConversions
     {
         var a = new (string, int)[] { (s, 1) };                     //! NullForgivingUnproven
     }
+
+    // The elements of a new array are default tuples, whose string is null.
+    public static string NewArray(int n)
+        requires n > 0
+    {
+        var a = new (string, int)[n];                               //! NonNullArrayNotInitialized
+        return a[0].Item1;
+    }
+
+    public static void EmptyArray()
+    {
+        var a = new (string, int)[0];
+        assert a.Length == 0;
+    }
 }

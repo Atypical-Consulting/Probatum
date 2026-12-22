@@ -10,6 +10,7 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 | control-flow.cs | ordre d'évaluation, `break`, `continue`, `goto case`, `finally`, terminaison |
 | contracts.cs | interfaces, `override`, méthodes abstraites, `pure Func` |
 | data.cs | datatypes, collections ghost, compréhensions |
+| generic-default.cs | `default(T)` et `new T[n]` rendus là où l'appelant suppose les faits du type substitué |
 | functions.cs | fonctions pures qui se prouvent elles-mêmes, lemmes circulaires, `opaque`, `assert … by` |
 | heap.cs | aliasing, cadres, objets neufs, état statique |
 | initialization.cs | constructeurs, initialiseurs, propriétés automatiques, tableaux |

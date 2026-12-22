@@ -861,7 +861,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                     Assume(_logic.GetFacts(item, elementType, s_heap));
                     CheckConversion(node, isExplicit: true, item, elementType.Type, variable.Type, CurrentContext);
                     Assign(element, converted);
-                    if (Logic.IsNonNullable(variable.TypeWithAnnotations) && _logic.GetNull(variable.Type) is { } none)
+                    if (Logic.IsNonNullable(variable.TypeWithAnnotations) && _logic.GetExcluded(variable.Type) is { } none)
                         Check(Expr.Not(Expr.Equal(element, none)), VerificationDiagnostic.NullForgivingUnproven, node.Expression, CurrentContext);
 
                     AddLocal(variable);
