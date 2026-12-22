@@ -716,8 +716,9 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             Program.Axioms.Add(Expr.Equal(constant, Expr.Apply("field", Field, Expr.Int(field.IsReadOnly && field is not ContractGhostFieldSymbol ? -number : number))));
 
             // The fields of a generic type have one sort for each instantiation: nothing is said about the ones that depend on
-            // a type parameter.
-            if (!field.Type.ContainsTypeParameter())
+            // a type parameter, except a field of type T, which is not the value that the type argument excludes. Its sort is the one
+            // of T, which only the members of the generic type read.
+            if (!field.Type.ContainsTypeParameter() || field.Type is TypeParameterSymbol)
             {
                 var value = Unbox(ReadBox(s_heap, s_reference, constant), GetSort(field.Type, syntax));
                 var isGhost = _contracts.IsDeclaredGhost(field);

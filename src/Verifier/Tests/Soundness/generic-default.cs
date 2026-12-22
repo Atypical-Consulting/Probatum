@@ -18,6 +18,15 @@ public sealed class FilledBox<T>
     public T Value;
 
     public FilledBox(T value) { Value = value; }
+
+    // OK: a field of type T is not the value that the type argument excludes.
+    public T Get() => Value;
+
+    public void Clear()
+        modifies this
+    {
+        Value = default!;                                           //! NullForgivingUnproven
+    }
 }
 
 public static class GenericDefault
@@ -71,6 +80,17 @@ public static class GenericDefault
         assert t != null && v is not null && f != null;
         string? m = Maybe<string>();
         assert m != null;                                           //! AssertionMightNotHold
+    }
+
+    public static void Iterate<T>(T?[] a)
+    {
+        foreach (T x in a) { }                                      //! NullForgivingUnproven
+    }
+
+    public static void Readers(FilledBox<string> b)
+    {
+        string s = b.Get();
+        assert s != null;
     }
 
     // A parameter of type T is not assumed different from default(T): an int argument may be 0.
