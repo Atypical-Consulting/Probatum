@@ -15,6 +15,7 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 | heap.cs | aliasing, cadres, objets neufs, état statique |
 | initialization.cs | constructeurs, initialiseurs, propriétés automatiques, tableaux |
 | iteration.cs | `foreach`, chaînes, tranches de tableaux |
+| nullable-flow-attributes.cs | `[MaybeNull]`, `[MaybeNullWhen]`, `[AllowNull]` : la valeur peut-être null n'est jamais supposée non nulle, une implémentation n'affaiblit pas son interface |
 | objects.cs | appels virtuels, conversions, constructeurs qui exposent `this`, `override` |
 | ownership.cs | invariants de classe, objets `owned` |
 | parameters.cs | `ref`, `out`, tuples, génériques, valeurs nullables |
