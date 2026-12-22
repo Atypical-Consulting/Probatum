@@ -94,9 +94,10 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>
-        /// The first interface member with a contract or a nullable flow attribute that the type implements by a member of a base class,
-        /// when that member does not implement the interface member itself. The type can declare the member again, or the base class
-        /// can implement the interface.
+        /// The first interface member with a contract that the type implements by a member of a base class, when that member does not
+        /// implement the interface member itself, with the same nullable annotations. The type can declare the member again, or the base
+        /// class can implement the interface. Every member of verified code has a contract, even without clauses, and a member without
+        /// one cannot be called (<c>MissingContract</c>), so its flow attributes do not matter.
         /// </summary>
         private MethodSymbol? FindInheritedImplementation(NamedTypeSymbol type)
         {
@@ -112,8 +113,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                         && !implementation.ContainingType.IsInterface
                         && !implementation.ContainingType.OriginalDefinition.Equals(type.OriginalDefinition, TypeCompareKind.AllIgnoreOptions)
                         && !GetBaseMethods(implementation).Any(m => m.OriginalDefinition == (object)candidate.OriginalDefinition
-                            && m.ContainingType.Equals(candidate.ContainingType, TypeCompareKind.AllIgnoreOptions))
-                        && (GetEffectiveContract(candidate).IsSpecified || hasNullFlow(candidate)))
+                            && m.ContainingType.Equals(candidate.ContainingType, TypeCompareKind.ConsiderEverything))
+                        && GetEffectiveContract(candidate).IsSpecified)
                     {
                         return candidate;
                     }
@@ -121,10 +122,6 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             }
 
             return null;
-
-            static bool hasNullFlow(MethodSymbol method)
-                => (method.ReturnTypeFlowAnalysisAnnotations & FlowAnalysisAnnotations.MaybeNull) != 0
-                    || method.Parameters.Any(p => (p.FlowAnalysisAnnotations & (FlowAnalysisAnnotations.AllowNull | FlowAnalysisAnnotations.MaybeNull)) != 0);
         }
 
         /// <summary>Reports the errors of the declarations that have no symbol: <c>contracts for</c> and the subset types.</summary>

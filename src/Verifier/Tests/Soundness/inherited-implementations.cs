@@ -1,6 +1,7 @@
-// The implementations that a type does not declare itself as the implementation of an interface: a static method that implements
+﻿// The implementations that a type does not declare itself as the implementation of an interface: a static method that implements
 // a 'static abstract' member, and a member inherited from a base class that does not implement the interface. The callers of the
-// interface assume its contract, so the implementation is proved against it, or the type is refused.
+// interface assume its contract, so the implementation is proved against it, or the type is refused. Every member of verified
+// code has a contract, even without clauses.
 #nullable enable
 
 using System.Diagnostics.CodeAnalysis;
@@ -19,6 +20,24 @@ public sealed class StaticBad : IStaticSource
 public sealed class StaticGood : IStaticSource
 {
     public static int Make() => 1;
+}
+
+public sealed class StaticExplicit : IStaticSource
+{
+    static int IStaticSource.Make() => 0;                           //! InheritedPostconditionMightNotHold
+}
+
+// A call through the type parameter reaches every implementation, so a cycle through it is a recursion.
+public sealed class StaticLoop : IStaticSource
+{
+    public static int Make() => StaticVia.Make<StaticLoop>();       //! TerminationMightFail
+}
+
+public static class StaticVia
+{
+    public static int Make<T>() where T : IStaticSource
+        ensures result > 0
+        => T.Make();
 }
 
 public class StaticBase
@@ -90,6 +109,21 @@ public class InheritedFlowBase
 }
 
 public sealed class InheritedFlow : InheritedFlowBase, IInheritedFlow  //! NotSupportedInVerifiedCode
+{
+}
+
+// The base class implements the interface with other nullable annotations, so its member is proved against a weaker contract.
+public interface INullableSource<T>
+{
+    T Get();
+}
+
+public class NullableBase : INullableSource<string?>
+{
+    public string? Get() => null;
+}
+
+public sealed class NonNullDerived : NullableBase, INullableSource<string>  //! NotSupportedInVerifiedCode
 {
 }
 
