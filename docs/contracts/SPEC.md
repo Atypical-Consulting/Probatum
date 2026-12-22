@@ -1075,6 +1075,8 @@ public interface IShape
 
 Une implémentation hérite du contrat sans le répéter, et doit le respecter. Un appel virtuel ou via l’interface est vérifié contre le contrat déclaré dans le type statique de l’appel. C’est ce qui rend les appels virtuels prouvables sans connaître la classe concrète.
 
+Il en va de même d’une méthode `static` qui implémente un membre `static abstract`, appelé par `T.M()` pour un paramètre de type `T` contraint par l’interface. Un membre hérité d’une classe de base qui n’implémente pas l’interface n’est vérifié que contre son propre contrat : quand il implémente un membre d’interface qui a un contrat ou un attribut de flux, la classe dérivée est refusée (`NotSupportedInVerifiedCode`, sur sa déclaration). Elle est acceptée si elle déclare de nouveau le membre, ou si la classe de base implémente elle-même l’interface.
+
 ## Contrats hors bande
 
 Tests : `20-contrats-hors-bande.cs`.
@@ -1298,6 +1300,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |
 | déréférencement d’une valeur d’un paramètre de type que ses contraintes n’empêchent pas d’être `null`, argument de type qui peut être `null` pour un paramètre de type dont les contraintes l’excluent | `NotSupportedInVerifiedCode` |
 | taille de tableau négative | `OverflowPossible` |
+| membre d’interface qui a un contrat ou un attribut de flux, implémenté par un membre hérité d’une classe de base qui n’implémente pas l’interface | `NotSupportedInVerifiedCode` |
 | type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
 | deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
 | classe avec invariant qui implémente une interface | `OverridePreconditionTooStrong` si l’interface ne demande pas l’invariant |

@@ -67,6 +67,13 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 diagnostics.Add(VerificationDiagnostic.ClosedTypeExtended, type.GetFirstLocation(), parent, type);
             }
 
+            // The member is proved against its own contract only, and the callers of the interface assume the one of the interface.
+            if (IsVerificationEnabled && !IsExcluded(type) && FindInheritedImplementation(type) is { } implemented)
+            {
+                diagnostics.Add(VerificationDiagnostic.NotSupportedInVerifiedCode, type.GetFirstLocation(),
+                    $"an implementation of '{implemented}' inherited from a base class that does not implement the interface");
+            }
+
             if (GetDeclaredInvariant(type) is { } invariant)
             {
                 diagnostics.AddRange(invariant.Diagnostics);
@@ -84,6 +91,40 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The first interface member with a contract or a nullable flow attribute that the type implements by a member of a base class,
+        /// when that member does not implement the interface member itself. The type can declare the member again, or the base class
+        /// can implement the interface.
+        /// </summary>
+        private MethodSymbol? FindInheritedImplementation(NamedTypeSymbol type)
+        {
+            if (type.IsInterface)
+                return null;
+
+            foreach (var @interface in type.AllInterfacesNoUseSiteDiagnostics)
+            {
+                foreach (var member in @interface.GetMembers())
+                {
+                    if (member is MethodSymbol candidate
+                        && type.FindImplementationForInterfaceMember(candidate) is MethodSymbol implementation
+                        && !implementation.ContainingType.IsInterface
+                        && !implementation.ContainingType.OriginalDefinition.Equals(type.OriginalDefinition, TypeCompareKind.AllIgnoreOptions)
+                        && !GetBaseMethods(implementation).Any(m => m.OriginalDefinition == (object)candidate.OriginalDefinition
+                            && m.ContainingType.Equals(candidate.ContainingType, TypeCompareKind.AllIgnoreOptions))
+                        && (GetEffectiveContract(candidate).IsSpecified || hasNullFlow(candidate)))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return null;
+
+            static bool hasNullFlow(MethodSymbol method)
+                => (method.ReturnTypeFlowAnalysisAnnotations & FlowAnalysisAnnotations.MaybeNull) != 0
+                    || method.Parameters.Any(p => (p.FlowAnalysisAnnotations & (FlowAnalysisAnnotations.AllowNull | FlowAnalysisAnnotations.MaybeNull)) != 0);
         }
 
         /// <summary>Reports the errors of the declarations that have no symbol: <c>contracts for</c> and the subset types.</summary>

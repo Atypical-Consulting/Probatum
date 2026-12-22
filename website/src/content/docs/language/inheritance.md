@@ -57,6 +57,23 @@ public static void Use(IShape s)
 }
 ```
 
+The same holds for a `static` method that implements a `static abstract` member, called as `T.M()` through a type parameter constrained by the interface.
+
+A member inherited from a base class that does not implement the interface is only verified against its own contract. When it implements an interface member that has a contract or a nullable flow attribute, the derived class is refused:
+
+```csharp
+public class Base
+{
+    public pure integer Area() => -1;
+}
+
+public sealed class Derived : Base, IShape   // error FV0049: not supported in verified code
+{
+}
+```
+
+Declare the member again in `Derived`, or let `Base` implement `IShape`.
+
 ## Overrides
 
 ```csharp

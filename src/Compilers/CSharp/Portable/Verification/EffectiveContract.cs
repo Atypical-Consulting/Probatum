@@ -67,14 +67,18 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 => clauses.IsEmpty ? ((IEnumerable<EffectiveContract>)inherited).SelectMany(c => select(c)).ToImmutableArray() : clauses.SelectAsArray(c => new Clause<T>(c, method));
         }
 
-        /// <summary>The members that this one overrides or implements directly.</summary>
+        /// <summary>
+        /// The members that this one overrides or implements directly, the <c>static abstract</c> members of the interfaces included. A
+        /// member that a type inherits from a base class and that implements an interface of the type is refused by <c>CheckType</c>,
+        /// unless the base class implements the interface itself.
+        /// </summary>
         private static ImmutableArray<MethodSymbol> GetBaseMethods(MethodSymbol method)
         {
             var result = ImmutableArray.CreateBuilder<MethodSymbol>();
             if (method.OverriddenMethod is { } overridden)
                 result.Add(overridden);
 
-            if (method.IsStatic || method.ContainingType.IsInterface || method.MethodKind == MethodKind.Constructor)
+            if (method.ContainingType.IsInterface || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor)
                 return result.ToImmutable();
 
             foreach (var @interface in method.ContainingType.AllInterfacesNoUseSiteDiagnostics)
