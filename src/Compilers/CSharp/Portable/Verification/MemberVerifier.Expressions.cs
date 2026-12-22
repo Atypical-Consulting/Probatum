@@ -83,6 +83,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 return value;
             }
 
+            CheckBranchViews(node, CurrentScope);
             switch (node)
             {
                 case BoundAssignmentOperator { IsRef: false } assignment:
@@ -714,6 +715,17 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 {
                     var types = ((NamedTypeSymbol)source.Type).TupleElementTypesWithAnnotations;
                     values = [.. values.Select((v, i) => _logic.ApplyConversion(conversions[i].conversion, v, types[i].Type, CurrentScope))];
+                }
+
+                // A component of a tuple has no node of its own to compare with the type of its target.
+                if (source.Type is NamedTypeSymbol { IsTupleType: true } named)
+                {
+                    var components = named.TupleElementTypesWithAnnotations;
+                    for (int i = 0; i < Math.Min(components.Length, targets.Count); i++)
+                    {
+                        if (targets[i].Node is not BoundDiscardExpression)
+                            CheckNullableView(node, CurrentScope.Substitute(components[i].Type), CurrentScope.Substitute(targets[i].Type.Type));
+                    }
                 }
             }
 

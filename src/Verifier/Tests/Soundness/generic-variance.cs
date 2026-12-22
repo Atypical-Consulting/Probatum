@@ -82,6 +82,53 @@ public static class GenericVariance
         }
     }
 
+    public static void Switch(int k, Cell<string> c, Cell<string?> n)
+    {
+        Cell<string?> v = k switch { 0 => c, _ => n };               //! NotSupportedInVerifiedCode
+    }
+
+    public static void Coalesce(Cell<string?>? m, Cell<string> c)
+    {
+        Cell<string?> v = m ?? c;                                    //! NotSupportedInVerifiedCode
+    }
+
+    public static void Receiver(bool b, Cell<string> c, Cell<string?> n)
+        modifies c, n
+    {
+        (b ? c : n).Value = null;                                    //! NotSupportedInVerifiedCode
+    }
+
+    public static void ClearExtension(this Cell<string?> c)
+        modifies c
+    {
+        c.Value = null;
+    }
+
+    public static void Extension(Cell<string> c)
+        modifies c
+    {
+        c.ClearExtension();                                          //! NotSupportedInVerifiedCode
+    }
+
+    public static void Replace(ref ISupply<string?> s)
+    {
+        s = new Cell<string?>(null);
+    }
+
+    public static void Ref(Cell<string> c)
+    {
+        ISupply<string> s = c;
+        Replace(ref s);                                              //! NotSupportedInVerifiedCode
+    }
+
+    public static void Deconstruction(Cell<string> c)
+    {
+        (Cell<string>, int) t = (c, 1);
+        Cell<string?> v;
+        int i;
+        (v, i) = t;                                                  //! NotSupportedInVerifiedCode
+    }
+
     // OK: a construction used as itself, and the covariance that C# accepts without warning, which cannot write.
     public static int Good(string s)
     {
@@ -90,6 +137,8 @@ public static class GenericVariance
         Cell<string> c = new Cell<string>(s);
         IStore<string> store = c;
         ISupply<string?> supply = c;
+        Cell<string?> v = s.Length > 0 ? n : new Cell<string?>(s);
         return c.Get().Length;
     }
 }
+

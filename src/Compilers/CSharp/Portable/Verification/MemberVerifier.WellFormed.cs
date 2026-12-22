@@ -59,6 +59,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (node.ConstantValueOpt is { IsBad: false })
                 return;
 
+            CheckBranchViews(node, scope);
             switch (node)
             {
                 case BoundBinaryOperator { OperatorKind: var kind } binary when kind.IsLogical():
@@ -740,36 +741,46 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         }
 
         /// <summary>
-        /// A branch of a conditional, of a switch, of a coalescing or a component of a tuple literal has no conversion node of its own
-        /// when it differs from the location only in nullability, so that each one is checked against the type of the location.
+        /// A branch of a conditional, of a switch or of a coalescing, and a component of a tuple literal, has no conversion node of
+        /// its own when it differs from the expression only in nullability, so that each one is checked against the type of the
+        /// expression, wherever the expression goes.
         /// </summary>
-        private void CheckNullableView(BoundExpression node, TypeSymbol target, Scope scope)
+        private void CheckBranchViews(BoundExpression node, Scope scope)
         {
+            if (node.Type is not { } type)
+                return;
+
+            var target = scope.Substitute(type);
             switch (node)
             {
                 case BoundConditionalOperator conditional:
                     CheckNullableView(conditional.Consequence, target, scope);
                     CheckNullableView(conditional.Alternative, target, scope);
-                    return;
+                    break;
 
                 case BoundSwitchExpression switchExpression:
                     foreach (var arm in switchExpression.SwitchArms)
                         CheckNullableView(arm.Value, target, scope);
 
-                    return;
+                    break;
 
-                case BoundNullCoalescingOperator coalescing:
-                    CheckNullableView(coalescing.LeftOperand, target, scope);
+                case BoundNullCoalescingOperator { LeftOperand: { Type: { } leftType } left } coalescing:
+                    // "a ?? b" gives the content of a when a is a nullable value.
+                    var source = scope.Substitute(leftType);
+                    CheckNullableView(left, source.IsNullableType() && !target.IsNullableType() ? source.GetNullableUnderlyingType() : source, target);
                     CheckNullableView(coalescing.RightOperand, target, scope);
-                    return;
+                    break;
 
-                case BoundTupleExpression tuple when target.IsTupleType && ((NamedTypeSymbol)target).TupleElementTypesWithAnnotations is var elements && elements.Length == tuple.Arguments.Length:
-                    for (int i = 0; i < elements.Length; i++)
-                        CheckNullableView(tuple.Arguments[i], elements[i].Type, scope);
+                case BoundTupleExpression tuple when target is NamedTypeSymbol { IsTupleType: true } named && named.TupleElementTypesWithAnnotations.Length == tuple.Arguments.Length:
+                    for (int i = 0; i < tuple.Arguments.Length; i++)
+                        CheckNullableView(tuple.Arguments[i], named.TupleElementTypesWithAnnotations[i].Type, scope);
 
-                    return;
+                    break;
             }
+        }
 
+        private void CheckNullableView(BoundExpression node, TypeSymbol target, Scope scope)
+        {
             if (node.Type is { } type)
                 CheckNullableView(node, scope.Substitute(type), target);
         }
