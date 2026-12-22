@@ -319,7 +319,21 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckNotNull(BoundExpression node, Scope scope, Context context)
         {
-            if (node is BoundThisReference or BoundBaseReference || node.Type is null || _logic.GetNull(scope.Substitute(node.Type)) is not { } none)
+            if (node is BoundThisReference or BoundBaseReference || node.Type is null)
+                return;
+
+            // The value that a type argument excludes is the null of the runtime only when the constraints exclude null from every
+            // type argument (CheckTypeArguments): a 'string?' argument excludes nothing, and can be null.
+            if (scope.Substitute(node.Type) is TypeParameterSymbol { IsValueType: false } parameter)
+            {
+                if (parameter.IsNotNullable != true)
+                    throw Logic.Unsupported(node, "the dereference of a value of a type parameter that can be null");
+
+                Check(Expr.Not(Expr.Equal(_logic.Translate(node, scope), _logic.GetExcluded(parameter)!)), VerificationDiagnostic.NullDereference, node, context);
+                return;
+            }
+
+            if (_logic.GetNull(scope.Substitute(node.Type)) is not { } none)
                 return;
 
             // "HasValue" accepts the absence of a value, and "Value" checks it.

@@ -603,6 +603,21 @@ public static int LenOrZero(string? s)
     => s == null ? 0 : s.Length;
 ```
 
+### Paramètres de type
+
+Tests : `Soundness/generic-dereference.cs`.
+
+Le corps d’une méthode générique ne connaît pas l’argument de type, et un argument `string?` peut être `null`. Le déréférencement d’une valeur d’un paramètre de type `T` (appel de méthode, propriété, champ ou indexeur atteint par une contrainte) n’est donc accepté que si les contraintes de `T` excluent `null` : `notnull`, `struct`, `unmanaged`, `class` sans `?`, ou une classe de base ou une interface non annotée. Sinon, il est refusé (`NotSupportedInVerifiedCode`). La valeur déréférencée doit alors être prouvée non nulle (`NullDereference`) : un paramètre `T` l’est, un paramètre `[AllowNull] T` ou une valeur `T?` ne le sont pas.
+
+C# ne fait qu’avertir quand un argument de type qui peut être `null` (`string?`, `int?`, ou un paramètre de type que ses contraintes n’en empêchent pas) prend la place d’un paramètre de type dont les contraintes l’excluent. Un tel argument est refusé à l’appel, pour la méthode comme pour ses types englobants (`NotSupportedInVerifiedCode`).
+
+```csharp
+public static string Show<T>(T x) where T : notnull => x.ToString() ?? "";
+
+Show("a");             // prouvé
+Show<string?>(null);   // NotSupportedInVerifiedCode
+```
+
 ### Attributs de flux
 
 Tests : `Soundness/nullable-flow-attributes.cs`.
@@ -1281,6 +1296,7 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | conversion de `object` vers `string` ou un type valeur | `NotSupportedInVerifiedCode` |
 | conversion vers une classe dérivée qui peut échouer | `UndeclaredException` : `InvalidCastException` se prouve impossible avec `is` |
 | `x.Value` sur un `T?` sans preuve | `NullDereference` |
+| déréférencement d’une valeur d’un paramètre de type que ses contraintes n’empêchent pas d’être `null`, argument de type qui peut être `null` pour un paramètre de type dont les contraintes l’excluent | `NotSupportedInVerifiedCode` |
 | taille de tableau négative | `OverflowPossible` |
 | type référence hors d’un contexte `#nullable enable` | traité comme non nullable |
 | deux objets munis d’un invariant | rien ne dit que leurs objets `owned` sont distincts : écrire la méthode avec la méthodologie B si elle en dépend |
