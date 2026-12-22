@@ -115,7 +115,7 @@ At run time, a union also has an empty value: the one of `default(Rsi)`, whose `
 
 A pattern tests the type of the content, not the case that built the union: with two cases that overlap, such as a class and its subclass, a value built from one is also matched by the other. So the cases must be disjoint: each one is a non-nullable value type, a sealed class or a `closed` datatype, and none converts implicitly to another.
 
-These are refused (`FV0049`, `NotSupportedInVerifiedCode`): a union whose cases can overlap (an interface, a class that is not sealed, a type parameter, a conversion from one to another), the `Value` property and `Equals` of a union, a union pattern on a `Rsi?` value, and a type marked `[Union]` without a `union` declaration.
+These are refused (`FV0049`, `NotSupportedInVerifiedCode`): a union whose cases can overlap (an interface, a class that is not sealed, a type parameter, a conversion from one to another), a generic union or one whose body declares members, the members of a union (`Value`, `Equals`, `ToString`…: only its constructors, which create a case, make sense), a union pattern on a `Rsi?` value, and a type marked `[Union]` without a `union` declaration.
 
 Unions work out of the box on `net11.0`. On `net10.0`, which has neither `UnionAttribute` nor `IUnion`, the project declares both itself, as C# expects for any compiler type that the framework lacks (otherwise `CS0518`). The package ships no copy of them. The constructor of `Attribute` has no contract, so mark the attribute `[NotVerified]`:
 

@@ -1002,7 +1002,8 @@ public static Rsi At(int days)
 Sont refusés (`NotSupportedInVerifiedCode`) :
 
 - une union dont les cas peuvent se recouvrir (interface, classe non scellée, paramètre de type, conversion de l’un vers l’autre), là où elle sert ;
-- la propriété `Value` d’une union, et `Equals` ;
+- les membres d’une union, dont `Value`, `Equals` et `ToString` : seuls ses constructeurs, qui créent un cas, ont un sens ;
+- une union générique, ou dont le corps déclare des membres ;
 - un motif d’union sur une valeur `Rsi?` ;
 - un type marqué `[Union]` sans déclaration `union`, ainsi que ses conversions et ses motifs d’union.
 
@@ -1263,5 +1264,5 @@ Le vérificateur préfère refuser un programme juste qu’accepter un programme
 | span sur le texte d’une `string`, référence à un élément d’un span, variable de type `Index` ou `Range` | `NotSupportedInVerifiedCode` |
 | témoin d’un sous-type | cherché parmi la valeur par défaut, 0, ±1, les constantes de la condition (±1 et opposées) et, pour `string`, `null`, `""` et `"a"` |
 | datatype générique qui contient des instances toujours plus grandes de lui-même | `NotSupportedInVerifiedCode` |
-| union dont les cas peuvent se recouvrir, `Value` et `Equals` d’une union, motif d’union sur une valeur `U?`, type `[Union]` sans déclaration `union`, valeur vide créée par `default` | `NotSupportedInVerifiedCode` |
+| union dont les cas peuvent se recouvrir, union générique ou dont le corps déclare des membres, membres d’une union (`Value`, `Equals`…), motif d’union sur une valeur `U?`, type `[Union]` sans déclaration `union`, valeur vide créée par `default` | `NotSupportedInVerifiedCode` |
 | avertissements de C# (analyse des nullables, `switch` non exhaustif) | émis comme sans contrats : l’analyse de flux de Roslyn ne lit pas les contrats. Après `requires s != null`, `Len(s)` reçoit encore `CS8604` ; écrire `Len(s!)`, dont le vérificateur prouve le `!`. Un `switch` qui exclut un cas par une précondition reçoit encore `CS8509`. |
