@@ -19,6 +19,7 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 | inherited-implementations.cs | méthode `static` qui implémente un membre `static abstract`, membre hérité d'une classe de base qui n'implémente pas l'interface |
 | iteration.cs | `foreach`, chaînes, tranches de tableaux |
 | nullable-flow-attributes.cs | `[MaybeNull]`, `[MaybeNullWhen]`, `[AllowNull]` : la valeur peut-être null n'est jamais supposée non nulle, une implémentation n'affaiblit pas son interface |
+| nullable-implementations.cs | implémentation ou redéfinition dont l’annotation `?` du résultat ou d’un paramètre est plus faible que celle du membre qu’elle remplace |
 | objects.cs | appels virtuels, conversions, constructeurs qui exposent `this`, `override` |
 | ownership.cs | invariants de classe, objets `owned` |
 | parameters.cs | `ref`, `out`, tuples, génériques, valeurs nullables |

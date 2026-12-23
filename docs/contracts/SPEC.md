@@ -622,7 +622,7 @@ Show<string?>(null);   // NotSupportedInVerifiedCode
 
 ### Attributs de flux
 
-Tests : `Soundness/nullable-flow-attributes.cs`.
+Tests : `Soundness/nullable-flow-attributes.cs`, `Soundness/nullable-implementations.cs`.
 
 Trois attributs de `System.Diagnostics.CodeAnalysis` relâchent le type non-nullable d’un paramètre ou d’un résultat, pour `string` comme pour `T`. Ce que le membre peut laisser à `null`, l’appelant ne le suppose jamais non nul :
 
@@ -644,6 +644,7 @@ public static bool TryGet<T>([MaybeNullWhen(false)] out T value)
 - Le `!` d’une valeur affectée à un tel paramètre, ou rendue par un membre `[MaybeNull]`, n’a rien à prouver : l’emplacement admet `null`, et rien n’est supposé de la valeur. Partout ailleurs, `default!` et `null!` restent refusés.
 - Une variable dont le type exclut `null` ne reçoit pas une valeur qui peut l’être (`NullForgivingUnproven`). `out var` et `var` prennent le type déclaré du membre : écrire `out string? s` ou `out T? v`.
 - Une redéfinition ou une implémentation reçoit `null` dès qu’un des membres qu’elle remplace l’admet, et ne rend `null` que là où tous l’admettent, car leurs appelants supposent ce qu’ils disent.
+- Il en va de même de l’annotation `?` du résultat et des paramètres, que C# ne fait que comparer avec un avertissement (CS8764 à CS8767). Le résultat d’une redéfinition ou d’une implémentation exclut `null` dès qu’un des membres qu’elle remplace l’exclut : `string? Name() => null`, qui implémente `string Name()`, est refusé au retour (`NullForgivingUnproven`), de même que la valeur d’une tâche (`Task<string?>` pour `Task<string>`). Un paramètre reçoit `null` dès qu’un de ces membres l’admet : dans `void Take(string s)`, qui implémente `void Take(string? s)`, `s` admet `null`, comme un `[AllowNull] string s` (`NullDereference` sur `s.Length`). Seule l’annotation de premier niveau est lue, celle d’un `T?` comprise, et pas celle des arguments de type (`List<string?>`).
 - `[MaybeNullWhen]` sur un membre qui ne rend pas un `bool`, `[MaybeNull]` sur un paramètre par valeur et `[AllowNull]` sur un `out` sont sans effet. `NotNull`, `NotNullWhen`, `NotNullIfNotNull`, `MemberNotNull` et `DisallowNull` ne sont pas lus : ils ne relâchent rien.
 
 Pour créer un tableau d’éléments non-nullables, deux formes sont acceptées : une collection expression (`["a", "b"]`), ou l’intrinsèque `Arrays.Create<T>(int length, pure Func<int, T> init)`, qui garantit `result[i] == init(i)` pour tout `i`. Sinon, il faut un `string?[]`.

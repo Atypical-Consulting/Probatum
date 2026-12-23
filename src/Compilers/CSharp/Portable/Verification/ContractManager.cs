@@ -110,12 +110,22 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             bool isWellKnown(WellKnownType wellKnown) => type is not null && _compilation.GetWellKnownType(wellKnown).Equals(type.OriginalDefinition, TypeCompareKind.AllIgnoreOptions);
         }
 
-        /// <summary>The type of <c>result</c> in the contract of the method, or default when there is no result.</summary>
+        /// <summary>
+        /// The type of <c>result</c> in the contract of the method, or default when there is no result. An override or an implementation
+        /// returns null only where every member that it replaces admits it, whatever its own annotation says, since their callers
+        /// assume what they say: C# only warns when the annotations differ.
+        /// </summary>
         internal TypeWithAnnotations GetResultType(MethodSymbol method)
-            => method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
+        {
+            var type = method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
                 : IsIteratorMethod(method) ? TypeWithAnnotations.Create(GetSequenceType(GetElementType(method)))
                 : !IsTaskMethod(method) ? (IsResultMaybeNull(method) ? AdmitNull(method.ReturnTypeWithAnnotations) : method.ReturnTypeWithAnnotations)
                 : ((NamedTypeSymbol)method.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics is [var value] ? value : default;
+
+            return type.HasType && type.NullableAnnotation.IsAnnotated() && GetBaseMethods(method).Any(m => Logic.IsNonNullable(GetResultType(m)))
+                ? TypeWithAnnotations.Create(type.Type, NullableAnnotation.NotAnnotated, type.CustomModifiers)
+                : type;
+        }
 
         #region Nullable flow attributes
 
@@ -130,7 +140,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>
         /// The nullable flow attributes of a parameter that the verifier reads: <c>[AllowNull]</c> on a parameter that receives a value,
         /// <c>[MaybeNull]</c> and <c>[MaybeNullWhen(b)]</c> on a <c>ref</c> or <c>out</c> parameter. A member that overrides or implements
-        /// another one receives null when either of them allows it, and gives back null only where both allow it.
+        /// another one receives null when either of them allows it, and gives back null only where both allow it. A type that admits null
+        /// in the member replaced counts as these attributes, since C# only warns when the annotations differ.
         /// </summary>
         internal static FlowAnalysisAnnotations GetNullFlow(ParameterSymbol parameter)
         {
@@ -150,14 +161,23 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
                 if (parent.Parameters.Length != method.Parameters.Length)
                     continue;
 
-                var inherited = GetNullFlow(parent.Parameters[parameter.Ordinal]);
+                var parentParameter = parent.Parameters[parameter.Ordinal];
+                var inherited = GetNullFlow(parentParameter);
+
+                // A parameter whose type admits null in a member that this one replaces receives null, and may give it back there.
+                if (Logic.IsNonNullable(parameter.TypeWithAnnotations) && !Logic.IsNonNullable(parentParameter.TypeWithAnnotations))
+                {
+                    inherited |= (parameter.RefKind == RefKind.Out ? FlowAnalysisAnnotations.None : FlowAnalysisAnnotations.AllowNull)
+                        | (parameter.RefKind is RefKind.Ref or RefKind.Out ? FlowAnalysisAnnotations.MaybeNull : FlowAnalysisAnnotations.None);
+                }
+
                 result = ((result | inherited) & FlowAnalysisAnnotations.AllowNull) | (result & inherited & FlowAnalysisAnnotations.MaybeNull);
             }
 
             return result;
         }
 
-        /// <summary>The type of what a parameter receives: <c>[AllowNull]</c> admits null.</summary>
+        /// <summary>The type of what a parameter receives: <c>[AllowNull]</c>, or a type that admits null in a member replaced, admits null.</summary>
         internal static TypeWithAnnotations GetInputType(ParameterSymbol parameter)
             => (GetNullFlow(parameter) & FlowAnalysisAnnotations.AllowNull) != 0 ? AdmitNull(parameter.TypeWithAnnotations) : parameter.TypeWithAnnotations;
 
