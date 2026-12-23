@@ -60,6 +60,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         internal SemanticModel GetSemanticModel(SyntaxTree tree) => _compilation.GetSemanticModel(tree);
 
+        internal Conversions Conversions => _compilation.Conversions;
+
         internal bool IsSource(SyntaxNode syntax) => _compilation.ContainsSyntaxTree(syntax.SyntaxTree);
 
         /// <summary>The compilation proves its contracts (<c>VerifyContracts</c>).</summary>

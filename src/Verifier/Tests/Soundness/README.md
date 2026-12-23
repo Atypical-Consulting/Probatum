@@ -12,6 +12,7 @@ Un trou de soundness découvert (une preuve acceptée pour un énoncé faux) don
 | data.cs | datatypes, collections ghost, compréhensions |
 | generic-default.cs | `default(T)` et `new T[n]` rendus là où l'appelant suppose les faits du type substitué |
 | generic-dereference.cs | déréférencement d'une valeur d'un paramètre de type que ses contraintes n'empêchent pas d'être null, argument de type nullable d'un paramètre de type qui exclut `null` |
+| generic-variance.cs | vue d'un type générique dont un argument de type diffère en nullabilité (`Cell<string?>` d'un `Cell<string>`), qui laisse une écriture briser les faits de `T` |
 | functions.cs | fonctions pures qui se prouvent elles-mêmes, lemmes circulaires, `opaque`, `assert … by` |
 | heap.cs | aliasing, cadres, objets neufs, état statique |
 | initialization.cs | constructeurs, initialiseurs, propriétés automatiques, tableaux |

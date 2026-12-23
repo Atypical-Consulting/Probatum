@@ -59,6 +59,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             if (node.ConstantValueOpt is { IsBad: false })
                 return;
 
+            CheckBranchViews(node, scope);
             switch (node)
             {
                 case BoundBinaryOperator { OperatorKind: var kind } binary when kind.IsLogical():
@@ -482,6 +483,8 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private void CheckConversion(BoundNode node, bool isExplicit, Expr operand, TypeSymbol source, TypeSymbol target, Context context)
         {
+            CheckNullableView(node, source, target);
+
             // The content of a nullable value is converted like any other value.
             if (source.IsNullableType())
             {
@@ -688,6 +691,7 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
         /// <summary>The value satisfies the type of the location that receives it.</summary>
         private void CheckValue(BoundExpression node, Expr value, TypeWithAnnotations type, SubsetType? subset, Scope scope, Context context, VerificationDiagnostic nullDiagnostic = VerificationDiagnostic.NullForgivingUnproven, params object[] arguments)
         {
+            CheckNullableView(node, scope.Substitute(type).Type, scope);
             CheckNotNull(node, value, type, scope, context, nullDiagnostic, arguments);
 
             // The arithmetic of the ghost code is not bounded, so that the type of an expression says nothing of its value.
@@ -733,6 +737,82 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
                 var hasValue = Expr.Not(Expr.Equal(value, empty));
                 CheckNotNull(node, Expr.Apply(content.Name, content.Sort, value), substituted.Type.GetNullableUnderlyingTypeWithAnnotations(), scope, context, nullDiagnostic, arguments, guard is null ? hasValue : Expr.And(guard, hasValue));
+            }
+        }
+
+        /// <summary>
+        /// A branch of a conditional, of a switch or of a coalescing, and a component of a tuple literal, has no conversion node of
+        /// its own when it differs from the expression only in nullability, so that each one is checked against the type of the
+        /// expression, wherever the expression goes.
+        /// </summary>
+        private void CheckBranchViews(BoundExpression node, Scope scope)
+        {
+            if (node.Type is not { } type)
+                return;
+
+            var target = scope.Substitute(type);
+            switch (node)
+            {
+                case BoundConditionalOperator conditional:
+                    CheckNullableView(conditional.Consequence, target, scope);
+                    CheckNullableView(conditional.Alternative, target, scope);
+                    break;
+
+                case BoundSwitchExpression switchExpression:
+                    foreach (var arm in switchExpression.SwitchArms)
+                        CheckNullableView(arm.Value, target, scope);
+
+                    break;
+
+                case BoundNullCoalescingOperator { LeftOperand: { Type: { } leftType } left } coalescing:
+                    // "a ?? b" gives the content of a when a is a nullable value.
+                    var source = scope.Substitute(leftType);
+                    CheckNullableView(left, source.IsNullableType() && !target.IsNullableType() ? source.GetNullableUnderlyingType() : source, target);
+                    CheckNullableView(coalescing.RightOperand, target, scope);
+                    break;
+
+                case BoundTupleExpression tuple when target is NamedTypeSymbol { IsTupleType: true } named && named.TupleElementTypesWithAnnotations.Length == tuple.Arguments.Length:
+                    for (int i = 0; i < tuple.Arguments.Length; i++)
+                        CheckNullableView(tuple.Arguments[i], named.TupleElementTypesWithAnnotations[i].Type, scope);
+
+                    break;
+            }
+        }
+
+        private void CheckNullableView(BoundExpression node, TypeSymbol target, Scope scope)
+        {
+            if (node.Type is { } type)
+                CheckNullableView(node, scope.Substitute(type), target);
+        }
+
+        /// <summary>
+        /// A view of a generic type whose type arguments differ in nullability lets a write break the facts of the object: the members
+        /// of <c>Box&lt;T&gt;</c> are verified once and suppose that a field of type <c>T</c> is not <c>null[T]</c>, while through a
+        /// <c>Box&lt;string?&gt;</c> view of a <c>Box&lt;string&gt;</c>, <c>b.Value = null</c> has nothing to prove. C# only warns
+        /// (CS8619, CS8620). The view is refused when C# converts the type if the nullability is ignored and not otherwise, so that the
+        /// covariance of an <c>out</c> type parameter, which cannot write, stays accepted.
+        /// </summary>
+        private void CheckNullableView(BoundNode node, TypeSymbol source, TypeSymbol target)
+        {
+            if (source.Equals(target, TypeCompareKind.ConsiderEverything))
+                return;
+
+            // The components of a tuple are copied: only the views that they contain matter.
+            if (source is NamedTypeSymbol { IsTupleType: true } sourceTuple && target is NamedTypeSymbol { IsTupleType: true } targetTuple
+                && sourceTuple.TupleElementTypesWithAnnotations.Length == targetTuple.TupleElementTypesWithAnnotations.Length)
+            {
+                foreach (var (from, to) in sourceTuple.TupleElementTypesWithAnnotations.Zip(targetTuple.TupleElementTypesWithAnnotations, (s, t) => (s.Type, t.Type)))
+                    CheckNullableView(node, from, to);
+
+                return;
+            }
+
+            var conversions = _contracts.Conversions;
+            var useSiteInfo = CompoundUseSiteInfo<AssemblySymbol>.Discarded;
+            if (conversions.WithNullability(false).ClassifyImplicitConversionFromType(source, target, ref useSiteInfo).Exists
+                && !conversions.WithNullability(true).ClassifyImplicitConversionFromType(source, target, ref useSiteInfo).Exists)
+            {
+                throw Logic.Unsupported(node, $"the view '{target}' of a value of type '{source}', whose type arguments differ in nullability,");
             }
         }
 
