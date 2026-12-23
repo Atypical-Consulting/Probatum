@@ -121,3 +121,75 @@ public sealed class RefTake : IRefTake
         s = "";
     }
 }
+
+// A ref parameter that may receive null still gives back the value of its own type.
+public sealed class RefKeep : IRefTake
+{
+    public void Swap(ref string s) { }                                  //! PostconditionMightNotHold
+}
+
+// Stronger annotations than the interface: a result that excludes null, a parameter that admits it.
+public interface ILoose
+{
+    string? Find();
+
+    void Put(string s);
+}
+
+public sealed class Strong : ILoose
+{
+    public string Find() => "found";
+
+    public void Put(string? s) { int n = s == null ? 0 : s.Length; }
+
+    public static int Use(Strong s) => s.Find().Length;
+}
+
+// What a member replaced says reaches the members that replace it in turn, through an annotation that C# warns about.
+public class LooseMiddle : BaseRet
+{
+    public override string? Name() => "name";
+
+    public override void Take(string s) { int n = s == null ? 0 : s.Length; }
+}
+
+public sealed class LooseLast : LooseMiddle
+{
+    public override string? Name() => null;                             //! NullForgivingUnproven
+
+    public override void Take(string s) { int n = s.Length; }           //! NullDereference
+}
+
+// [return: MaybeNull] in the member replaced admits null.
+public abstract class MaybeRet
+{
+    [return: System.Diagnostics.CodeAnalysis.MaybeNull]
+    public abstract string Name();
+}
+
+public sealed class MaybeRetNull : MaybeRet
+{
+    public override string? Name() => null;
+}
+
+// A type parameter: T? does not admit what T excludes.
+public interface IMake<T>
+{
+    T Make(T x);
+}
+
+public sealed class Maker<T> : IMake<T>
+{
+    public T? Make(T? x) => x;                                          //! NullForgivingUnproven
+}
+
+// The value that an async member gives through its task.
+public interface IAsyncName
+{
+    System.Threading.Tasks.Task<string> NameAsync();
+}
+
+public sealed class AsyncName : IAsyncName
+{
+    public async System.Threading.Tasks.Task<string?> NameAsync() => null;  //! NullForgivingUnproven
+}

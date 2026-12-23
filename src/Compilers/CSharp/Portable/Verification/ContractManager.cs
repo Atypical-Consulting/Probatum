@@ -110,28 +110,22 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
             bool isWellKnown(WellKnownType wellKnown) => type is not null && _compilation.GetWellKnownType(wellKnown).Equals(type.OriginalDefinition, TypeCompareKind.AllIgnoreOptions);
         }
 
-        /// <summary>The type of <c>result</c> in the contract of the method, or default when there is no result.</summary>
+        /// <summary>
+        /// The type of <c>result</c> in the contract of the method, or default when there is no result. An override or an implementation
+        /// returns null only where every member that it replaces admits it, whatever its own annotation says, since their callers
+        /// assume what they say: C# only warns when the annotations differ.
+        /// </summary>
         internal TypeWithAnnotations GetResultType(MethodSymbol method)
-            => method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
+        {
+            var type = method.ReturnsVoid || method.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor ? default
                 : IsIteratorMethod(method) ? TypeWithAnnotations.Create(GetSequenceType(GetElementType(method)))
-                : !IsTaskMethod(method) ? GetReturnedType(method)
+                : !IsTaskMethod(method) ? (IsResultMaybeNull(method) ? AdmitNull(method.ReturnTypeWithAnnotations) : method.ReturnTypeWithAnnotations)
                 : ((NamedTypeSymbol)method.ReturnType).TypeArgumentsWithAnnotationsNoUseSiteDiagnostics is [var value] ? value : default;
 
-        /// <summary>
-        /// The type of the value that the method returns: <c>[return: MaybeNull]</c> admits null, and a result that a member replaced by
-        /// this one excludes null excludes it here too, whatever the annotation of this method says: its callers assume it.
-        /// </summary>
-        private static TypeWithAnnotations GetReturnedType(MethodSymbol method)
-        {
-            var type = method.ReturnTypeWithAnnotations;
-            return IsResultMaybeNull(method) ? AdmitNull(type)
-                : type.NullableAnnotation.IsAnnotated() && GetBaseMethods(method).Any(ExcludesNullResult) ? ExcludeNull(type)
+            return type.HasType && type.NullableAnnotation.IsAnnotated() && GetBaseMethods(method).Any(m => Logic.IsNonNullable(GetResultType(m)))
+                ? TypeWithAnnotations.Create(type.Type, NullableAnnotation.NotAnnotated, type.CustomModifiers)
                 : type;
         }
-
-        /// <summary>The result of the method excludes null, by its own type or by the one of a member that it replaces.</summary>
-        private static bool ExcludesNullResult(MethodSymbol method)
-            => !IsResultMaybeNull(method) && (Logic.IsNonNullable(method.ReturnTypeWithAnnotations) || GetBaseMethods(method).Any(ExcludesNullResult));
 
         #region Nullable flow attributes
 
@@ -203,9 +197,6 @@ namespace Microsoft.CodeAnalysis.CSharp.FormalVerification
 
         private static TypeWithAnnotations AdmitNull(TypeWithAnnotations type)
             => TypeWithAnnotations.Create(type.Type, NullableAnnotation.Annotated, type.CustomModifiers);
-
-        private static TypeWithAnnotations ExcludeNull(TypeWithAnnotations type)
-            => TypeWithAnnotations.Create(type.Type, NullableAnnotation.NotAnnotated, type.CustomModifiers);
 
         #endregion
 
