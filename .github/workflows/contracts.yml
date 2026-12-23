@@ -28,7 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # The repository gets one macOS runner at a time, and a job queued 15 minutes for it is cancelled (#45).
+        # So macOS runs on the branch, not on pull requests.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -73,8 +75,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
+        os: [ubuntu-latest, windows-latest]
+    steps: &package-steps
       - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.ref }}
@@ -90,6 +92,15 @@ jobs:
       - name: Use the package in a new project
         shell: bash
         run: bash .github/scripts/smoke-package.sh nupkg 0.0.0-ci
+
+  # On macOS the package waits for the verifier, for the same reason (#45).
+  package-macos:
+    name: Package (macos-latest)
+    if: github.event_name != 'pull_request'
+    needs: verifier
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps: *package-steps
 
   # Without the flag, the compiler is the one of Roslyn. roslyn-differences.txt explains the tests that are excluded.
   roslyn:
