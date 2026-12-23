@@ -115,5 +115,9 @@ public interface IRefTake
 
 public sealed class RefTake : IRefTake
 {
-    public void Swap(ref string s) { int n = s.Length; }                //! NullDereference
+    public void Swap(ref string s)
+    {
+        int n = s.Length;                                               //! NullDereference
+        s = "";
+    }
 }
