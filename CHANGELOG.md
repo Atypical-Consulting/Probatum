@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.6.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.5.0...v1.6.0) (2026-12-23)
+
+
+### Added
+
+* **package:** write a page for the coverage of the contracts ([#26](https://github.com/Atypical-Consulting/Probatum/issues/26)) ([6a6f8fe](https://github.com/Atypical-Consulting/Probatum/commit/6a6f8fe1b6c03a793d7c1ea71ed4f32b5d8de67f))
+* **plugin:** add a skill that completes the contracts ([6a6f8fe](https://github.com/Atypical-Consulting/Probatum/commit/6a6f8fe1b6c03a793d7c1ea71ed4f32b5d8de67f)), closes [#16](https://github.com/Atypical-Consulting/Probatum/issues/16) [#17](https://github.com/Atypical-Consulting/Probatum/issues/17)
+* **verifier:** read MaybeNull, MaybeNullWhen and AllowNull ([#36](https://github.com/Atypical-Consulting/Probatum/issues/36)) ([#38](https://github.com/Atypical-Consulting/Probatum/issues/38)) ([b6b57d2](https://github.com/Atypical-Consulting/Probatum/commit/b6b57d2503fe3ff4e028935456b55e78a9c03d1d))
+* **verifier:** support the union types of C# 15 in verified code ([#6](https://github.com/Atypical-Consulting/Probatum/issues/6)) ([#28](https://github.com/Atypical-Consulting/Probatum/issues/28)) ([0efb0c1](https://github.com/Atypical-Consulting/Probatum/commit/0efb0c18545e06cd8049c8b0aaca1927c65e1787))
+
+
+### Fixed
+
+* **verifier:** check the components of a tuple value against its element types ([#29](https://github.com/Atypical-Consulting/Probatum/issues/29)) ([#31](https://github.com/Atypical-Consulting/Probatum/issues/31)) ([f0590ed](https://github.com/Atypical-Consulting/Probatum/commit/f0590ed81f34b94d57b7f32abf5634139a0bf641))
+* **verifier:** check the default value of a type parameter against its type ([#30](https://github.com/Atypical-Consulting/Probatum/issues/30)) ([#34](https://github.com/Atypical-Consulting/Probatum/issues/34)) ([78543a9](https://github.com/Atypical-Consulting/Probatum/commit/78543a90c88d636d6121fe4ecf5cc6db7147b298))
+* **verifier:** inherit the interface contract in static and inherited implementations ([#39](https://github.com/Atypical-Consulting/Probatum/issues/39)) ([#46](https://github.com/Atypical-Consulting/Probatum/issues/46)) ([b73370d](https://github.com/Atypical-Consulting/Probatum/commit/b73370d681bf3b8046273f153f985a6c3e5ac0a6))
+* **verifier:** refuse a nullable view of a generic type ([#43](https://github.com/Atypical-Consulting/Probatum/issues/43)) ([#50](https://github.com/Atypical-Consulting/Probatum/issues/50)) ([d77b1a5](https://github.com/Atypical-Consulting/Probatum/commit/d77b1a5381ff644b1e301f5649b393cb0104ef50))
+* **verifier:** refuse the dereference of a type parameter that can be null ([#35](https://github.com/Atypical-Consulting/Probatum/issues/35)) ([#42](https://github.com/Atypical-Consulting/Probatum/issues/42)) ([0ff428b](https://github.com/Atypical-Consulting/Probatum/commit/0ff428b2dba0e9b8efdf77d158d211e62e655063))
+
+
+### Documentation
+
+* **handoff:** record the owner's agreement on inherited implementations ([1038f6d](https://github.com/Atypical-Consulting/Probatum/commit/1038f6dfcff5570cd6a539cd9d4b752794410987))
+* **handoff:** record the owner's agreement on the encoding of a type parameter ([1a512d9](https://github.com/Atypical-Consulting/Probatum/commit/1a512d983880142d9c9667315766258bdbf923d1))
+* **handoff:** record the owner's agreement on the flow attributes ([fed74eb](https://github.com/Atypical-Consulting/Probatum/commit/fed74eb4c75ae289d04fa2f4643750ca17e9d4ca))
+* **handoff:** record the owner's agreement on type parameters ([bcb6441](https://github.com/Atypical-Consulting/Probatum/commit/bcb644158c4fa0475ad90366d2cb591d9d832171))
+* **handoff:** record the user's agreement on the new spec rules ([04e9dda](https://github.com/Atypical-Consulting/Probatum/commit/04e9ddad81c617a960b8f92eba7208b7432df31d))
+
 ## [1.5.0](https://github.com/Atypical-Consulting/Probatum/compare/v1.4.0...v1.5.0) (2026-12-21)
 
 
